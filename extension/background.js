@@ -176,7 +176,12 @@ chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
     else respond({ok:false,error:"Nessuna scansione da fermare."});
     return false;
   }
-  const homeUrl=nativeUrl(sender.url||"") ? new URL(sender.url).origin+"/" : null;
+  const homeUrl=(()=>{
+    try{
+      const u=new URL(sender.url||"");
+      return u.protocol==="https:"&&["chatgpt.com","chat.openai.com"].includes(u.hostname)?u.origin+"/":null;
+    }catch{return null;}
+  })();
   if(!homeUrl){respond({ok:false,error:"Sito ChatGPT non riconosciuto."});return false;}
   if(activeScan){respond({ok:false,error:"Una scansione Progetti è già in corso."});return false;}
   const id="scan-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
