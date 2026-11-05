@@ -263,10 +263,33 @@
     const best=matches[0];
     return best?{element:best.el,url:best.url}:null;
   }
+  const openedMenus=new WeakSet();
+  function maybeOpenNavigationMenu(){
+    const choices=[...document.querySelectorAll('nav button,aside button,header button,[data-testid*="sidebar"] button,[role="toolbar"] button')]
+      .filter(el=>!ignore(el)&&!openedMenus.has(el));
+    let best=null,bestScore=-1;
+    for(const el of choices){
+      if(!el.getClientRects().length)continue;
+      const r=el.getBoundingClientRect();
+      if(r.left>Math.max(360,innerWidth*.25))continue;
+      const label=clean(el.getAttribute("aria-label")||el.getAttribute("title")||el.textContent);
+      const name=clean(el.getAttribute("data-testid")||"");
+      const likely=/^(?:more|altro|more options|altre opzioni|menu|navigation menu|sidebar menu|mostra altro|organizza sidebar|…|⋯|\.{3})$/i.test(label)||
+        /(?:overflow|more-menu|sidebar-menu|nav-menu|navigation-menu)/i.test(name);
+      if(!likely)continue;
+      const score=(el.closest("nav,aside")?5:0)+(r.top<220?3:0)+(/more|altro|menu/i.test(label)?2:0);
+      if(score>bestScore){bestScore=score;best=el;}
+    }
+    if(!best)return null;
+    openedMenus.add(best);
+    setTimeout(()=>{try{best.click();}catch(e){console.warn("[CWM] Menu did not open",e);}},60);
+    return {clicked:false,openedMenu:true,reason:"Menu di navigazione espanso: cerco Progetti."};
+  }
   function openDirectoryFromChatGPT(){
     const match=findDirectoryNavigation();
     if(match?.alreadyHere)return {clicked:true,alreadyHere:true,url:match.url};
-    if(!match?.element)return {clicked:false,reason:"Voce Progetti non individuata nella navigazione originale."};
+    if(!match?.element)return maybeOpenNavigationMenu()||
+      {clicked:false,reason:"Voce Progetti non individuata neanche nei menu di navigazione."};
     const el=match.element;
     setTimeout(()=>{try{el.click();}catch(e){console.warn("[CWM] Unable to click Projects",e);}},60);
     return {clicked:true,url:match.url||null};
