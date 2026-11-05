@@ -50,7 +50,7 @@
     '<div class="cwm-toast" role="status" id="cwm-toast" hidden></div>',
     '<input type="file" id="cwm-import-input" accept=".json,application/json" hidden>'
   ].join("");
-  document.documentElement.appendChild(root);
+  document.body.appendChild(root);
   const $ = q => root.querySelector(q);
   const E = (tag, cls, txt) => {
     const node = document.createElement(tag);
