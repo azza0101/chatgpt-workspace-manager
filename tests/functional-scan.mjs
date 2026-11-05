@@ -54,15 +54,17 @@ const suite=async ({background,scanner,skin})=>{
 
   // Screenshot-style directory: clickable rows with no <a href>.
   const location={origin:"https://chatgpt.com",pathname:"/gpts",href:"https://chatgpt.com/gpts",hash:""};
-  const bounding=(height=50)=>({width:850,height,top:145,bottom:145+height});
+  const bounding=(height=50,left=160,width=850)=>({left,width,height,top:145,bottom:145+height});
   const heading={textContent:"Progetti",getBoundingClientRect:()=>({bottom:70})},
     header={textContent:"Nome",children:[],closest:()=>null};
   function leaf(label,url){
-    const row={tagName:"DIV",onclick(){},matches(){return false},closest(){return null},parentElement:null,
-      getBoundingClientRect:()=>bounding(),querySelector:s=>s==="svg"?{}:null,getAttribute:()=>null,
-      click(){location.pathname=url;location.href=location.origin+url;}};
-    const word={textContent:label,children:[],parentElement:row,getBoundingClientRect:()=>bounding(18),
-      getAttribute:()=>null,closest:()=>null};
+    const open=()=>{location.pathname=url;location.href=location.origin+url;};
+    const row={tagName:"DIV",onclick:open,matches(){return false},closest(){return null},parentElement:null,
+      getBoundingClientRect:()=>bounding(),querySelector:s=>s.startsWith("svg")?{}:null,getAttribute:()=>null,
+      click:open};
+    const word={tagName:"SPAN",textContent:label,children:[],parentElement:row,
+      getBoundingClientRect:()=>bounding(18,185,125),getClientRects:()=>[{}],
+      getAttribute:()=>null,closest:()=>null,click:open};
     return word;
   }
   const words=[leaf("APP REEL","/g/g-p-111"),leaf("KURA VIAGGI","/g/g-p-222")];
