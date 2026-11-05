@@ -1,6 +1,6 @@
 # ChatGPT Workspace Manager
 
-**v0.6.3 — apertura Progetti dal contesto JavaScript originale della pagina**
+**v0.6.4 — riconoscimento dell'URL reale dei Progetti e lettura delle chat interne**
 
 L'estensione inserisce una nuova dashboard direttamente in `chatgpt.com`. La chat e le risposte rimangono quelle originali di ChatGPT.
 
@@ -143,3 +143,13 @@ Lo scanner usa ora `chrome.scripting.executeScript` con `world:"MAIN"` per esegu
 La prima strategia di navigazione è `main-world`, seguita dalle vecchie alternative `handler`, `leaf` e `ancestor`. Per l'operazione di Chrome sono dichiarati il permesso `scripting` e gli host autorizzati limitati a `chatgpt.com` e `chat.openai.com`. Chrome potrebbe chiedere di confermare i nuovi permessi quando l'estensione viene ricaricata.
 
 I test unitari simulati verificano la lettura dell'handler nel contesto MAIN, il recupero dell'URL dopo il clic, l'importazione della chat associata e la pulizia della scheda temporanea. La conferma sul browser reale è ancora necessaria.
+
+## v0.6.4 — Riconoscimento del suffisso /project
+
+Dallo screenshot reale dell'utente emerge che ChatGPT apre un Progetto su `/g/g-p-IDENTIFICATIVO/project`. Il parser precedente accettava soltanto `/g/g-p-IDENTIFICATIVO`, perciò **dichiarava falliti anche i clic riusciti**. Il nuovo parser accetta entrambi i formati, sia nel coordinatore Chrome sia nel riconoscimento della pagina da parte del content script.
+
+Dopo ogni clic viene registrato anche il percorso osservato, con l'identificativo del Progetto oscurato (es. `/g/g-p-[id]/project`). Così un'eventuale navigazione che usi un percorso differente non verrà più confusa con un clic inefficace.
+
+Durante la lettura della pagina Progetto vengono inoltre mostrati nel Debug Lab i conteggi di link alle chat `/c/`, collegamenti HTML generici e possibili righe: nessun contenuto dei messaggi viene letto. Se lo scanner trova zero conversazioni, questi conteggi aiutano a individuare il tipo di elemento da supportare.
+
+Il test `tests/project-real-route.mjs` copre il percorso effettivo, la navigazione, il collegamento delle chat al rispettivo Progetto, il rifiuto di URL non validi e il mascheramento dell'ID nel registro. La prova sul tuo Chrome reale resta necessaria.
