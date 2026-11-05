@@ -539,7 +539,19 @@
 
   // Some 2026 project directory layouts use clickable rows without an <a href>.
   // Resolve those one at a time by using their own native click handlers.
-  function openDirectoryEntry(name,strategy="leaf"){
+  function projectClickHandler(leaf,main){
+    let node=leaf?.parentElement,fallback=null;
+    for(let depth=0;node&&node!==main&&depth<10;depth++,node=node.parentElement){
+      const r=node.getBoundingClientRect?.();
+      if(!r||r.width<250||r.height<25||r.height>140)continue;
+      if(typeof node.onclick==="function"){
+        if(node.getAttribute?.("role")==="presentation")return node;
+        fallback||=node;
+      }
+    }
+    return fallback;
+  }
+  function openDirectoryEntry(name,strategy="handler"){
     if(typeof name!=="string"||!validProjectName(name))
       return {clicked:false,reason:"Nome Progetto non valido"};
     const main=directoryMain();
@@ -554,14 +566,18 @@
       leaf=row.querySelector?.('td:first-child,[role="cell"]:first-child,a[href],h2,h3')||row;
     }
     if(!leaf&&!row)return {clicked:false,reason:"Riga del Progetto non individuata"};
-    // Click the exact title first: the native React handler may be on an
-    // ancestor. The event bubbles through all the row containers.
-    const clickable=strategy==="ancestor"?(row||leaf):(leaf||row);
+    // ChatGPT /projects attaches the actual onClick to a role=presentation
+    // DIV several ancestors above the title SPAN (confirmed by DOM inspection).
+    const handler=projectClickHandler(leaf,main);
+    const clickable=strategy==="handler"?handler:
+      strategy==="ancestor"?(row||handler||leaf):(leaf||handler||row);
     if(!clickable||typeof clickable.click!=="function")
-      return {clicked:false,reason:"Nessun elemento cliccabile"};
-    setTimeout(()=>{try{clickable.click();}catch(error){console.warn("[CWM] Native row click",error);}},40);
-    return {clicked:true,via:strategy==="ancestor"?"row-container":"project-title",
-      tag:String(clickable.tagName||"").toLowerCase(),rowFound:Boolean(row),
+      return {clicked:false,reason:strategy==="handler"?"Nessun onclick nella gerarchia":"Nessun elemento cliccabile",handlerFound:Boolean(handler)};
+    // Microtasks are not delayed by background-tab setTimeout throttling.
+    Promise.resolve().then(()=>{try{clickable.click();}catch(error){console.warn("[CWM] Native row click",error);}});
+    return {clicked:true,via:strategy==="handler"?"react-row-handler":strategy==="ancestor"?"row-container":"project-title",
+      tag:String(clickable.tagName||"").toLowerCase(),role:clickable.getAttribute?.("role")||null,
+      handlerFound:Boolean(handler),rowFound:Boolean(row),
       hasHref:Boolean(clickable.getAttribute?.("href")||row?.querySelector?.("a[href]"))};
   }
 
