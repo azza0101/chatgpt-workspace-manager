@@ -96,7 +96,7 @@
       const href=el.getAttribute("href")||"";
       const key=projectUrl(href)||el.getAttribute("data-project-id")||name.toLowerCase();
       if(keys.has(key))continue;keys.add(key);
-      options.push({element:el,name,key});
+      options.push({element:el,name,key,url:projectUrl(href)});
     }
     return options.slice(0,150);
   }
@@ -148,6 +148,7 @@
     // First scroll discovers lazily-loaded sidebar project labels.
     limited=await walkScroller(scroll,scope,found,{signal,onProgress,maxSteps:75})||limited;
     const controls=[...candidates,...projectControls(scope)].filter((v,i,a)=>a.findIndex(x=>x.key===v.key)===i).slice(0,100);
+    for(const c of controls)projects.set(c.key,{key:c.key,name:c.name,url:c.url||null});
     onProgress?.({phase:"projects-found",current:"Progetti rilevati: "+controls.length,chats:found.size,projects:controls.length});
     for(let index=0;index<controls.length;index++){
       isAborted(signal);
@@ -201,7 +202,7 @@
         projects.set(chat.projectKey,{key:chat.projectKey,name:chat.projectName});
       }
     }
-    if(!projects.size)warnings.push("Nessuna associazione progetto-chat verificata automaticamente. Le chat senza progetto saranno importate in Inbox.");
+    if(![...found.values()].some(c=>c.projectName))warnings.push("Associazione progetto-chat non verificata per tutte le chat. Quelle senza associazione saranno importate in Inbox.");
     if(limited)warnings.push("Almeno una sezione ha raggiunto il limite di scorrimento: l'elenco potrebbe essere incompleto.");
     return {chats:[...found.values()],projects:[...projects.values()],warnings,limited,scannedProjects:iterations};
   }
