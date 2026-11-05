@@ -1,34 +1,166 @@
-/* Periodic scan coordination: the browser cannot scan a closed ChatGPT site. */
-chrome.action.onClicked.addListener(async (tab) => {
-  if (!tab.id) return;
-  try {
-    const u = new URL(tab.url || "");
-    if (["chatgpt.com", "chat.openai.com"].includes(u.hostname)) {
-      await chrome.tabs.sendMessage(tab.id, {type:"CWM_TOGGLE"});
-      return;
+/* CWM v0.4 — project directory / project-page scanner coordinator.
+   Uses only normal Chrome tabs and DOM visible to a logged-in user.
+   Never requests private ChatGPT endpoints. */
+let activeScan=null;
+const RESULT_KEY="cwm-deep-scan-result";
+const nativeUrl=(value)=>{
+  try{
+    const u=new URL(value);
+    if(!["chatgpt.com","chat.openai.com"].includes(u.hostname)||u.protocol!=="https:")return null;
+    if(!/^\/(?:projects|gpts\/projects)\/?$/.test(u.pathname))return null;
+    return u.origin+u.pathname;
+  }catch{return null;}
+};
+const pageUrl=(value)=>{
+  try{
+    const u=new URL(value);
+    if(!["chatgpt.com","chat.openai.com"].includes(u.hostname)||u.protocol!=="https:")return null;
+    if(!/^\/g\/g-p-[^/]+\/?$/.test(u.pathname)&&!/^\/(?:projects?|project)\/[^/]+\/?$/.test(u.pathname))return null;
+    return u.origin+u.pathname;
+  }catch{return null;}
+};
+function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
+async function report(job,details){
+  if(!job.originTabId)return;
+  try {await chrome.tabs.sendMessage(job.originTabId,{type:"CWM_DEEP_SCAN_PROGRESS",scanId:job.id,...details});}
+  catch { /* user may have closed the origin tab */ }
+}
+async function waitMessage(tabId,type,payload,timeoutMs=21000){
+  const started=Date.now();
+  while(Date.now()-started<timeoutMs){
+    const tab=await chrome.tabs.get(tabId);
+    if(tab.status==="complete"){
+      try{
+        const response=await chrome.tabs.sendMessage(tabId,{type,...payload});
+        if(response?.ok)return response.result;
+        if(response?.error)throw Error(response.error);
+      }catch(error){
+        // During navigation the content script can be temporarily unavailable.
+        if(!/Receiving end does not exist|message port closed|Could not establish connection/i.test(String(error)))
+          throw error;
+      }
     }
-  } catch { /* non-http tab */ }
+    await sleep(450);
+  }
+  throw Error("Pagina non disponibile o non caricata (timeout "+type+").");
+}
+async function navigate(tabId,url,expectedPath){
+  await chrome.tabs.update(tabId,{url:url+"#cwm-scan"});
+  const start=Date.now();
+  while(Date.now()-start<23000){
+    const tab=await chrome.tabs.get(tabId);
+    if(tab.status==="complete"&&tab.url){
+      const current=new URL(tab.url);
+      if(current.pathname===expectedPath){await sleep(600);return;}
+      if(Date.now()-start>12000 && current.pathname!==expectedPath)
+        throw Error("Reindirizzamento alla pagina "+current.pathname);
+    }
+    await sleep(330);
+  }
+  throw Error("Navigazione non completata.");
+}
+async function deepScan(job){
+  let tabId=null;
+  const projects=[],chats=[],warnings=[],details=[];
+  const progress=async(phase,current,index,total,extra={})=>report(job,{phase,current,index,total,...extra});
+  try{
+    await progress("starting","Apertura elenco Progetti",0,0);
+    const worker=await chrome.tabs.create({url:job.listUrl+"#cwm-scan",active:false});
+    tabId=worker.id;
+    const directory=await waitMessage(tabId,"CWM_SCAN_DIRECTORY_PAGE",{},24000);
+    if(!directory.verified||!directory.projects?.length)
+      throw Error("Elenco Progetti non rilevato all'indirizzo "+job.listUrl+". Apri la pagina Progetti originale e riprova.");
+    projects.push(...directory.projects);
+    warnings.push(...(directory.warnings||[]));
+    await progress("directory","Rilevati "+projects.length+" Progetti",0,projects.length,
+      {projects:projects.length,resolved:projects.filter(p=>p.url).length});
+    const limit=150;
+    for(let i=0;i<projects.length&&i<limit;i++){
+      if(job.cancelled)throw Error("Interrotto dall'utente.");
+      const p=projects[i];
+      const url=p.url?pageUrl(p.url):null;
+      if(!url){
+        details.push({name:p.name,chats:0,status:"unresolved",reason:"Pagina del Progetto non raggiungibile dalla lista"});
+        await progress("project",p.name,i+1,projects.length,{chats:chats.length,unresolved:true});
+        continue;
+      }
+      try{
+        await navigate(tabId,url,new URL(url).pathname);
+        const result=await waitMessage(tabId,"CWM_SCAN_PROJECT_PAGE",{project:p},25000);
+        const confirmed=Array.isArray(result.chats)?result.chats.filter(c=>c.confidence==="project-main"||c.confidence==="project-url"):[];
+        for(const chat of confirmed)chats.push(chat);
+        if(result.warnings?.length)warnings.push(p.name+": "+result.warnings.join(" / "));
+        details.push({name:p.name,chats:confirmed.length,status:confirmed.length?"scanned":"empty-or-unavailable",reason:(result.warnings||[]).join(" / ")});
+        await progress("project",p.name,i+1,projects.length,{chats:chats.length,found:confirmed.length});
+      }catch(e){
+        warnings.push(p.name+": "+String(e.message||e));
+        details.push({name:p.name,chats:0,status:"error",reason:String(e.message||e)});
+        await progress("project",p.name,i+1,projects.length,{chats:chats.length,error:true});
+      }
+    }
+    if(projects.length>limit)warnings.push("Raggiunto limite di "+limit+" Progetti.");
+    return {projects,chats,details,warnings,limited:projects.length>limit,scannedProjects:details.filter(d=>d.status==="scanned").length,
+      startedAt:job.startedAt,finishedAt:new Date().toISOString(),directoryUrl:job.listUrl};
+  }catch(e){
+    warnings.push(String(e.message||e));
+    return {projects,chats,details,warnings,limited:true,interrupted:job.cancelled,
+      scannedProjects:details.filter(d=>d.status==="scanned").length,startedAt:job.startedAt,finishedAt:new Date().toISOString(),directoryUrl:job.listUrl};
+  }finally{
+    if(tabId!==null){try{await chrome.tabs.remove(tabId);}catch{/* closed by user */}}
+  }
+}
+async function runAndPublish(job){
+  let result;
+  try{result=await deepScan(job);}
+  catch(e){result={projects:[],chats:[],details:[],warnings:[String(e.message||e)],limited:true,scannedProjects:0};}
+  const entry={id:job.id,result,at:new Date().toISOString()};
+  await chrome.storage.local.set({[RESULT_KEY]:entry});
+  await report(job,{phase:"complete",current:"Scansione conclusa",total:result.projects.length,
+    projects:result.projects.length,chats:result.chats.length,warnings:result.warnings.length});
+  try{await chrome.tabs.sendMessage(job.originTabId,{type:"CWM_DEEP_SCAN_COMPLETE",scanId:job.id});}
+  catch{/* page can read persisted result on next visit */}
+  if(activeScan?.id===job.id)activeScan=null;
+}
+chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
+  if(!["CWM_SCAN_ALL_PROJECTS","CWM_CANCEL_DEEP_SCAN"].includes(msg?.type))return false;
+  const verified=sender.tab?.id&&sender.url&&/^https:\/\/(?:chatgpt\.com|chat\.openai\.com)\//.test(sender.url);
+  if(!verified){respond({ok:false,error:"Origine non autorizzata."});return false;}
+  if(msg.type==="CWM_CANCEL_DEEP_SCAN"){
+    if(activeScan&&activeScan.originTabId===sender.tab.id){activeScan.cancelled=true;respond({ok:true});}
+    else respond({ok:false,error:"Nessuna scansione da fermare."});
+    return false;
+  }
+  const listUrl=nativeUrl(msg.listUrl||"");
+  if(!listUrl){respond({ok:false,error:"Indirizzo elenco Progetti non valido."});return false;}
+  if(activeScan){respond({ok:false,error:"Una scansione Progetti è già in corso."});return false;}
+  const id="scan-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
+  activeScan={id,originTabId:sender.tab.id,startedAt:new Date().toISOString(),listUrl,cancelled:false};
+  respond({ok:true,scanId:id});
+  runAndPublish(activeScan).catch(console.error);
+  return false;
+});
+chrome.action.onClicked.addListener(async tab=>{
+  if(!tab.id)return;
+  try{
+    const u=new URL(tab.url||"");
+    if(["chatgpt.com","chat.openai.com"].includes(u.hostname)){
+      await chrome.tabs.sendMessage(tab.id,{type:"CWM_TOGGLE"});return;
+    }
+  }catch{}
   await chrome.tabs.create({url:"https://chatgpt.com/"});
 });
-function ensureScanAlarm(){
-  chrome.alarms.create("cwm-daily-scan",{delayInMinutes:10,periodInMinutes:1440});
-}
+function ensureScanAlarm(){chrome.alarms.create("cwm-daily-scan",{delayInMinutes:10,periodInMinutes:1440});}
 chrome.runtime.onInstalled.addListener(ensureScanAlarm);
 chrome.runtime.onStartup.addListener(ensureScanAlarm);
-chrome.alarms.onAlarm.addListener(async alarm => {
+chrome.alarms.onAlarm.addListener(async alarm=>{
   if(alarm.name!=="cwm-daily-scan")return;
   try{
     const tabs=await chrome.tabs.query({url:["https://chatgpt.com/*","https://chat.openai.com/*"]});
-    if(!tabs.length){
-      await chrome.storage.local.set({"cwm-scan-pending":true});
-      return;
-    }
-    const tab=tabs.find(t=>t.active)||tabs[0];
+    const tab=tabs.find(t=>t.active&&!t.url?.includes("#cwm-scan"))||tabs.find(t=>!t.url?.includes("#cwm-scan"));
+    if(!tab){await chrome.storage.local.set({"cwm-scan-pending":true});return;}
     try{
       await chrome.tabs.sendMessage(tab.id,{type:"CWM_DAILY_SCAN"});
       await chrome.storage.local.set({"cwm-scan-pending":false});
-    }catch{
-      await chrome.storage.local.set({"cwm-scan-pending":true});
-    }
-  }catch(e){console.warn("[CWM] Daily scan could not be scheduled",e);}
+    }catch{await chrome.storage.local.set({"cwm-scan-pending":true});}
+  }catch(e){console.warn("[CWM] Daily scan request",e);}
 });
