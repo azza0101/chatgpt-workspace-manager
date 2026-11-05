@@ -1,6 +1,6 @@
 # ChatGPT Workspace Manager
 
-**v0.4 — importazione vera dalla pagina Progetti, mappa chat per Progetto e diagnostica**
+**v0.5.1 — ChatGPT con skin integrata, rilevamento Progetti a più percorsi e diagnostica**
 
 L'estensione inserisce una nuova dashboard direttamente in `chatgpt.com`. La chat e le risposte rimangono quelle originali di ChatGPT.
 
@@ -61,4 +61,28 @@ Il problema principale era che la v0.3 scansionava la vecchia sidebar e non la p
 
 **Diagnostica:** clicca **Copia diagnostica** per copiare numero di progetti individuati, esito di ogni Progetto e avvertenze (senza il corpo dei messaggi). Incollalo nella chat di sviluppo se la scansione non trova qualcosa. Non contiene i contenuti delle conversazioni, ma può includere nomi dei Progetti.
 
-La scansione di un sito dinamico non puo garantire l'inventario completo. Se manca qualcosa, apri prima la pagina Progetti di ChatGPT e ripeti la scansione; e' utile verificare anche che Chrome abbia caricato correttamente tutti i progetti. Il risultato del primo smoke test reale e' ancora da verificare.
+La scansione di un sito dinamico non garantisce l'inventario completo. La v0.5.1 tenta di trovare autonomamente la pagina Progetti senza chiedere di aprirla manualmente. Se il DOM di ChatGPT cambia, la diagnostica registra il passaggio fallito. Il primo smoke test reale della v0.5.1 resta da fare.
+
+## v0.5.1 - Skin della conversazione originale
+
+La vista **Chat personalizzata** sostituisce visivamente la sidebar originale con quella del Workspace Manager. Il contenuto centrale, il composer e gli strumenti di ChatGPT restano i componenti veri del sito, non un iframe né un clone. Lo stylesheet dedicato `native-skin.css` si attiva solo quando la vista chat e' aperta; l'estensione conserva un modo di disattivare la skin senza cambiare la conversazione.
+
+Non puo' garantire compatibilita' con tutte le future modifiche del DOM di ChatGPT: se la sidebar originale resta visibile, premi **Copia diagnostica** nella sezione Sincronizzazione e controlla `nativeLayout.sidebarFound`.
+
+## Importazione Progetti senza aprire manualmente Progetti
+
+Ordine di ricerca:
+1. Se la pagina Progetti e' aperta in un'altra scheda, l'estensione ne riconosce il percorso senza toccare quella scheda.
+2. Se autorizzata una volta la lettura della cronologia, cerca solo indirizzi di pagine ChatGPT con titolo "Progetti"/"Projects", li apre in una scheda temporanea e **verifica** il contenuto prima di usarli. Non invia la cronologia a nessun server.
+3. Se non trova un percorso gia' visitato, apre la homepage in una scheda temporanea e usa la navigazione nativa, inclusi gli eventuali menu **Altro/More**.
+4. Visita i Progetti rilevati e legge solo i link delle chat presenti nel contenuto specifico di ciascun Progetto.
+
+Per il passaggio facoltativo 2: **Scansiona progetti → Rileva tramite cronologia browser → Autorizza ricerca nella cronologia**. Chrome chiede una conferma una sola volta. La permission `history` non e' concessa in fase di installazione; puoi revocarla nelle impostazioni dell'estensione.
+
+**Diagnostica**: la funzione `Copia diagnostica` include gli esiti delle visite, gli elementi del menu potenzialmente rilevanti, il percorso mascherato e il riconoscimento della sidebar nativa. Non contiene il testo delle conversazioni e maschera gli identificativi degli URL delle chat nei metadati. Il report resta locale finche' non decidi di copiarlo.
+
+## Aggiornamento e verifica
+
+Lo script `scripts/setup.ps1` continua a scaricare aggiornamenti da GitHub, ma Chrome **non aggiorna automaticamente un'estensione non pacchettizzata** dopo un git pull: va premuto Ricarica in `chrome://extensions` e va aggiornata la pagina. La distribuzione tramite Chrome Web Store (anche non in elenco) e' il percorso corretto per gli aggiornamenti automatici senza un helper locale.
+
+CI esegue test di sintassi, manifest, mock browser della scansione e test del layout nativo. I mock NON sono una prova di compatibilita' con le vere pagine dell'account.
