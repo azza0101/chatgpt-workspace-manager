@@ -27,6 +27,8 @@ jobs:
         run: node tests/functional-scan.mjs
       - name: Linkless Projects and internal chat association
         run: node tests/project-row-navigation.mjs
+      - name: Observed React row onclick regression
+        run: node tests/project-react-ancestor.mjs
       - name: Canonical Projects route regression
         run: node tests/projects-route.mjs
       - name: Projects hydration regression
