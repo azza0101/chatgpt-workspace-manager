@@ -1,6 +1,6 @@
 # ChatGPT Workspace Manager
 
-**v0.5.2 — ChatGPT con skin integrata e lettura diretta della pagina Progetti**
+**v0.6.0 — Workspace Manager con Debug Lab integrato e scanner configurabile**
 
 L'estensione inserisce una nuova dashboard direttamente in `chatgpt.com`. La chat e le risposte rimangono quelle originali di ChatGPT.
 
@@ -92,3 +92,24 @@ CI esegue test di sintassi, manifest, mock browser della scansione e test del la
 L'indirizzo effettivo della pagina nativa, comunicato dall'utente, e' `https://chatgpt.com/projects`. Prima di esaminare cronologia e menu, Workspace Manager prova ora direttamente questo indirizzo in una scheda temporanea: **nessuna autorizzazione alla cronologia e nessuna navigazione manuale**. Verifica il contenuto nativo della pagina e riconosce anche un titolo `h2` Progetti. Gli URL delle chat vengono associati a un Progetto solo dopo la visita della relativa pagina.
 
 Il permesso cronologia resta un fallback facoltativo per eventuali cambiamenti futuri di URL. Esegui `node tests/projects-route.mjs` per la regressione funzionale che riproduce la route esatta `/projects`.
+
+## v0.6.0 — Debug Lab senza ricompilazione
+
+Nella sidebar premi **Debug Lab**. Include:
+
+1. **Selettori live**: inserisci un selettore CSS, premi `Esegui selettore` e ottieni quanti nodi corrispondono e una descrizione dei primi 40. Dalla stessa schermata, `Usa nello scanner` salva un selettore alternativo per le righe della pagina Progetti; viene applicato **alla scansione successiva, senza Git pull né ricaricare l'estensione**. `Disattiva override` ripristina il rilevamento integrato.
+2. **JavaScript su snapshot isolato**: scrivi codice che usa `snapshot.nodes`, `snapshot.path` e `log()`. Premi `Esegui JavaScript` per vedere il risultato. Il codice viene valutato in una pagina sandbox separata, priva di accesso alle API dell'estensione e al DOM reale di ChatGPT. Il codice viene salvato localmente, ma non viene mai eseguito automaticamente all'avvio.
+3. **CSS temporaneo**: inserisci CSS, premi `Applica CSS` per provarlo nella pagina corrente, e `Ripristina CSS` o ricarica ChatGPT per annullarlo.
+4. **Registro copiabile**: il pulsante `Copia debug completo` copia la traccia degli ultimi eventi. La schermata **Scansiona progetti** mostra anche la traccia dell'ultima scansione, con i tentativi di navigazione, i nomi dei progetti individuati, il metodo utilizzato (link/riga/selettore personalizzato) e gli errori.
+
+### Sicurezza e privacy
+
+Il JavaScript non viene eseguito nel contesto privilegiato dell'estensione: Chrome Manifest V3 impone una Content Security Policy che lo vieta, mentre la pagina sandbox ha un'origine isolata e non può leggere i tuoi messaggi. Gli snapshot catturano dati strutturali e link con ID mascherati; nelle normali conversazioni non leggono testo o corpo dei messaggi. L'override usa soltanto un **selettore CSS**, mai JavaScript arbitrario.
+
+Un ciclo JavaScript infinito nel sandbox può ancora compromettere temporaneamente la reattività della scheda; evita script non fidati. Il runner ha un timeout di feedback di quattro secondi, ma non equivale a un limite CPU garantito.
+
+L'estensione conserva fino a 150 righe di debug in `chrome.storage.local`. Il contenuto resta sul tuo computer finché non decidi di copiarlo in chat.
+
+### Test
+
+Le CI verificano lo scanner e la sua idempotenza, il percorso canonico `/projects`, il caricamento ritardato della pagina Progetti, l'esecuzione di codice in sandbox, il mascheramento degli identificativi, la compilazione e la skin reversibile. Rimane indispensabile la prova sul browser reale per verificare che gli elementi della pagina Progetti siano riconoscibili nell'account specifico.
