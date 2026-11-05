@@ -86,6 +86,8 @@ async function directoryCandidates(homeUrl){
       if(!seen.has(url)){seen.add(url);list.push(url);}
     }catch{/* Ignore unrelated URLs */}
   };
+  // Confirmed native route: try /projects without history permission or menu clicks.
+  add(new URL("/projects",homeUrl).href);
   if(chrome.tabs?.query){
     try{
       const opened=await chrome.tabs.query({url:["https://chatgpt.com/*","https://chat.openai.com/*"]});
