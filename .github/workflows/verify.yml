@@ -1,0 +1,21 @@
+name: Validate extension
+on:
+  push:
+    branches: ["main", "feat/extension-v0.1"]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate JS syntax
+        run: |
+          node --check extension/skin.js
+          node --check extension/background.js
+          node --check extension/panel.js
+      - name: Validate manifest and static invariants
+        run: node tests/static-check.mjs
