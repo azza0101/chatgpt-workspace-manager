@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "ChatGPT Workspace Manager",
+  "description": "Organizza i collegamenti alle conversazioni ChatGPT in cartelle personali.",
+  "version": "0.1.0",
+  "permissions": ["storage", "tabs", "sidePanel"],
+  "action": {"default_title": "Apri Workspace Manager"},
+  "side_panel": {"default_path": "panel.html"},
+  "background": {"service_worker": "background.js"}
+}
