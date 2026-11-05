@@ -206,5 +206,196 @@
     if(limited)warnings.push("Almeno una sezione ha raggiunto il limite di scorrimento: l'elenco potrebbe essere incompleto.");
     return {chats:[...found.values()],projects:[...projects.values()],warnings,limited,scannedProjects:iterations};
   }
-  window.CWMScanner={scan};
+
+  // Directory scan (ChatGPT's separate "Progetti" page). The legacy v0.3
+  // scanner only visited the sidebar and missed these entries entirely.
+  function directoryMain(){
+    const options=[...document.querySelectorAll('main,[role="main"]')].filter(el=>!ignore(el));
+    return options.sort((a,b)=>b.querySelectorAll('a, [role="row"],tr').length-a.querySelectorAll('a, [role="row"],tr').length)[0]||document.body;
+  }
+  function exactProjectUrl(href){
+    try{
+      const u=new URL(href,location.origin);
+      if(!["chatgpt.com","chat.openai.com"].includes(u.hostname))return null;
+      const p=u.pathname;
+      if(/^\/g\/g-p-[^/]+\/?$/.test(p)||/^\/(?:projects?|project)\/[^/?#]+\/?$/.test(p))return u.origin+p.replace(/\/$/,"");
+      return null;
+    }catch{return null;}
+  }
+  function directoryUrl(){
+    const p=location.pathname;
+    if(/^\/(?:projects|gpts\/projects)\/?$/.test(p))return location.origin+p;
+    for(const a of document.querySelectorAll('a[href]')){
+      if(ignore(a))continue;
+      const text=clean(a.textContent||a.getAttribute("aria-label"));
+      const u=new URL(a.href,location.href);
+      if(["chatgpt.com","chat.openai.com"].includes(u.hostname) &&
+          (/^\/(?:projects|gpts\/projects)\/?$/.test(u.pathname)||
+           (/^(?:progetti|projects)$/i.test(text)&&u.pathname.includes("project"))))
+        return u.origin+u.pathname;
+    }
+    return location.origin+"/projects";
+  }
+  function labelProject(el){
+    const title=el.querySelector?.('h2,h3,[role="cell"]:first-child,td:first-child,[data-testid*="name"]');
+    let value=clean(title?.textContent||el.getAttribute?.("aria-label")||el.textContent);
+    value=value.replace(/^(?:📁|📂|🔒|🗂️)\s*/gu,"");
+    value=value.replace(/\s+(?:\d+\s*(?:g|s|m|h)|\d+\s*(?:days?|mins?|hours?))\s*(?:⋯|…)?$/i,"");
+    return value.slice(0,125);
+  }
+  function directoryEntries(container){
+    const found=new Map();
+    const main=container||directoryMain();
+    const add=(name,url,source)=>{
+      name=clean(name);
+      if(!name||name.length>125||/^(?:progetti|projects|chat bloccate|locked chats|crea|create|nuovo progetto|new project|search projects|cerca progetti)$/i.test(name))return;
+      const key=url||"unresolved:"+name.toLocaleLowerCase("it");
+      const existing=found.get(key);
+      if(!existing||(!existing.url&&url))found.set(key,{name,key,url:url||null,source,confidence:url?"project-link":"directory-row"});
+    };
+    for(const a of main.querySelectorAll("a[href]")){
+      if(ignore(a))continue;
+      const url=exactProjectUrl(a.href);
+      if(!url)continue;
+      const n=labelProject(a);
+      if(n)add(n,url,"link");
+    }
+    for(const row of main.querySelectorAll('tr,[role="row"],[data-testid*="project-row"],[data-testid*="project-item"]')){
+      if(ignore(row))continue;
+      const anchor=row.querySelector("a[href]");
+      const url=anchor?exactProjectUrl(anchor.href):null;
+      const n=labelProject(row);
+      if(n)add(n,url,"row");
+    }
+    // A newer ChatGPT layout renders project items as nested clickable divs.
+    // Only count these when a project directory heading is present.
+    const heading=clean(main.querySelector("h1")?.textContent);
+    if(/^(?:progetti|projects)$/i.test(heading)){
+      for(const el of main.querySelectorAll('button,[role="button"]')){
+        if(ignore(el)||el.closest("tr,[role=row]"))continue;
+        if(el.querySelector('input,[role=searchbox]'))continue;
+        const text=labelProject(el);
+        const href=el.getAttribute("href")||el.querySelector("a[href]")?.href;
+        const url=href?exactProjectUrl(href):null;
+        const isItem=Boolean(url)||/project-(?:row|item)|project-card/i.test(el.getAttribute("data-testid")||"");
+        if(isItem)add(text,url,"button");
+      }
+    }
+    // Dedup by project name: a row and its child anchor represent one item.
+    const byName=new Map();
+    for(const item of found.values()){
+      const id=item.name.toLocaleLowerCase("it");
+      const prior=byName.get(id);
+      if(!prior||(!prior.url&&item.url))byName.set(id,item);
+    }
+    return [...byName.values()];
+  }
+  async function scanProjectDirectory({signal,onProgress}={}){
+    const main=directoryMain();
+    const heading=clean(main.querySelector("h1")?.textContent);
+    const listPage= /^(?:progetti|projects)$/i.test(heading)||/^\/(?:projects|gpts\/projects)\/?$/.test(location.pathname);
+    if(!listPage) return {projects:[],warnings:["Questa pagina non contiene l'elenco Progetti: "+location.pathname],verified:false};
+    const found=new Map(),scrolls=[main,...main.querySelectorAll("*")].filter(el=>{
+      if(el.scrollHeight<el.clientHeight+100||el.clientHeight<180)return false;
+      const style=getComputedStyle(el);
+      return /auto|scroll/.test(style.overflowY);
+    }).sort((a,b)=>b.scrollHeight-a.scrollHeight).slice(0,3);
+    const scroller=scrolls[0]||document.scrollingElement||main,original=scroller.scrollTop;
+    let stable=0,steps=0,old=-1,limited=false;
+    try{
+      scroller.scrollTop=0;await pause(250,signal);
+      while(steps<160){
+        isAborted(signal);
+        for(const x of directoryEntries(main)){
+          const prior=found.get(x.name.toLocaleLowerCase("it"));
+          if(!prior||(!prior.url&&x.url))found.set(x.name.toLocaleLowerCase("it"),x);
+        }
+        onProgress?.({current:"Elenco Progetti",projects:found.size,steps,phase:"directory"});
+        const n=found.size;
+        scroller.scrollTop+=Math.max(180,Math.round(scroller.clientHeight*.7));
+        await pause(140,signal);steps++;
+        if(n===old&&scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight-3)stable++;
+        else stable=0;
+        if(stable>=4)break;
+        old=n;
+      }
+      limited=steps>=160;
+    }finally{if(scroller.isConnected)scroller.scrollTop=original;}
+    const projects=[...found.values()];
+    const withoutUrls=projects.filter(x=>!x.url).length;
+    const warnings=[];
+    if(withoutUrls)warnings.push(withoutUrls+" Progetti identificati senza URL apribile: servirà un controllo manuale.");
+    if(limited)warnings.push("Limite di scorrimento elenco raggiunto.");
+    if(!projects.length)warnings.push("Nessun Progetto riconosciuto nell'elenco (layout forse cambiato).");
+    return {projects,warnings,limited,verified:true};
+  }
+  async function scanProjectPage({signal,project}={}){
+    if(!project||!project.name)throw Error("Progetto mancante");
+    const expected=project.url?exactProjectUrl(project.url):null;
+    const here=exactProjectUrl(location.href);
+    const warnings=[];
+    if(expected && here!==expected)warnings.push("La pagina ha reindirizzato altrove; associazione non confermata.");
+    const main=directoryMain(),found=new Map();
+    // Never assign random sidebar recents to a project. Only its main-content
+    // chat list, or links whose URL explicitly contains the same project ID.
+    const projectId=(expected||here||"").match(/g-p-[A-Za-z0-9_-]+/)?.[0]||null;
+    const addMain=()=>{
+      for(const a of main.querySelectorAll('a[href*="/c/"]')){
+        if(ignore(a))continue;
+        const url=chatUrl(a.href);
+        if(!url)continue;
+        const title=clean(a.getAttribute("aria-label")||a.textContent||a.title);
+        if(!title||title.length>350)continue;
+        found.set(url,{url,title,projectName:project.name,projectKey:project.key,confidence:"project-main"});
+      }
+      if(projectId)for(const a of document.querySelectorAll('a[href*="/c/"]')){
+        if(ignore(a))continue;
+        const url=chatUrl(a.href);
+        if(!url||!url.includes("/"+projectId+"/"))continue;
+        const title=clean(a.getAttribute("aria-label")||a.textContent);
+        if(title&&title.length<=350)found.set(url,{url,title,projectName:project.name,projectKey:project.key,confidence:"project-url"});
+      }
+    };
+    if(expected&&here!==expected)return {chats:[],warnings,limited:false};
+    const scrolls=[main,...main.querySelectorAll("*")].filter(el=>{
+      if(el.scrollHeight<el.clientHeight+100||el.clientHeight<160)return false;
+      return /auto|scroll/.test(getComputedStyle(el).overflowY);
+    }).sort((a,b)=>b.scrollHeight-a.scrollHeight);
+    const scroll=scrolls[0]||document.scrollingElement||main,start=scroll.scrollTop;
+    let steps=0,stable=0,last=0,limited=false;
+    try{
+      scroll.scrollTop=0;await pause(180,signal);
+      while(steps<110){
+        isAborted(signal);addMain();
+        for(const b of moreButtons(main).slice(0,3)){
+          if(b.getClientRects().length&&!b.disabled){b.click();await pause(180,signal);addMain();}
+        }
+        onProgress?.({phase:"project",current:project.name,chats:found.size,steps});
+        const prev=scroll.scrollTop,was=found.size;
+        scroll.scrollTop+=Math.max(160,Math.round(scroll.clientHeight*.7));
+        await pause(160,signal);steps++;
+        if(scroll.scrollTop===prev&&was===last)stable++;else stable=0;
+        if(stable>=4)break;
+        last=was;
+      }
+      limited=steps>=110;
+      addMain();
+    }finally{if(scroll.isConnected)scroll.scrollTop=start;}
+    if(limited)warnings.push("Limite di scorrimento del Progetto raggiunto.");
+    if(!found.size)warnings.push("Nessuna chat verificabile nella pagina Progetto; possibili chat caricate solo nella sidebar.");
+    return {chats:[...found.values()],warnings,limited};
+  }
+  // Called from the extension's temporary scan tab. No private endpoint calls.
+  chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
+    if(message?.type!=="CWM_SCAN_DIRECTORY_PAGE"&&message?.type!=="CWM_SCAN_PROJECT_PAGE")return false;
+    (async()=>{
+      const result=message.type==="CWM_SCAN_DIRECTORY_PAGE"?
+        await scanProjectDirectory({}):
+        await scanProjectPage({project:message.project});
+      sendResponse({ok:true,result});
+    })().catch(err=>sendResponse({ok:false,error:String(err.message||err)}));
+    return true;
+  });
+
+  window.CWMScanner={scan,scanProjectDirectory,scanProjectPage,directoryUrl};
 })();
