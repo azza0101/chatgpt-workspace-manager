@@ -227,11 +227,14 @@
   }
   function hasDirectoryHeading(){
     const main=directoryMain();
-    const heading=clean(main.querySelector("h1,[role=heading][aria-level='1']")?.textContent);
+    const knownPath=/^\/projects\/?$/i.test(location.pathname);
+    const headings=[...main.querySelectorAll('h1,h2,[role="heading"]')]
+      .filter(el=>!ignore(el)).map(el=>clean(el.textContent));
+    const title=headings.some(label=>/^(?:progetti|projects)$/i.test(label));
     const headers=[...main.querySelectorAll("th,[role=columnheader],span,div")].some(el=>
-      el.children.length===0 && /^(?:nome|name)$/i.test(clean(el.textContent)));
-    return /^(?:progetti|projects)$/i.test(heading) &&
-      (headers || main.querySelectorAll('a[href*="g-p-"],[role="row"],tr').length>0);
+      !ignore(el) && el.children.length===0 && /^(?:nome|name)$/i.test(clean(el.textContent)));
+    const rows=[...main.querySelectorAll('a[href*="g-p-"],[role="row"],tr')].filter(el=>!ignore(el));
+    return (title && (knownPath||headers||rows.length>0)) || (knownPath && headers && rows.length>0);
   }
   function findDirectoryNavigation(){
     if(hasDirectoryHeading())return {alreadyHere:true,url:location.href.split("#")[0]};
@@ -365,8 +368,9 @@
     }
     // A newer ChatGPT layout renders project items as nested clickable divs.
     // Only count these when a project directory heading is present.
-    const heading=clean(main.querySelector("h1")?.textContent);
-    if(/^(?:progetti|projects)$/i.test(heading)){
+    const nativeHeading=[...main.querySelectorAll('h1,h2,[role="heading"]')]
+      .some(el=>!ignore(el)&&/^(?:progetti|projects)$/i.test(clean(el.textContent)));
+    if(nativeHeading){
       for(const el of main.querySelectorAll('button,[role="button"]')){
         if(ignore(el)||el.closest("tr,[role=row]"))continue;
         if(el.querySelector('input,[role=searchbox]'))continue;
@@ -520,7 +524,7 @@
 
   function inspectNavigation(){
     const mask=v=>String(v||"").replace(/g-p-[^/?#]+/g,"g-p-[id]").replace(/\/c\/[^/?#]+/g,"/c/[id]");
-    const headings=[...document.querySelectorAll("h1,[role=heading]")].slice(0,10)
+    const headings=[...document.querySelectorAll("h1,h2,[role=heading]")].filter(el=>!ignore(el)).slice(0,10)
       .map(el=>clean(el.textContent)).filter(x=>/^(?:progetti|projects|chatgpt)$/i.test(x));
     const menuButtons=[...document.querySelectorAll("nav button,aside button,header button,[role=toolbar] button")]
       .filter(el=>!ignore(el)).slice(0,100)
