@@ -22,7 +22,8 @@
         "https://chat.openai.com/*"
       ],
       "css": [
-        "skin.css"
+        "skin.css",
+        "native-skin.css"
       ],
       "js": [
         "scanner.js",
