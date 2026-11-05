@@ -2,6 +2,7 @@
    No API scraping, no remote calls, no access to message content. */
 (() => {
   "use strict";
+  if (location.hash.includes("cwm-scan")) return;
   if (document.getElementById("cwm-app")) return;
   const KEY = "workspace-v2", OLD_KEY = "workspace-v1";
   const allowedHosts = new Set(["chatgpt.com", "chat.openai.com"]);
@@ -34,7 +35,7 @@
           '<button class="cwm-nav-item" data-act="view" data-view="chats"><span class="cwm-ico">▤</span>Le mie chat<span class="cwm-count" id="cwm-total-chats">0</span></button>',
           '<button class="cwm-nav-item" data-act="view" data-view="favorites"><span class="cwm-ico">☆</span>Preferiti</button>',
           '<button class="cwm-nav-item" data-act="view" data-view="board"><span class="cwm-ico">☷</span>Task & Kanban<span class="cwm-count" id="cwm-total-tasks">0</span></button>',
-          '<button class="cwm-nav-item" data-act="view" data-view="sync"><span class="cwm-ico">↻</span>Importa e sincronizza</button>',
+          '<button class="cwm-nav-item cwm-highlight-scan" data-act="view" data-view="sync"><span class="cwm-ico">↻</span><b>Scansiona progetti</b></button>',
           '<button class="cwm-nav-item" data-act="view" data-view="graph"><span class="cwm-ico">⑂</span>Mappe a nodi</button>',
           '<button class="cwm-nav-item" data-act="view" data-view="discover"><span class="cwm-ico">⌕</span>Chat da importare</button>',
         '</nav>',
@@ -113,6 +114,7 @@
       }));
     const settings = {enabled:raw.settings?.enabled !== false,theme:raw.settings?.theme === "light" ? "light" : "dark",autoScan:raw.settings?.autoScan!==false};
     const sync = {lastScanAt:typeof raw.sync?.lastScanAt==="string"?raw.sync.lastScanAt:null,
+      lastAppliedScanId:typeof raw.sync?.lastAppliedScanId==="string"?raw.sync.lastAppliedScanId:null,
       lastScanSummary:raw.sync?.lastScanSummary&&typeof raw.sync.lastScanSummary==="object"?raw.sync.lastScanSummary:null};
     return {folders,chats,tasks,settings,sync};
   }
@@ -395,7 +397,7 @@
   }
   function renderSync(stage){
     const actions=E("div","cwm-toolbar");
-    actions.append(actionButton(scanController?"■ Interrompi":"↻ Scansiona adesso",scanController?"cancel-scan":"run-scan",scanController?"cwm-outline":"cwm-primary"));
+    actions.append(actionButton(scanController?"■ Interrompi":"↻ Scansiona tutti i Progetti",scanController?"cancel-scan":"run-scan",scanController?"cwm-outline":"cwm-primary"));
     actions.append(actionButton("↓ Importa cronologia ufficiale","import-exported","cwm-outline"));
     actions.append(actionButton("↗ Crea Progetto in ChatGPT","native-new-project","cwm-outline"));
     stage.append(heading("Importa e sincronizza","Importa Progetti ChatGPT, le loro chat e i collegamenti visibili. Nessuna API privata e nessuna modifica automatica alle conversazioni originali.",actions));
@@ -446,6 +448,20 @@
     expl.append(E("p","cwm-help-tip","Workspace → ChatGPT: al momento la creazione di Progetti e lo spostamento delle chat avvengono nell'interfaccia originale, per non cambiare istruzioni o memoria di un Progetto senza conferma. Le sottocartelle, i colori e i workflow restano specifici di Workspace."));
     expl.append(E("p","cwm-help-tip","La scansione quotidiana funziona soltanto quando Chrome e una scheda ChatGPT sono aperti, oppure al successivo accesso. Alcune chat vecchie o Progetti non espandibili potrebbero non comparire."));
     stage.append(expl);
+    const breakdown=scan?.details||[];
+    if(breakdown.length){
+      stage.append(sectionTitle("Verifica Progetto per Progetto"));
+      const audit=E("div","cwm-audit-list");
+      for(const p of breakdown){
+        const row=E("div","cwm-audit-row");
+        const ok=p.status==="scanned";
+        row.append(E("span",ok?"cwm-ok":"cwm-unverified",ok?"✓":"!"));
+        const info=E("div","cwm-chat-info");
+        info.append(E("b","",p.name),E("div","cwm-chat-meta",ok?p.chats+" chat associate con certezza":p.status==="unresolved"?"Progetto trovato, ma senza link apribile":p.status==="error"?"Errore nell'apertura":p.reason||"Appartenenza delle chat non verificata"));
+        row.append(info,E("span","cwm-chip",p.chats||0));audit.append(row);
+      }
+      stage.append(audit);
+    }
     stage.append(E("p","cwm-help-tip","Per importare la cronologia completa: ChatGPT → Impostazioni → Controlli dati → Esporta dati. Dallo ZIP ricevuto estrai conversations.json. Il file viene elaborato localmente: importiamo soltanto titoli e identificativi, mai il testo dei messaggi."));
   }
   async function importOfficialHistory(file){
@@ -476,72 +492,82 @@
     const last=Date.parse(store.sync?.lastScanAt||"");
     return !Number.isFinite(last)||Date.now()-last>=24*60*60*1000;
   }
+  async function mergeDeepScan(entry){
+    if(!entry?.id||!entry.result||store.sync?.lastAppliedScanId===entry.id)return;
+    const result=entry.result;
+    const projects=Array.isArray(result.projects)?result.projects:[];
+    const chats=Array.isArray(result.chats)?result.chats:[];
+    let addedProjects=0,addedChats=0,relinked=0;
+    const colors=["#8bd9ad","#bfa4ee","#f1bc83","#91bfe8","#e7a4b5","#c2d68b"];
+    for(const p of projects){
+      if(typeof p.key!=="string"||typeof p.name!=="string"||!p.name.trim())continue;
+      let f=store.folders.find(f=>f.nativeProjectKey===p.key);
+      if(!f){
+        const matches=store.folders.filter(f=>f.name.toLocaleLowerCase("it")===p.name.toLocaleLowerCase("it") &&
+          (!f.nativeProjectKey||f.nativeProjectKey.startsWith("unresolved:")));
+        if(matches.length===1)f=matches[0];
+      }
+      if(!f){
+        f={id:uid(),name:p.name.slice(0,120),emoji:"📂",parentId:null,
+          color:colors[addedProjects%colors.length],source:"chatgpt",nativeProjectKey:p.key,
+          nativeProjectUrl:p.url||null};
+        store.folders.push(f);addedProjects++;
+      }else{
+        if(f.source==="chatgpt")f.name=p.name.slice(0,120);
+        f.nativeProjectKey=p.key;
+        if(p.url)f.nativeProjectUrl=p.url;
+      }
+    }
+    const existingByUrl=new Map(store.chats.map(c=>[c.url,c]));
+    for(const item of chats){
+      const url=safeUrl(item.url);
+      if(!url||!isChatUrl(url)||!item.projectKey||!["project-main","project-url"].includes(item.confidence))continue;
+      const folder=store.folders.find(f=>f.nativeProjectKey===item.projectKey);
+      if(!folder)continue;
+      const existing=existingByUrl.get(url);
+      if(existing){
+        const previousFolder=store.folders.find(f=>f.id===existing.folderId);
+        if((existing.folderId==="inbox"||previousFolder?.source==="chatgpt")&&existing.folderId!==folder.id){
+          existing.folderId=folder.id;relinked++;
+        }
+        existing.nativeProjectKey=item.projectKey;
+      }else{
+        const c={id:uid(),url,title:String(item.title||"Conversazione").slice(0,350),folderId:folder.id,
+          favorite:false,tags:[],note:"",nativeProjectKey:item.projectKey,createdAt:new Date().toISOString()};
+        store.chats.push(c);existingByUrl.set(url,c);addedChats++;
+      }
+    }
+    const details=Array.isArray(result.details)?result.details:[];
+    const incomplete=Boolean(result.limited||result.interrupted||result.warnings?.length||
+      details.some(d=>d.status!=="scanned"));
+    store.sync={lastScanAt:new Date().toISOString(),lastAppliedScanId:entry.id,
+      lastScanSummary:{
+        addedProjects,addedChats,relinked,totalFound:chats.length,projectCount:projects.length,
+        scannedProjects:details.filter(d=>d.status==="scanned").length,
+        incomplete,details:details.slice(0,200),
+        warnings:(result.warnings||[]).slice(0,50)
+      }};
+    await persist();
+    if(!result.interrupted)notify(
+      "Scansione: "+projects.length+" Progetti rilevati, "+addedChats+" chat nuove, "+relinked+
+      " ricollegate."+(incomplete?" Controlla i risultati parziali.":""));
+    else notify("Scansione interrotta. I risultati parziali restano disponibili.");
+  }
   async function runScanner(automatic=false){
     if(scanController)return;
     if(automatic&&!autoScanDue())return;
-    if(!window.CWMScanner){notify("Scanner mancante. Aggiorna l'estensione e ricarica ChatGPT.");return;}
-    const controller=new AbortController();
+    const listUrl=window.CWMScanner?.directoryUrl?.()||location.origin+"/projects";
+    const controller={abort:()=>chrome.runtime.sendMessage({type:"CWM_CANCEL_DEEP_SCAN"}).catch(console.warn)};
     scanController=controller;
-    scanProgress={text:"Scansione in corso…",info:"Preparazione della sidebar originale di ChatGPT"};
+    scanProgress={text:"Preparazione scansione Progetti…",info:"L'estensione aprirà una scheda temporanea in secondo piano."};
     if(!automatic)setView("sync");else if(view==="sync")render();
-    const report=p=>{
-      if(controller.signal.aborted)return;
-      scanProgress={text:"Scansione in corso: "+(p.current||"Cronologia"),info:(p.chats||0)+" chat individuate · "+(p.projectsDone||0)+"/"+(p.projects||"?")+" progetti elaborati"};
-      const status=$("#cwm-sync-status");
-      if(status&&view==="sync"){
-        status.replaceChildren(E("b","",scanProgress.text),E("p","",scanProgress.info));
-      }
-    };
     try{
-      const result=await window.CWMScanner.scan({signal:controller.signal,onProgress:report});
-      if(controller.signal.aborted)return;
-      let addedProjects=0,addedChats=0,relinked=0;
-      const colors=["#8bd9ad","#bfa4ee","#f1bc83","#91bfe8","#e7a4b5","#c2d68b"];
-      for(const p of result.projects){
-        if(!p.key||!p.name)continue;
-        let f=store.folders.find(f=>f.nativeProjectKey===p.key);
-        if(!f){
-          const same=store.folders.filter(f=>!f.nativeProjectKey&&f.name.toLocaleLowerCase("it")===p.name.toLocaleLowerCase("it"));
-          f=same.length===1?same[0]:null;
-        }
-        if(!f){
-          f={id:uid(),name:p.name.slice(0,120),emoji:"📂",parentId:null,color:colors[addedProjects%colors.length],source:"chatgpt",nativeProjectKey:p.key,nativeProjectUrl:p.url||null};
-          store.folders.push(f);addedProjects++;
-        }else{
-          if(f.source==="chatgpt")f.name=p.name.slice(0,120);
-          f.nativeProjectKey=p.key;
-          if(p.url)f.nativeProjectUrl=p.url;
-        }
-      }
-      const existingByUrl=new Map(store.chats.map(c=>[c.url,c]));
-      for(const item of result.chats){
-        const url=safeUrl(item.url);
-        if(!url||!isChatUrl(url))continue;
-        const f=item.projectKey?store.folders.find(x=>x.nativeProjectKey===item.projectKey):null;
-        const existing=existingByUrl.get(url);
-        if(existing){
-          if(f&&existing.nativeProjectKey && existing.nativeProjectKey!==item.projectKey &&
-              store.folders.find(x=>x.id===existing.folderId)?.nativeProjectKey===existing.nativeProjectKey){
-            existing.folderId=f.id;relinked++;
-          }
-          if(item.projectKey)existing.nativeProjectKey=item.projectKey;
-        }else{
-          const c={id:uid(),url,title:String(item.title||"Conversazione").slice(0,350),
-            folderId:f?.id||"inbox",favorite:false,tags:[],note:"",nativeProjectKey:item.projectKey||null,createdAt:new Date().toISOString()};
-          store.chats.push(c);existingByUrl.set(url,c);addedChats++;
-        }
-      }
-      const incomplete=Boolean(result.limited||result.warnings.length);
-      store.sync={lastScanAt:new Date().toISOString(),lastScanSummary:{
-        addedChats,addedProjects,relinked,totalFound:result.chats.length,
-        scannedProjects:result.scannedProjects,incomplete,warnings:result.warnings.slice(0,20)
-      }};
-      await persist();
-      notify("Scansione completata: "+addedChats+" chat e "+addedProjects+" progetti nuovi"+(incomplete?" (parziale)":"")+".");
-    }catch(err){
-      if(err?.name==="AbortError")notify("Scansione interrotta; nessun dato importato.");
-      else{console.warn("[CWM] Scanner error",err);notify("Errore scansione: "+(err?.message||"sconosciuto"));}
-    }finally{
+      const response=await chrome.runtime.sendMessage({type:"CWM_SCAN_ALL_PROJECTS",listUrl});
+      if(!response?.ok)throw Error(response?.error||"Impossibile avviare lo scanner.");
+      scanProgress={text:"Scansione iniziata",info:"Analisi dell'elenco Progetti originale."};
+      if(view==="sync")render();
+    }catch(error){
+      notify("Scansione non avviata: "+String(error.message||error));
       scanController=null;scanProgress=null;
       if(view==="sync")render();
     }
@@ -875,6 +901,21 @@
   chrome.runtime.onMessage.addListener(message=>{
     if(message?.type==="CWM_TOGGLE"){toggle();return;}
     if(message?.type==="CWM_DAILY_SCAN"){if(autoScanDue())setTimeout(()=>runScanner(true),1400);return;}
+    if(message?.type==="CWM_DEEP_SCAN_PROGRESS"){
+      scanProgress={text:message.phase==="directory"?"Lettura della pagina Progetti…":
+        message.phase==="complete"?"Scansione terminata":"Scansiono: "+(message.current||"Progetto"),
+        info:(message.index||0)+"/"+(message.total||"?")+" progetti visitati · "+(message.chats||0)+" chat verificabili"};
+      if(view==="sync"){
+        const status=$("#cwm-sync-status");
+        if(status)status.replaceChildren(E("b","",scanProgress.text),E("p","",scanProgress.info));
+      }
+      return;
+    }
+    if(message?.type==="CWM_DEEP_SCAN_COMPLETE"){
+      chrome.storage.local.get("cwm-deep-scan-result").then(({["cwm-deep-scan-result"]:entry})=>mergeDeepScan(entry)).catch(console.warn)
+        .finally(()=>{scanController=null;scanProgress=null;if(view==="sync")render();});
+      return;
+    }
   });
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area==="local" && changes[KEY] && changes[KEY].newValue){
@@ -890,6 +931,10 @@
     if(!["home","chat","chats","favorites","board","settings","discover","folder","graph","sync"].includes(view))view="home";
     if(view==="folder"&&!folderFilter)view="home";
     render();
+    try{
+      const backlog=(await chrome.storage.local.get("cwm-deep-scan-result"))["cwm-deep-scan-result"];
+      if(backlog && store.sync?.lastAppliedScanId!==backlog.id) await mergeDeepScan(backlog);
+    }catch(error){console.warn("[CWM] Could not resume project import",error);}
     if(autoScanDue())setTimeout(()=>{if(autoScanDue())runScanner(true);},18000);
   })();
 })();
