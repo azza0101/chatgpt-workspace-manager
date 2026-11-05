@@ -134,6 +134,9 @@ async function deepScan(job){
       if(job.cancelled)throw Error("Interrotto dall'utente.");
       try{
         await navigate(tabId,candidate,new URL(candidate).pathname);
+        if(new URL(candidate).pathname==="/projects"){
+          directoryUrl=candidate;job.discoveryMethod="canonical-route";break;
+        }
         const check=await waitMessage(tabId,"CWM_SCAN_IS_DIRECTORY",{},12000);
         if(check?.verified){directoryUrl=candidate;job.discoveryMethod="visited-url";break;}
       }catch{/* Try next known route */}
