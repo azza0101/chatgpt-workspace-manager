@@ -36,6 +36,7 @@
           '<button class="cwm-nav-item" data-act="view" data-view="favorites"><span class="cwm-ico">☆</span>Preferiti</button>',
           '<button class="cwm-nav-item" data-act="view" data-view="board"><span class="cwm-ico">☷</span>Task & Kanban<span class="cwm-count" id="cwm-total-tasks">0</span></button>',
           '<button class="cwm-nav-item cwm-highlight-scan" data-act="view" data-view="sync"><span class="cwm-ico">↻</span><b>Scansiona progetti</b></button>',
+          '<button class="cwm-nav-item" data-act="view" data-view="lab"><span class="cwm-ico">⌘</span>Debug Lab</button>',
           '<button class="cwm-nav-item" data-act="view" data-view="graph"><span class="cwm-ico">⑂</span>Mappe a nodi</button>',
           '<button class="cwm-nav-item" data-act="view" data-view="discover"><span class="cwm-ico">⌕</span>Chat da importare</button>',
         '</nav>',
@@ -405,6 +406,7 @@
     actions.append(actionButton("↓ Importa cronologia ufficiale","import-exported","cwm-outline"));
     actions.append(actionButton("◷ Rileva tramite cronologia browser","history-permission","cwm-outline"));
     actions.append(actionButton("▤ Copia diagnostica","copy-diagnostics","cwm-outline"));
+    actions.append(actionButton("⌘ Apri Debug Lab","view","cwm-outline",{view:"lab"}));
     actions.append(actionButton("↗ Crea Progetto in ChatGPT","native-new-project","cwm-outline"));
     stage.append(heading("Importa e sincronizza","Importa Progetti ChatGPT, le loro chat e i collegamenti visibili. Nessuna API privata e nessuna modifica automatica alle conversazioni originali.",actions));
     const status=E("div","cwm-sync-status");
@@ -448,6 +450,15 @@
       rows.append(row);
     }
     stage.append(mapped.length?rows:empty("Non ci sono ancora Progetti verificati","Premi Scansiona tutti i Progetti: l'estensione naviga autonomamente nella pagina Progetti e visita le relative chat."));
+    if(scan?.trace?.length){
+      const debugCard=E("div","cwm-lab-panel");
+      debugCard.append(E("h2","","Traccia della scansione"));
+      const lines=scan.trace.map(x=>"["+x.at+"] "+x.event+" · "+x.current+
+        (x.path?" ("+x.path+")":"")+(x.chats!==undefined?" · "+x.chats+" chat":""));
+      const output=E("pre","cwm-lab-result",lines.join("\n"));
+      debugCard.append(output,actionButton("⌘ Apri Debug Lab","view","cwm-outline",{view:"lab"}));
+      stage.append(debugCard);
+    }
     const legacy=store.folders.filter(f=>f.nativeProjectKey&&!f.nativeProjectUrl);
     if(legacy.length)stage.append(E("div","cwm-warning",
       legacy.length+" cartelle attribuite da vecchie scansioni non verificate: non sono conteggiate come Progetti reali. Restano conservate per evitare perdita di dati."));
@@ -499,7 +510,8 @@
   async function copyDiagnostics(){
     const summary=store.sync?.lastScanSummary;
     const report={
-      version:"0.5.1",pagePath:location.pathname.replace(/\/c\/[^/]+/g,"/c/[id]"),lastScanAt:store.sync?.lastScanAt||null,
+      version:"0.6.0",pagePath:location.pathname.replace(/\/c\/[^/]+/g,"/c/[id]"),lastScanAt:store.sync?.lastScanAt||null,
+      debugLog:window.CWMDebugLab?.logText?.()||"",
       nativeLayout:window.CWMNative?.diagnostic?.()||null,
       navigation:summary?.diagnostics||null,
       projectCount:summary?.projectCount||0,
@@ -577,8 +589,13 @@
         scannedProjects:details.filter(d=>d.status==="scanned").length,
         incomplete,details:details.slice(0,200),
         diagnostics:result.diagnostics||null,
+        trace:(result.trace||[]).slice(-200),
         warnings:(result.warnings||[]).slice(0,50)
       }};
+    window.CWMDebugLab?.log("scan-complete",{
+      projects:projects.length,foundChats:chats.length,addedChats,addedProjects,relinked,
+      warnings:(result.warnings||[]).slice(0,12),traceLength:result.trace?.length||0
+    });
     await persist();
     if(!result.interrupted)notify(
       "Scansione: "+projects.length+" Progetti rilevati, "+addedChats+" chat nuove, "+relinked+
@@ -592,6 +609,7 @@
     const listUrl=window.CWMScanner?.directoryUrl?.()||null;
     const controller={abort:()=>chrome.runtime.sendMessage({type:"CWM_CANCEL_DEEP_SCAN"}).catch(console.warn)};
     scanController=controller;
+    window.CWMDebugLab?.log("scan-start",{automatic,route:"/projects"});
     scanProgress={text:"Ricerca automatica dei Progetti…",info:"L'estensione aprirà una scheda temporanea e userà la navigazione originale di ChatGPT: non devi aprire nulla."};
     if(!automatic)setView("sync");else if(view==="sync")render();
     try{
@@ -662,7 +680,7 @@
     applyEnabled();
     if (!store.settings.enabled) return;
     $("#cwm-stage").hidden = view==="chat";
-    $("#cwm-page-title").textContent = ({home:"Dashboard",chat:"Chat personalizzata",chats:"Conversazioni",favorites:"Preferiti",board:"Task & Kanban",settings:"Impostazioni",discover:"Importa chat",graph:"Mappe a nodi",sync:"Sincronizzazione",folder:folderName(folderFilter)})[view] || "Dashboard";
+    $("#cwm-page-title").textContent = ({home:"Dashboard",chat:"Chat personalizzata",chats:"Conversazioni",favorites:"Preferiti",board:"Task & Kanban",settings:"Impostazioni",discover:"Importa chat",graph:"Mappe a nodi",sync:"Sincronizzazione",lab:"Debug Lab",folder:folderName(folderFilter)})[view] || "Dashboard";
     renderFolders();
     if (view==="chat") return;
     const stage=$("#cwm-stage");
@@ -672,6 +690,7 @@
     if (view==="home") renderHome(inner);
     else if(view==="graph")renderGraph(inner);
     else if(view==="sync")renderSync(inner);
+    else if(view==="lab")window.CWMDebugLab?.render(inner);
     else if (view==="chats" || view==="favorites" || view==="folder") renderChats(inner,view);
     else if (view==="discover") renderDiscover(inner);
     else if (view==="board") renderBoard(inner);
@@ -938,6 +957,10 @@
     if(message?.type==="CWM_DAILY_SCAN"){if(autoScanDue())setTimeout(()=>runScanner(true),1400);return;}
     if(message?.type==="CWM_RETRY_HISTORY_SCAN"){runScanner(false);return;}
     if(message?.type==="CWM_DEEP_SCAN_PROGRESS"){
+      window.CWMDebugLab?.log("scan-progress",{
+        phase:message.phase,step:message.current,index:message.index,total:message.total,
+        projects:message.projects,chats:message.chats,path:message.path
+      });
       scanProgress={text:message.phase==="starting"?"Cerco Progetti dal menu originale…":message.phase==="directory"?"Lettura della pagina Progetti…":
         message.phase==="complete"?"Scansione terminata":"Scansiono: "+(message.current||"Progetto"),
         info:(message.index||0)+"/"+(message.total||"?")+" progetti visitati · "+(message.chats||0)+" chat verificabili"};
@@ -964,7 +987,7 @@
       store=values[KEY]?sanitize(values[KEY]):migrateOld(values[OLD_KEY]);
       if(!values[KEY])await chrome.storage.local.set({[KEY]:store});
     }catch(err){console.warn("[CWM] Local data could not be loaded",err);store=initial();}
-    if(!["home","chat","chats","favorites","board","settings","discover","folder","graph","sync"].includes(view))view="home";
+    if(!["home","chat","chats","favorites","board","settings","discover","folder","graph","sync","lab"].includes(view))view="home";
     if(view==="folder"&&!folderFilter)view="home";
     render();
     try{
