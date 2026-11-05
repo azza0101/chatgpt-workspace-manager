@@ -29,6 +29,8 @@ jobs:
         run: node tests/project-row-navigation.mjs
       - name: Observed React row onclick regression
         run: node tests/project-react-ancestor.mjs
+      - name: Main-world React handler regression
+        run: node tests/project-main-world.mjs
       - name: Canonical Projects route regression
         run: node tests/projects-route.mjs
       - name: Projects hydration regression
