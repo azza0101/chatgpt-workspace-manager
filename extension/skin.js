@@ -145,6 +145,7 @@
     root.hidden = !enabled;
     document.documentElement.dataset.cwmEnabled = enabled ? "true" : "false";
     root.classList.toggle("cwm-light",store.settings.theme === "light");
+    window.CWMNative?.apply(enabled,view,root.classList.contains("cwm-minimized"));
   }
   function titleFromPage() {
     return document.title.replace(/\s*[-–|]\s*ChatGPT\s*$/i, "").trim() || "Conversazione ChatGPT";
@@ -866,7 +867,7 @@
       case "import":$("#cwm-import-input").click();break;
       case "theme":store.settings.theme=store.settings.theme==="dark"?"light":"dark";await persist();break;
       case "disable":toggle();break;
-      case "collapse":root.classList.toggle("cwm-minimized");target.title=root.classList.contains("cwm-minimized")?"Espandi sidebar":"Riduci sidebar";break;
+      case "collapse":root.classList.toggle("cwm-minimized");target.title=root.classList.contains("cwm-minimized")?"Espandi sidebar":"Riduci sidebar";window.CWMNative?.apply(store.settings.enabled,view,root.classList.contains("cwm-minimized"));break;
       case "modal-close":closeForm();break;
       case "modal-extra":if($("#cwm-modal")._extra) await $("#cwm-modal")._extra();break;
     }
