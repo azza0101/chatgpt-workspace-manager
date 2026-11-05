@@ -385,8 +385,36 @@
     if(!found.size)warnings.push("Nessuna chat verificabile nella pagina Progetto; possibili chat caricate solo nella sidebar.");
     return {chats:[...found.values()],warnings,limited};
   }
+
+  // Some 2026 project directory layouts use clickable rows without an <a href>.
+  // Resolve those one at a time by using their own native click handlers.
+  function openDirectoryEntry(name){
+    if(!name||typeof name!=="string")return {clicked:false,reason:"Nome mancante"};
+    const main=directoryMain();
+    const candidates=[...main.querySelectorAll('tr,[role="row"],[role="link"],[data-testid*="project-row"],[data-testid*="project-item"],a[href],button')];
+    let target=candidates.find(el=>labelProject(el)===name&&
+      (el.tagName==="TR"||el.getAttribute("role")==="row"||el.getAttribute("role")==="link"||
+       /project-(?:row|item)/i.test(el.getAttribute("data-testid")||"")||
+       exactProjectUrl(el.getAttribute("href")||"")));
+    if(!target){
+      const leaves=[...main.querySelectorAll("span,p,h2,h3,div")].filter(el=>el.children.length===0&&clean(el.textContent)===name);
+      const leaf=leaves[0];
+      if(leaf)target=leaf.closest('a[href],[role="link"],[role="row"],tr,[data-testid*="project-row"],[tabindex="0"]')||
+        leaf.parentElement?.parentElement;
+    }
+    if(!target)return {clicked:false,reason:"Riga non individuata"};
+    const interactive=target.matches('a[href],[role="link"],button,[tabindex="0"]')?
+      target:target.querySelector?.('a[href],[role="link"]')||target;
+    setTimeout(()=>{try{interactive.click();}catch{}},40);
+    return {clicked:true};
+  }
   // Called from the extension's temporary scan tab. No private endpoint calls.
   chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
+    if(message?.type==="CWM_SCAN_OPEN_DIRECTORY_ENTRY"){
+      try{sendResponse({ok:true,result:openDirectoryEntry(message.name)});}
+      catch(e){sendResponse({ok:false,error:String(e.message||e)});}
+      return false;
+    }
     if(message?.type!=="CWM_SCAN_DIRECTORY_PAGE"&&message?.type!=="CWM_SCAN_PROJECT_PAGE")return false;
     (async()=>{
       const result=message.type==="CWM_SCAN_DIRECTORY_PAGE"?
@@ -397,5 +425,5 @@
     return true;
   });
 
-  window.CWMScanner={scan,scanProjectDirectory,scanProjectPage,directoryUrl};
+  window.CWMScanner={scan,scanProjectDirectory,scanProjectPage,directoryUrl,openDirectoryEntry};
 })();
