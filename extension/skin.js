@@ -403,6 +403,7 @@
     const actions=E("div","cwm-toolbar");
     actions.append(actionButton(scanController?"■ Interrompi":"↻ Scansiona tutti i Progetti",scanController?"cancel-scan":"run-scan",scanController?"cwm-outline":"cwm-primary"));
     actions.append(actionButton("↓ Importa cronologia ufficiale","import-exported","cwm-outline"));
+    actions.append(actionButton("◷ Rileva tramite cronologia browser","history-permission","cwm-outline"));
     actions.append(actionButton("▤ Copia diagnostica","copy-diagnostics","cwm-outline"));
     actions.append(actionButton("↗ Crea Progetto in ChatGPT","native-new-project","cwm-outline"));
     stage.append(heading("Importa e sincronizza","Importa Progetti ChatGPT, le loro chat e i collegamenti visibili. Nessuna API privata e nessuna modifica automatica alle conversazioni originali.",actions));
@@ -861,6 +862,7 @@
       case "import-visible":importVisible();break;
       case "run-scan":runScanner(false);break;
       case "import-exported":$("#cwm-conversations-input").click();break;
+      case "history-permission":chrome.runtime.sendMessage({type:"CWM_OPEN_HISTORY_PERMISSION"}).then(r=>{if(!r?.ok)notify(r?.error||"Impossibile aprire l'autorizzazione");});break;
       case "copy-diagnostics":copyDiagnostics();break;
       case "cancel-scan":scanController?.abort();break;
       case "auto-scan":store.settings.autoScan=!store.settings.autoScan;await persist();notify(store.settings.autoScan?"Scansione giornaliera attiva.":"Scansione giornaliera disattivata.");break;
@@ -934,6 +936,7 @@
   chrome.runtime.onMessage.addListener(message=>{
     if(message?.type==="CWM_TOGGLE"){toggle();return;}
     if(message?.type==="CWM_DAILY_SCAN"){if(autoScanDue())setTimeout(()=>runScanner(true),1400);return;}
+    if(message?.type==="CWM_RETRY_HISTORY_SCAN"){runScanner(false);return;}
     if(message?.type==="CWM_DEEP_SCAN_PROGRESS"){
       scanProgress={text:message.phase==="starting"?"Cerco Progetti dal menu originale…":message.phase==="directory"?"Lettura della pagina Progetti…":
         message.phase==="complete"?"Scansione terminata":"Scansiono: "+(message.current||"Progetto"),
