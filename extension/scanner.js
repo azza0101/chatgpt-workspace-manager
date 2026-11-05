@@ -282,6 +282,40 @@
     value=value.replace(/\s+(?:\d+\s*(?:g|s|m|h)|\d+\s*(?:days?|mins?|hours?))\s*(?:⋯|…)?$/i,"");
     return value.slice(0,125);
   }
+  function directoryVisualRows(main){
+    const results=[];
+    const head=main.querySelector("h1,[role=heading][aria-level='1']");
+    const headerY=head?.getBoundingClientRect()?.bottom||0;
+    const leafSelector="span,p,div,a,strong,h2,h3";
+    const skip=/^(?:progetti|projects|nome|name|aggiornato|updated|cerca progetti|search projects|crea|create|chat bloccate|locked chats|nuovo progetto|new project|altro|more|pinned|fissati|preferiti|sort|ordina|\\.{3}|…|⋯)$/i;
+    const time=/^(?:\\d+\\s*(?:g|s|m|h|d|days?|mins?|minutes?|hours?|giorni?|sett?|settimane?))$/i;
+    const seen=new Set();
+    for(const leaf of main.querySelectorAll(leafSelector)){
+      if(ignore(leaf)||leaf.children.length||leaf.closest("button,[role=menu],header"))continue;
+      const name=clean(leaf.textContent);
+      if(name.length<2||name.length>120||skip.test(name)||time.test(name)||seen.has(name.toLocaleLowerCase("it")))continue;
+      const rect=leaf.getBoundingClientRect();
+      if(!rect.width||!rect.height||rect.top<headerY||rect.height>50)continue;
+      let ancestor=leaf.parentElement,candidate=null;
+      for(let level=0;ancestor&&level<6;level++,ancestor=ancestor.parentElement){
+        if(ancestor===main)break;
+        const r=ancestor.getBoundingClientRect();
+        if(r.width<310||r.height<34||r.height>108)continue;
+        if(!ancestor.querySelector("svg"))continue;
+        const isClickable=ancestor.matches('a[href],[role="row"],[role="link"],[tabindex="0"],tr')||
+          getComputedStyle(ancestor).cursor==="pointer"||Boolean(ancestor.onclick);
+        if(isClickable){candidate=ancestor;break;}
+        if(!candidate)candidate=ancestor;
+      }
+      if(!candidate)continue;
+      const link=candidate.querySelector("a[href]");
+      const url=link?exactProjectUrl(link.href):null;
+      seen.add(name.toLocaleLowerCase("it"));
+      results.push({name,key:url||"unresolved:"+name.toLocaleLowerCase("it"),url,
+        source:"visual-row",confidence:url?"project-link":"directory-row"});
+    }
+    return results;
+  }
   function directoryEntries(container){
     const found=new Map();
     const main=container||directoryMain();
@@ -320,6 +354,7 @@
         if(isItem)add(text,url,"button");
       }
     }
+    for(const row of directoryVisualRows(main))add(row.name,row.url,row.source);
     // Dedup by project name: a row and its child anchor represent one item.
     const byName=new Map();
     for(const item of found.values()){
@@ -436,10 +471,22 @@
        /project-(?:row|item)/i.test(el.getAttribute("data-testid")||"")||
        exactProjectUrl(el.getAttribute("href")||"")));
     if(!target){
-      const leaves=[...main.querySelectorAll("span,p,h2,h3,div")].filter(el=>el.children.length===0&&clean(el.textContent)===name);
+      const leaves=[...main.querySelectorAll("span,p,h2,h3,div,a,strong")].filter(el=>el.children.length===0&&clean(el.textContent)===name);
       const leaf=leaves[0];
-      if(leaf)target=leaf.closest('a[href],[role="link"],[role="row"],tr,[data-testid*="project-row"],[tabindex="0"]')||
-        leaf.parentElement?.parentElement;
+      if(leaf){
+        target=leaf.closest('a[href],[role="link"],[role="row"],tr,[data-testid*="project-row"],[tabindex="0"]');
+        if(!target){
+          let p=leaf.parentElement;
+          for(let i=0;p&&i<6;i++,p=p.parentElement){
+            const r=p.getBoundingClientRect();
+            if(r.width>320&&r.height>=34&&r.height<=110&&p.querySelector("svg")){
+              target=p;
+              if(getComputedStyle(p).cursor==="pointer"||p.onclick)break;
+            }
+          }
+        }
+        if(!target)target=leaf;
+      }
     }
     if(!target)return {clicked:false,reason:"Riga non individuata"};
     const interactive=target.matches('a[href],[role="link"],button,[tabindex="0"]')?
