@@ -224,6 +224,8 @@
   }
   function directoryUrl(){
     const p=location.pathname;
+    const title=clean(directoryMain().querySelector("h1")?.textContent);
+    if(/^(?:progetti|projects)$/i.test(title))return location.origin+p;
     if(/^\/(?:projects|gpts\/projects)\/?$/.test(p))return location.origin+p;
     for(const a of document.querySelectorAll('a[href]')){
       if(ignore(a))continue;
