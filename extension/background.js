@@ -79,12 +79,35 @@ async function deepScan(job){
   const projects=[],chats=[],warnings=[],details=[];
   const progress=async(phase,current,index,total,extra={})=>report(job,{phase,current,index,total,...extra});
   try{
-    await progress("starting","Apertura elenco Progetti",0,0);
-    const worker=await chrome.tabs.create({url:job.listUrl+"#cwm-scan",active:false});
+    await progress("starting","Ricerca automatica della pagina Progetti",0,0);
+    // Start from the genuine ChatGPT home. The current Projects route is
+    // discovered by clicking its native sidebar entry; no hardcoded URL.
+    const worker=await chrome.tabs.create({url:job.homeUrl+"#cwm-scan",active:false});
     tabId=worker.id;
-    const directory=await waitMessage(tabId,"CWM_SCAN_DIRECTORY_PAGE",{},24000);
+    const discovered=await waitMessage(tabId,"CWM_SCAN_FIND_DIRECTORY",{},24000);
+    if(!discovered.clicked)
+      throw Error(discovered.reason||"Voce Progetti non individuata automaticamente.");
+    let directoryUrl=null;
+    if(discovered.alreadyHere)directoryUrl=discovered.url;
+    for(let attempt=0;!directoryUrl&&attempt<42;attempt++){
+      if(job.cancelled)throw Error("Scansione interrotta.");
+      await sleep(400);
+      try{
+        const check=await chrome.tabs.sendMessage(tabId,{type:"CWM_SCAN_IS_DIRECTORY"});
+        if(check?.ok&&check.result?.verified){
+          const tab=await chrome.tabs.get(tabId);
+          directoryUrl=(tab.url||job.homeUrl).split("#")[0];
+          break;
+        }
+      }catch{/* Navigation is changing the content script. */}
+    }
+    if(!directoryUrl)
+      throw Error("La navigazione Progetti non è arrivata all'elenco. Il menu nativo potrebbe essere cambiato.");
+    job.listUrl=directoryUrl;
+    await progress("directory","Pagina Progetti individuata automaticamente",0,0,{path:new URL(directoryUrl).pathname});
+    const directory=await waitMessage(tabId,"CWM_SCAN_DIRECTORY_PAGE",{},25000);
     if(!directory.verified||!directory.projects?.length)
-      throw Error("Elenco Progetti non rilevato all'indirizzo "+job.listUrl+". Apri la pagina Progetti originale e riprova.");
+      throw Error("La pagina Progetti è stata trovata, ma le righe non sono state riconosciute.");
     projects.push(...directory.projects);
     warnings.push(...(directory.warnings||[]));
     await progress("directory","Rilevati "+projects.length+" Progetti",0,projects.length,
@@ -153,11 +176,11 @@ chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
     else respond({ok:false,error:"Nessuna scansione da fermare."});
     return false;
   }
-  const listUrl=nativeUrl(msg.listUrl||"");
-  if(!listUrl){respond({ok:false,error:"Indirizzo elenco Progetti non valido."});return false;}
+  const homeUrl=nativeUrl(sender.url||"") ? new URL(sender.url).origin+"/" : null;
+  if(!homeUrl){respond({ok:false,error:"Sito ChatGPT non riconosciuto."});return false;}
   if(activeScan){respond({ok:false,error:"Una scansione Progetti è già in corso."});return false;}
   const id="scan-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
-  activeScan={id,originTabId:sender.tab.id,startedAt:new Date().toISOString(),listUrl,cancelled:false};
+  activeScan={id,originTabId:sender.tab.id,startedAt:new Date().toISOString(),homeUrl,listUrl:null,cancelled:false};
   respond({ok:true,scanId:id});
   runAndPublish(activeScan).catch(console.error);
   return false;
