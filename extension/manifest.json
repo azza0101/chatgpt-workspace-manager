@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ChatGPT Workspace Manager",
   "description": "ChatGPT Workspace Manager - gestione progetti e organizzazione chat",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "permissions": [
     "storage",
     "activeTab",
@@ -29,6 +29,7 @@
         "scanner.js",
         "graph.js",
         "native-skin.js",
+        "debug-lab.js",
         "skin.js"
       ],
       "run_at": "document_idle"
@@ -36,5 +37,25 @@
   ],
   "optional_permissions": [
     "history"
-  ]
+  ],
+  "sandbox": {
+    "pages": [
+      "sandbox.html"
+    ]
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "sandbox.html",
+        "sandbox-runner.js"
+      ],
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "sandbox": "sandbox allow-scripts; default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'none'; img-src 'none'; style-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none';"
+  }
 }
