@@ -232,6 +232,14 @@ async function runAndPublish(job){
   if(activeScan?.id===job.id)activeScan=null;
 }
 chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
+  if(msg?.type==="CWM_OPEN_HISTORY_PERMISSION"){
+    if(!sender.tab?.id||!/^https:\/\/(?:chatgpt\.com|chat\.openai\.com)\//.test(sender.url||"")){
+      respond({ok:false,error:"Origine non autorizzata."});return false;
+    }
+    chrome.tabs.create({url:chrome.runtime.getURL("history-access.html"),active:true})
+      .then(()=>respond({ok:true})).catch(e=>respond({ok:false,error:String(e.message||e)}));
+    return true;
+  }
   if(!["CWM_SCAN_ALL_PROJECTS","CWM_CANCEL_DEEP_SCAN"].includes(msg?.type))return false;
   const verified=sender.tab?.id&&sender.url&&/^https:\/\/(?:chatgpt\.com|chat\.openai\.com)\//.test(sender.url);
   if(!verified){respond({ok:false,error:"Origine non autorizzata."});return false;}
