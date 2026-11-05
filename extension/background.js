@@ -77,6 +77,7 @@ async function resolveProjectRow(tabId,listUrl,project){
 async function deepScan(job){
   let tabId=null;
   const projects=[],chats=[],warnings=[],details=[];
+  let diagnostics=null;
   const progress=async(phase,current,index,total,extra={})=>report(job,{phase,current,index,total,...extra});
   try{
     await progress("starting","Ricerca automatica della pagina Progetti",0,0);
@@ -150,11 +151,17 @@ async function deepScan(job){
       }
     }
     if(projects.length>limit)warnings.push("Raggiunto limite di "+limit+" Progetti.");
-    return {projects,chats,details,warnings,limited:projects.length>limit,scannedProjects:details.filter(d=>d.status==="scanned").length,
+    return {projects,chats,details,warnings,limited:projects.length>limit,scannedProjects:details.filter(d=>d.status==="scanned").length,diagnostics,
       startedAt:job.startedAt,finishedAt:new Date().toISOString(),directoryUrl:job.listUrl};
   }catch(e){
     warnings.push(String(e.message||e));
-    return {projects,chats,details,warnings,limited:true,interrupted:job.cancelled,
+    if(tabId!==null){
+      try{
+        const snapshot=await chrome.tabs.sendMessage(tabId,{type:"CWM_SCAN_DIAGNOSTICS"});
+        if(snapshot?.ok)diagnostics=snapshot.result;
+      }catch{/* Native page may already be closed. */}
+    }
+    return {projects,chats,details,warnings,diagnostics,limited:true,interrupted:job.cancelled,
       scannedProjects:details.filter(d=>d.status==="scanned").length,startedAt:job.startedAt,finishedAt:new Date().toISOString(),directoryUrl:job.listUrl};
   }finally{
     if(tabId!==null){try{await chrome.tabs.remove(tabId);}catch{/* closed by user */}}
