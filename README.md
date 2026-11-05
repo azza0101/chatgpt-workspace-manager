@@ -1,57 +1,49 @@
 # ChatGPT Workspace Manager
 
-**V0.2 — skin immersiva di ChatGPT (Chrome/Edge)**
+**v0.3 — interfaccia immersiva, scansione dei Progetti ChatGPT e mappe workflow**
 
-Non è un sito alternativo né un iframe: l'estensione inserisce un'interfaccia di organizzazione **direttamente nella pagina originale** `chatgpt.com`. Quando apri una conversazione, usi sempre il ChatGPT nativo con le sue funzioni originali.
+L'estensione inserisce una nuova dashboard direttamente in `chatgpt.com`. La chat e le risposte rimangono quelle originali di ChatGPT.
 
-## Cosa puoi fare
+## Funzionalità
 
-- Dashboard full-page dark con panoramica progetti, conversazioni, preferiti e task.
-- Sidebar personalizzata con cartelle e sottocartelle.
-- Salvataggio della chat corrente, titoli personalizzati, note e tag.
-- Importazione **volontaria** dei link alle chat visibili nella sidebar originale (non è una scansione completa dell'account).
-- Preferiti, ricerca, drag & drop delle chat tra cartelle.
-- Task Kanban `Da fare`, `In corso`, `Completato`, con priorità, scadenze e cartella.
-- Backup JSON, importazione e modalità chiara per la dashboard.
-- Commutazione tra skin e sito originale dall'icona dell'estensione o con `Ctrl+Shift+K`.
-- `/` per cercare, `Esc` per chiudere un modulo.
+- Dashboard personalizzata, sidebar con preferiti, link alle conversazioni, ricerca, tag e note.
+- Cartelle e **sottocartelle illimitate**, drag & drop e palette personalizzata per ogni cartella.
+- **Importa e sincronizza**: scorre progressivamente il menu nativo e le sezioni espandibili dei Progetti, raccoglie link alle conversazioni, evita i duplicati e prova a collegare le chat ai rispettivi Progetti.
+- **Scansione ogni 24 ore**: un allarme dell'estensione avvisa una scheda ChatGPT aperta; se non esistono schede, l'operazione si ripropone al successivo accesso. Richiede Chrome e ChatGPT attivi e non può garantire una scansione completa se il sito non rende accessibile l'intera cronologia.
+- **Mappa a nodi**: grafo delle cartelle e sottocartelle e secondo grafo per le attività. Le linee tra attività sono vere dipendenze impostate dall'utente.
+- Task Kanban, priorità, scadenze, dipendenze e backup JSON.
+- Possibilità di creare una cartella in Workspace e aprire il modulo ufficiale di ChatGPT per creare il Progetto corrispondente; il salvataggio nativo avviene **solo con conferma dell'utente**.
+- Possibilità di aprire una chat in ChatGPT per spostarla nel Progetto nativo dall'interfaccia originale.
+- Shortcut `Ctrl+Shift+K` per disattivare la skin e tornare al sito originale.
 
-## Installazione
+## Installazione e aggiornamento Windows
 
-1. Clona il repository sul branch `feat/extension-v0.1` in `%USERPROFILE%\Apps\ChatGPT-Workspace-Manager`.
-2. Apri `chrome://extensions` (oppure `edge://extensions`) e abilita **Modalità sviluppatore**.
-3. **Carica estensione non pacchettizzata** → scegli la cartella `extension` (quella contenente `manifest.json`).
-4. Vai su `https://chatgpt.com`; la nuova interfaccia appare automaticamente.
-5. Usa **ChatGPT originale** per vedere e usare la chat dietro alla nuova barra laterale.
-
-## Aggiornamenti su Windows
-
-Apri PowerShell e incolla:
+Manteniamo il ramo di sviluppo originale `feat/extension-v0.1` per non modificare il tuo percorso di installazione. In PowerShell:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\Apps\ChatGPT-Workspace-Manager\scripts\setup.ps1"
 ```
 
-Dopo un aggiornamento premi **Ricarica** sulla scheda dell'estensione in `chrome://extensions`, quindi aggiorna `chatgpt.com` con Ctrl+R.
+In Chrome: `chrome://extensions` → **Ricarica** Workspace Manager → ricarica `chatgpt.com` con `Ctrl + R`.
 
-Il ramo di sviluppo resta `feat/extension-v0.1` per compatibilità con i cloni già installati. La PR verso `main` è intenzionalmente in bozza.
+Per importare: **Importa e sincronizza** → **Scansiona adesso**. Per verificare il risultato, controlla i conteggi e le avvertenze, poi apri **Mappe a nodi**. La scansione è interrompibile e non elimina chat se non le ritrova.
 
-## Protezione dati e limiti
+## Significato di sincronizzazione
 
-- Non sono utilizzate API non ufficiali o endpoint privati di ChatGPT. Non c'è lettura del contenuto dei messaggi.
-- Le cartelle sono una classificazione **locale di collegamenti**: non sono cartelle native di ChatGPT e non trasferiscono la titolarità o il contenuto delle conversazioni.
-- La cronologia nativa può essere caricata parzialmente nella pagina: il pulsante di importazione trova solo i link già presenti nel DOM.
-- Le attività e le preferenze sono locali al profilo browser. Non esiste ancora sincronizzazione tra PC.
-- Un backup JSON contiene titoli, URL e note personali: conservalo in luogo sicuro.
-- In caso di incompatibilità con modifiche della UI ChatGPT, clicca l'icona dell'estensione per disattivare la skin, oppure rimuovila.
-- Alcuni controlli della pagina originale possono essere coperti dalla skin; la modalità originale si ripristina con il pulsante o la scorciatoia.
+**Da ChatGPT a Workspace (automatico, best effort)**: quando vengono individuati Progetti e chat, crea/aggiorna i collegamenti locali e le cartelle specchio. La scansione non legge il testo dei messaggi.
 
-## Struttura
+**Da Workspace a ChatGPT (conferma e UI ufficiale)**: si possono collegare cartelle a Progetti esistenti o aprire la creazione di un Progetto, ma l'utente deve confermarlo su ChatGPT. Gli spostamenti di conversazioni richiedono l'interfaccia nativa, anche perché una chat spostata eredita istruzioni e memoria di Progetto. Non è implementata una scrittura silenziosa o una vera replica automatica bidirezionale.
 
-- `extension/manifest.json`: Manifest V3
-- `extension/skin.js`: UI, logica locale e interazioni
-- `extension/skin.css`: sistema visivo
-- `extension/background.js`: toggle sulla action dell'estensione
-- `extension/panel.*`: prototipo V0.1 non più utilizzato dal manifest
-- `scripts/setup.ps1`: updater sicuro su GitHub
-- `tests/static-check.mjs`: controlli statici, non un test runtime completo
+**Struttura non equivalente**: ChatGPT gestisce Progetti e chat, ma non una gerarchia nativa arbitraria di sottocartelle colorate o task Kanban. Le sottocartelle, i colori e le mappe non sono scritti nei Progetti nativi.
+
+**Limiti di scansione**: ChatGPT può caricare la sidebar parzialmente, richiedere navigazione nei Progetti o cambiare DOM. In questi casi l'importazione è parziale e viene segnalata; non utilizzare il conteggio come prova che non esistono altre chat. Nessun endpoint privato o scraping remoto viene utilizzato.
+
+## Privacy
+
+Tutti i dati organizzativi sono in `chrome.storage.local`, senza backend e senza credenziali OpenAI. I file JSON esportati contengono titoli, URL e note. Non vengono letti i contenuti dei messaggi. L'estensione richiede `tabs` soltanto per trovare la scheda ChatGPT e contattarla in occasione della scansione periodica.
+
+## Sviluppo e test
+
+`extension/skin.js` contiene l'interfaccia, `scanner.js` il rilevamento DOM, `graph.js` i grafi SVG, `background.js` l'allarme. `node tests/static-check.mjs` verifica i contratti statici; i controlli CI non sostituiscono test di integrazione sul tuo account.
+
+PR #1 resta in bozza fino a uno smoke test su Chrome reale.
