@@ -19,3 +19,5 @@ jobs:
           node --check extension/panel.js
       - name: Validate manifest and static invariants
         run: node tests/static-check.mjs
+      - name: Functional scan regression fixtures
+        run: node tests/functional-scan.mjs
