@@ -30,7 +30,8 @@ async function report(job,details){
     current:redact(details.current).slice(0,140),path:redact(details.path).slice(0,220),
     index:details.index??null,total:details.total??null,
     projects:details.projects??null,chats:details.chats??null,
-    method:details.method??null,urlFound:details.urlFound??null
+    method:details.method??null,urlFound:details.urlFound??null,
+    attempts:Array.isArray(details.attempts)?details.attempts.slice(0,3):null
   });
   if(job.trace.length>200)job.trace.shift();
   if(!job.originTabId)return;
@@ -72,17 +73,29 @@ async function navigate(tabId,url,expectedPath){
   throw Error("Navigazione non completata.");
 }
 async function resolveProjectRow(tabId,listUrl,project){
-  await navigate(tabId,listUrl,new URL(listUrl).pathname);
-  const answer=await waitMessage(tabId,"CWM_SCAN_OPEN_DIRECTORY_ENTRY",{name:project.name},9000);
-  if(!answer?.clicked)return null;
-  const start=Date.now();
-  while(Date.now()-start<12000){
-    const tab=await chrome.tabs.get(tabId);
-    const found=tab.url?pageUrl(tab.url):null;
-    if(found&&found!==listUrl)return found;
-    await sleep(310);
+  const attempts=[];
+  // Test both bubbling clicks on the title and a direct row-container click.
+  // Each attempt is bounded, so unresolved projects no longer cost 13 seconds.
+  for(const strategy of ["leaf","ancestor"]){
+    await navigate(tabId,listUrl,new URL(listUrl).pathname);
+    const answer=await waitMessage(tabId,"CWM_SCAN_OPEN_DIRECTORY_ENTRY",
+      {name:project.name,strategy},9000);
+    const entry={strategy,clicked:Boolean(answer?.clicked),via:answer?.via||null,
+      tag:answer?.tag||null,reason:answer?.reason||null};
+    attempts.push(entry);
+    if(!answer?.clicked)continue;
+    for(let poll=0;poll<15;poll++){
+      const tab=await chrome.tabs.get(tabId);
+      const found=tab.url?pageUrl(tab.url):null;
+      if(found&&found!==listUrl){
+        entry.opened=true;
+        return {url:found,attempts};
+      }
+      await sleep(250);
+    }
+    entry.reason="Il clic non ha modificato l'URL del Progetto";
   }
-  return null;
+  return {url:null,attempts};
 }
 async function directoryCandidates(homeUrl){
   const host=new URL(homeUrl).hostname;
@@ -206,17 +219,26 @@ async function deepScan(job){
     for(let i=0;i<projects.length&&i<limit;i++){
       if(job.cancelled)throw Error("Interrotto dall'utente.");
       const p=projects[i];
-      let url=p.url?pageUrl(p.url):null;
+      let url=p.url?pageUrl(p.url):null,openAttempts=[];
       if(!url){
         try{
-          url=await resolveProjectRow(tabId,job.listUrl,p);
+          const resolved=await resolveProjectRow(tabId,job.listUrl,p);
+          url=resolved.url;openAttempts=resolved.attempts;
+          await progress(url?"project-opened":"project-open-failed",p.name,i+1,projects.length,{
+            method:openAttempts.map(a=>a.via||a.strategy).join(" -> "),
+            urlFound:Boolean(url),attempts:openAttempts
+          });
           if(url){p.url=url;p.key=url;p.confidence="resolved-navigation";}
         }catch(e){
-          warnings.push(p.name+": impossibile ricavare il link dalla riga ("+String(e.message||e)+")");
+          warnings.push(p.name+": errore navigazione ("+String(e.message||e)+")");
+          await progress("project-open-error",p.name,i+1,projects.length,{method:String(e.message||e)});
         }
       }
       if(!url){
-        details.push({name:p.name,chats:0,status:"unresolved",reason:"Riga trovata ma l'URL del Progetto non è ricavabile"});
+        const reason=openAttempts.length?
+          openAttempts.map(a=>a.strategy+": "+(a.reason||a.via||"senza URL")).join("; "):
+          "Riga trovata ma URL Progetto non ricavabile";
+        details.push({name:p.name,chats:0,status:"unresolved",reason});
         await progress("project",p.name,i+1,projects.length,{chats:chats.length,unresolved:true});
         continue;
       }
