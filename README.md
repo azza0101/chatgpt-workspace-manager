@@ -1,6 +1,6 @@
 # ChatGPT Workspace Manager
 
-**v0.3 — interfaccia immersiva, scansione dei Progetti ChatGPT e mappe workflow**
+**v0.4 — importazione vera dalla pagina Progetti, mappa chat per Progetto e diagnostica**
 
 L'estensione inserisce una nuova dashboard direttamente in `chatgpt.com`. La chat e le risposte rimangono quelle originali di ChatGPT.
 
@@ -52,3 +52,13 @@ PR #1 resta in bozza fino a uno smoke test su Chrome reale.
 ### Cronologia completa con esportazione ufficiale
 
 In ChatGPT apri **Impostazioni → Controlli dati → Esporta dati**. Quando ricevi lo ZIP, estrai `conversations.json` e premi **Importa e sincronizza → Importa cronologia ufficiale**. La richiesta di esportazione potrebbe richiedere alcuni giorni. Questa operazione locale non sposta chat tra Progetti, non importa messaggi e non crea progetti; aggiunge soltanto link alle conversazioni esportate.
+
+## Novita v0.4: Progetti non rilevati nella v0.3
+
+Il problema principale era che la v0.3 scansionava la vecchia sidebar e non la pagina dedicata **Progetti** di ChatGPT. La v0.4 apre la pagina Progetti in una scheda temporanea in secondo piano e rileva i collegamenti, anche nelle righe cliccabili senza URL esplicito. Poi apre ogni Progetto per tentare di leggere le chat della relativa pagina. Non legge i contenuti dei messaggi e non usa endpoint privati.
+
+**Avviare:** apri Workspace Manager, fai clic su **Scansiona progetti** nella sidebar oppure **Scansiona i miei Progetti** nella dashboard. Durante l'operazione viene mostrato l'avanzamento. Al termine, in **Importa e sincronizza**, compare un resoconto Progetto per Progetto. Le chat vengono associate soltanto se trovate all'interno della pagina del Progetto (o con URL che ne include l'ID). I progetti non raggiungibili, senza URL o con caricamento incompleto vengono marcati come tali; nessuna relazione viene inventata.
+
+**Diagnostica:** clicca **Copia diagnostica** per copiare numero di progetti individuati, esito di ogni Progetto e avvertenze (senza il corpo dei messaggi). Incollalo nella chat di sviluppo se la scansione non trova qualcosa. Non contiene i contenuti delle conversazioni, ma può includere nomi dei Progetti.
+
+La scansione di un sito dinamico non puo garantire l'inventario completo. Se manca qualcosa, apri prima la pagina Progetti di ChatGPT e ripeti la scansione; e' utile verificare anche che Chrome abbia caricato correttamente tutti i progetti. Il risultato del primo smoke test reale e' ancora da verificare.
