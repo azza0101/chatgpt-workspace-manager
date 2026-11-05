@@ -41,9 +41,11 @@ const found=await win.CWMScanner.scanProjectDirectory({});
 assert.deepEqual(found.projects.map(p=>p.name),["APP REEL","KURA VIAGGI"]);
 assert.equal(found.projects.every(p=>p.url===null),true);
 assert.equal(win.CWMScanner.openDirectoryEntry("APP REEL").clicked,true);
+await Promise.resolve();
 assert.equal(loc.pathname,"/g/g-p-APP");
 loc.pathname="/projects";loc.href=loc.origin+"/projects";
 assert.equal(win.CWMScanner.openDirectoryEntry("KURA VIAGGI","ancestor").clicked,true);
+await Promise.resolve();
 assert.equal(loc.pathname,"/g/g-p-KURA");
 
 let worker=null,events=[];
@@ -58,11 +60,14 @@ const browser={runtime:{onMessage:{addListener(){}},onInstalled:{addListener(){}
    if(msg.type==="CWM_SCAN_DIRECTORY_PAGE")return {ok:true,result:{verified:true,projects:found.projects,warnings:[]}};
    if(msg.type==="CWM_SCAN_OPEN_DIRECTORY_ENTRY"){
     events.push([msg.name,msg.strategy]);
-    if(msg.name==="APP REEL"&&msg.strategy==="leaf")
+    if(msg.name==="APP REEL"&&msg.strategy==="handler")
       worker.url="https://chatgpt.com/g/g-p-APP#cwm-scan";
     if(msg.name==="KURA VIAGGI"&&msg.strategy==="ancestor")
       worker.url="https://chatgpt.com/g/g-p-KURA#cwm-scan";
-    return {ok:true,result:{clicked:true,via:msg.strategy==="ancestor"?"row-container":"project-title",tag:"span"}};
+    if(msg.name==="KURA VIAGGI"&&msg.strategy==="handler")
+      return {ok:true,result:{clicked:false,reason:"No React handler in this fixture"}};
+    return {ok:true,result:{clicked:true,via:msg.strategy==="handler"?"react-row-handler":
+      msg.strategy==="ancestor"?"row-container":"project-title",tag:"div"}};
    }
    if(msg.type==="CWM_SCAN_PROJECT_PAGE")return {ok:true,result:{chats:[{
      url:"https://chatgpt.com/c/"+(msg.project.name==="APP REEL"?"app-chat":"kura-chat"),
@@ -82,7 +87,8 @@ assert.deepEqual(output.projects.map(p=>p.key),[
  "https://chatgpt.com/g/g-p-APP","https://chatgpt.com/g/g-p-KURA"]);
 assert.equal(output.chats[0].projectKey,output.projects[0].key);
 assert.equal(output.chats[1].projectKey,output.projects[1].key);
-assert.equal(events.length,3);
+assert.deepEqual(events,[["APP REEL","handler"],["KURA VIAGGI","handler"],
+ ["KURA VIAGGI","leaf"],["KURA VIAGGI","ancestor"]]);
 assert.equal(output.trace.filter(x=>x.event==="project-opened").length,2);
 assert.equal(worker.closed,true);
 console.log("PASS linkless project rows, dates filtered, click fallback and internal chats associated");
