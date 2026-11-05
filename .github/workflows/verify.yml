@@ -1,0 +1,43 @@
+name: Validate extension
+on:
+  push:
+    branches: ["main", "feat/extension-v0.1"]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate JS syntax
+        run: |
+          node --check extension/history-access.js
+          node --check extension/native-skin.js
+          node --check extension/debug-lab.js
+          node --check extension/sandbox-runner.js
+          node --check extension/skin.js
+          node --check extension/background.js
+          node --check extension/panel.js
+      - name: Validate manifest and static invariants
+        run: node tests/static-check.mjs
+      - name: Functional scan regression fixtures
+        run: node tests/functional-scan.mjs
+      - name: Linkless Projects and internal chat association
+        run: node tests/project-row-navigation.mjs
+      - name: Observed React row onclick regression
+        run: node tests/project-react-ancestor.mjs
+      - name: Main-world React handler regression
+        run: node tests/project-main-world.mjs
+      - name: Real native Project route and chat regression
+        run: node tests/project-real-route.mjs
+      - name: Canonical Projects route regression
+        run: node tests/projects-route.mjs
+      - name: Projects hydration regression
+        run: node tests/projects-hydration.mjs
+      - name: Debug Lab sandbox and privacy regression
+        run: node tests/debug-lab.mjs
+      - name: Native conversation skin regression fixtures
+        run: node tests/native-skin.mjs
