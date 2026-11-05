@@ -66,6 +66,8 @@
     if(!active)return;
     const nativeShell=shell(),nativeSidebar=sidebar(nativeShell),nativeMain=main(nativeShell);
     mark(nativeShell,"data-cwm-native-shell",last.shell);
+    if(nativeShell)nativeShell.setAttribute("data-cwm-shell-positioned",
+      /^(?:fixed|absolute)$/.test(getComputedStyle(nativeShell).position)?"true":"false");
     mark(nativeSidebar,"data-cwm-native-sidebar",last.sidebar);
     mark(nativeMain,"data-cwm-native-main",last.main);
     last={shell:nativeShell,sidebar:nativeSidebar,main:nativeMain};
