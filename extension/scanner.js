@@ -393,15 +393,37 @@
     }
     return [...byName.values()];
   }
+  function customProjectEntries(main,selector){
+    if(!selector||typeof selector!=="string"||selector.length>500)return [];
+    let matches;
+    try{matches=[...main.querySelectorAll(selector)].slice(0,500);}
+    catch{return [];}
+    const result=[];
+    for(const el of matches){
+      if(ignore(el))continue;
+      const name=labelProject(el);
+      if(!name||name.length>125||/^(?:progetti|projects|crea|create|nome|name|aggiornato|updated)$/i.test(name))continue;
+      const a=el.matches?.("a[href]")?el:el.querySelector?.("a[href]");
+      const url=a?exactProjectUrl(a.href):null;
+      result.push({name,key:url||"unresolved:"+name.toLocaleLowerCase("it"),
+        url,source:"custom-selector",confidence:url?"project-link":"directory-row"});
+    }
+    return result;
+  }
   async function scanProjectDirectory({signal,onProgress}={}){
     let main=directoryMain();
     const listPage=hasDirectoryHeading();
     if(!listPage) return {projects:[],warnings:["Questa pagina non contiene l'elenco Progetti: "+location.pathname],verified:false};
+    let customSelector="";
+    try{
+      const stored=await chrome.storage.local.get("cwm-project-row-selector");
+      if(typeof stored["cwm-project-row-selector"]==="string")customSelector=stored["cwm-project-row-selector"].slice(0,500);
+    }catch{/* Optional feature */}
     // Wait for the native app to populate rows, not just for document.readyState.
     for(let attempt=0;attempt<28;attempt++){
       isAborted(signal);
       main=directoryMain();
-      if(directoryEntries(main).length)break;
+      if(directoryEntries(main).length||customProjectEntries(main,customSelector).length)break;
       await pause(320,signal);
     }
     const found=new Map(),scrolls=[main,...main.querySelectorAll("*")].filter(el=>{
@@ -415,7 +437,7 @@
       scroller.scrollTop=0;await pause(250,signal);
       while(steps<160){
         isAborted(signal);
-        for(const x of directoryEntries(directoryMain())){
+        for(const x of [...directoryEntries(directoryMain()),...customProjectEntries(directoryMain(),customSelector)]){
           const prior=found.get(x.name.toLocaleLowerCase("it"));
           if(!prior||(!prior.url&&x.url))found.set(x.name.toLocaleLowerCase("it"),x);
         }
@@ -436,7 +458,9 @@
     if(withoutUrls)warnings.push(withoutUrls+" Progetti identificati senza URL apribile: servirà un controllo manuale.");
     if(limited)warnings.push("Limite di scorrimento elenco raggiunto.");
     if(!projects.length)warnings.push("Nessun Progetto riconosciuto nell'elenco (layout forse cambiato).");
-    return {projects,warnings,limited,verified:true};
+    return {projects,warnings,limited,verified:true,
+      customSelectorUsed:Boolean(customSelector),
+      customSelectorMatches:customProjectEntries(directoryMain(),customSelector).length};
   }
   async function scanProjectPage({signal,project,onProgress}={}){
     if(!project||!project.name)throw Error("Progetto mancante");
