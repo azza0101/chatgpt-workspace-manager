@@ -76,12 +76,12 @@ async function resolveProjectRow(tabId,listUrl,project){
   const attempts=[];
   // Test both bubbling clicks on the title and a direct row-container click.
   // Each attempt is bounded, so unresolved projects no longer cost 13 seconds.
-  for(const strategy of ["leaf","ancestor"]){
+  for(const strategy of ["handler","leaf","ancestor"]){
     await navigate(tabId,listUrl,new URL(listUrl).pathname);
     const answer=await waitMessage(tabId,"CWM_SCAN_OPEN_DIRECTORY_ENTRY",
       {name:project.name,strategy},9000);
     const entry={strategy,clicked:Boolean(answer?.clicked),via:answer?.via||null,
-      tag:answer?.tag||null,reason:answer?.reason||null};
+      tag:answer?.tag||null,role:answer?.role||null,handlerFound:Boolean(answer?.handlerFound),reason:answer?.reason||null};
     attempts.push(entry);
     if(!answer?.clicked)continue;
     for(let poll=0;poll<15;poll++){
