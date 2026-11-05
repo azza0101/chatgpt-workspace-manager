@@ -17,7 +17,7 @@
     const logs=[];
     try {
       const log=(...values)=>logs.push(values.map(v=>typeof v==="string"?v:safe(v)).join(" ").slice(0,1500));
-      const run=new Function("snapshot","log","\"use strict\"; return (async()=>{\\n"+request.code+"\\n})()");
+      const run=new Function("snapshot","log","\"use strict\"; return (async()=>{\n"+request.code+"\n})()");
       const value=await run(request.snapshot,log);
       parent.postMessage({type:"CWM_LAB_RESULT",id:request.id,nonce:request.nonce,ok:true,
         result:safe(value),logs:logs.slice(0,50)} ,ev.origin);
