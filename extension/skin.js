@@ -2,7 +2,7 @@
    No API scraping, no remote calls, no access to message content. */
 (() => {
   "use strict";
-  if (location.hash.includes("cwm-scan")) return;
+  if (location.hash.includes("cwm-scan")||window.name==="cwm-scanner-worker") return;
   if (document.getElementById("cwm-app")) return;
   const KEY = "workspace-v2", OLD_KEY = "workspace-v1";
   const allowedHosts = new Set(["chatgpt.com", "chat.openai.com"]);
@@ -413,7 +413,7 @@
     const statsRow=E("div","cwm-stats");
     for(const [label,value,foot] of [
       ["Ultima scansione",last,scan?.incomplete?"Parziale":"Locale"],
-      ["Progetti collegati",store.folders.filter(f=>f.nativeProjectKey).length,"Progetti rilevati nell'interfaccia"],
+      ["Progetti verificati",store.folders.filter(f=>f.nativeProjectKey&&f.nativeProjectUrl).length,"Identificati tramite la pagina Progetti"],
       ["Chat salvate",store.chats.length,"Nessun messaggio letto"],
       ["Scansione automatica",store.settings.autoScan?"24 ore":"Disattivata","Quando ChatGPT è aperto"]
     ]){
@@ -435,7 +435,7 @@
       stage.append(info);
     }
     stage.append(sectionTitle("Progetti ChatGPT collegati"));
-    const mapped=store.folders.filter(f=>f.nativeProjectKey);
+    const mapped=store.folders.filter(f=>f.nativeProjectKey&&f.nativeProjectUrl);
     const rows=E("div","cwm-row-list");
     for(const f of mapped){
       const row=E("div","cwm-chat-row");
@@ -445,7 +445,10 @@
       row.append(ico,info,actionButton("Apri cartella","folder","cwm-outline cwm-mini",{id:f.id}));
       rows.append(row);
     }
-    stage.append(mapped.length?rows:empty("Non ci sono ancora Progetti collegati","La scansione può riconoscere solo le sezioni che ChatGPT carica nella pagina. Nessuna chat verrà eliminata se non viene trovata."));
+    stage.append(mapped.length?rows:empty("Non ci sono ancora Progetti verificati","Premi Scansiona tutti i Progetti: l'estensione naviga autonomamente nella pagina Progetti e visita le relative chat."));
+    const legacy=store.folders.filter(f=>f.nativeProjectKey&&!f.nativeProjectUrl);
+    if(legacy.length)stage.append(E("div","cwm-warning",
+      legacy.length+" cartelle attribuite da vecchie scansioni non verificate: non sono conteggiate come Progetti reali. Restano conservate per evitare perdita di dati."));
     stage.append(sectionTitle("Come funziona la sincronizzazione"));
     const expl=E("div","cwm-card");
     expl.append(E("p","cwm-help-tip","ChatGPT → Workspace: i Progetti trovati vengono collegati a cartelle colorate e le chat rilevate vengono importate, senza duplicati. Le cartelle locali possono essere annidate e collegate manualmente a un Progetto ChatGPT dalle impostazioni della cartella."));
@@ -510,9 +513,11 @@
     }
   }
   function autoScanDue(){
-    if(!store.settings.autoScan||scanController||view==="chat"||!store.settings.enabled)return false;
+    if(!store.settings.autoScan||scanController||!store.settings.enabled)return false;
     const last=Date.parse(store.sync?.lastScanAt||"");
-    return !Number.isFinite(last)||Date.now()-last>=24*60*60*1000;
+    const failed=!store.sync?.lastScanSummary?.projectCount;
+    const interval=failed?90*60*1000:24*60*60*1000;
+    return !Number.isFinite(last)||Date.now()-last>=interval;
   }
   async function mergeDeepScan(entry){
     if(!entry?.id||!entry.result||store.sync?.lastAppliedScanId===entry.id)return;
@@ -578,15 +583,16 @@
   async function runScanner(automatic=false){
     if(scanController)return;
     if(automatic&&!autoScanDue())return;
-    const listUrl=window.CWMScanner?.directoryUrl?.()||location.origin+"/projects";
+    // No guessed /projects URL: the worker discovers it through ChatGPT's own navigation.
+    const listUrl=window.CWMScanner?.directoryUrl?.()||null;
     const controller={abort:()=>chrome.runtime.sendMessage({type:"CWM_CANCEL_DEEP_SCAN"}).catch(console.warn)};
     scanController=controller;
-    scanProgress={text:"Preparazione scansione Progetti…",info:"L'estensione aprirà una scheda temporanea in secondo piano."};
+    scanProgress={text:"Ricerca automatica dei Progetti…",info:"L'estensione aprirà una scheda temporanea e userà la navigazione originale di ChatGPT: non devi aprire nulla."};
     if(!automatic)setView("sync");else if(view==="sync")render();
     try{
       const response=await chrome.runtime.sendMessage({type:"CWM_SCAN_ALL_PROJECTS",listUrl});
       if(!response?.ok)throw Error(response?.error||"Impossibile avviare lo scanner.");
-      scanProgress={text:"Scansione iniziata",info:"Analisi dell'elenco Progetti originale."};
+      scanProgress={text:"Scansione iniziata",info:"Rilevo autonomamente la pagina Progetti e poi visito ogni Progetto."};
       if(view==="sync")render();
     }catch(error){
       notify("Scansione non avviata: "+String(error.message||error));
@@ -925,7 +931,7 @@
     if(message?.type==="CWM_TOGGLE"){toggle();return;}
     if(message?.type==="CWM_DAILY_SCAN"){if(autoScanDue())setTimeout(()=>runScanner(true),1400);return;}
     if(message?.type==="CWM_DEEP_SCAN_PROGRESS"){
-      scanProgress={text:message.phase==="directory"?"Lettura della pagina Progetti…":
+      scanProgress={text:message.phase==="starting"?"Cerco Progetti dal menu originale…":message.phase==="directory"?"Lettura della pagina Progetti…":
         message.phase==="complete"?"Scansione terminata":"Scansiono: "+(message.current||"Progetto"),
         info:(message.index||0)+"/"+(message.total||"?")+" progetti visitati · "+(message.chats||0)+" chat verificabili"};
       if(view==="sync"){
