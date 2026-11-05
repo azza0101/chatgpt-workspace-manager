@@ -23,5 +23,7 @@ jobs:
         run: node tests/static-check.mjs
       - name: Functional scan regression fixtures
         run: node tests/functional-scan.mjs
+      - name: Canonical Projects route regression
+        run: node tests/projects-route.mjs
       - name: Native conversation skin regression fixtures
         run: node tests/native-skin.mjs
