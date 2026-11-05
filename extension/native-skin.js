@@ -64,7 +64,10 @@
   }
   function refresh(){
     if(!active)return;
-    const nativeShell=shell(),nativeSidebar=sidebar(nativeShell),nativeMain=main(nativeShell);
+    const nativeShell=shell();
+    const nativeSidebar=last.sidebar?.isConnected && last.sidebar.getAttribute?.("data-cwm-native-sidebar")==="true"
+      ? last.sidebar : sidebar(nativeShell);
+    const nativeMain=last.main?.isConnected?last.main:main(nativeShell);
     mark(nativeShell,"data-cwm-native-shell",last.shell);
     if(nativeShell)nativeShell.setAttribute("data-cwm-shell-positioned",
       /^(?:fixed|absolute)$/.test(getComputedStyle(nativeShell).position)?"true":"false");
