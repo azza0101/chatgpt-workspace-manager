@@ -83,6 +83,7 @@ const suite=async ({background,scanner,skin})=>{
   assert.equal(parsed.projects[0].name,"APP REEL");
   const chosen=win.CWMScanner.openDirectoryEntry("APP REEL");
   assert.equal(chosen.clicked,true);
+  await Promise.resolve();
   assert.equal(location.pathname,"/g/g-p-111","clicking row must open correct native project");
 
 
