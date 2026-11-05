@@ -4,6 +4,9 @@
  */
 (() => {
   "use strict";
+  // window.name persists across same-site navigations, including SPA route
+  // transitions which remove the #cwm-scan marker.
+  if(location.hash.includes("cwm-scan"))window.name="cwm-scanner-worker";
   const isAborted = signal => { if (signal?.aborted) throw new DOMException("Scansione interrotta", "AbortError"); };
   const pause = (ms,signal) => new Promise((resolve,reject)=>{
     if(signal?.aborted)return reject(new DOMException("Interrotto","AbortError"));
@@ -240,7 +243,7 @@
       const raw=clean(el.getAttribute("aria-label")||el.getAttribute("title")||
         ((el.children.length<4)?el.textContent:""));
       const tid=clean(el.getAttribute("data-testid")).toLowerCase();
-      const label=/^(?:progetti|projects|tutti i progetti|all projects)$/i.test(raw);
+      const label=/^(?:progetti|projects|tutti i progetti|all projects|visualizza progetti|view projects)(?:\s*\(?\d+\)?)?$/i.test(raw);
       const test=/(?:^|[-_])projects?[-_](?:nav|link|button|list)|(?:nav|sidebar)[-_]projects?/.test(tid);
       if(!label&&!test)continue;
       const href=el.getAttribute("href");
@@ -446,6 +449,10 @@
   }
   // Called from the extension's temporary scan tab. No private endpoint calls.
   chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
+    if(message?.type==="CWM_SCAN_IS_DIRECTORY"){
+      sendResponse({ok:true,result:{verified:hasDirectoryHeading(),pathname:location.pathname}});
+      return false;
+    }
     if(message?.type==="CWM_SCAN_FIND_DIRECTORY"){
       try{sendResponse({ok:true,result:openDirectoryFromChatGPT()});}
       catch(e){sendResponse({ok:false,error:String(e.message||e)});}
