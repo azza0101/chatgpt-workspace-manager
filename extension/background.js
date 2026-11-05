@@ -17,7 +17,7 @@ const pageUrl=(value)=>{
   try{
     const u=new URL(value);
     if(!["chatgpt.com","chat.openai.com"].includes(u.hostname)||u.protocol!=="https:")return null;
-    if(!/^\/g\/g-p-[^/]+\/?$/.test(u.pathname)&&!/^\/(?:projects?|project)\/[^/]+\/?$/.test(u.pathname))return null;
+    if(!/^\/g\/g-p-[^/]+(?:\/project)?\/?$/.test(u.pathname)&&!/^\/(?:projects?|project)\/[^/]+\/?$/.test(u.pathname))return null;
     return u.origin+u.pathname;
   }catch{return null;}
 };
@@ -122,6 +122,11 @@ async function resolveProjectRow(tabId,listUrl,project){
     if(!answer?.clicked)continue;
     for(let poll=0;poll<15;poll++){
       const tab=await chrome.tabs.get(tabId);
+      if(tab.url)try{
+        entry.observedPath=new URL(tab.url).pathname
+          .replace(/g-p-[^/]+/g,"g-p-[id]")
+          .replace(/\/c\/[^/]+/g,"/c/[id]");
+      }catch{/* Malformed tab URL */}
       const found=tab.url?pageUrl(tab.url):null;
       if(found&&found!==listUrl){
         entry.opened=true;
@@ -129,7 +134,9 @@ async function resolveProjectRow(tabId,listUrl,project){
       }
       await sleep(250);
     }
-    entry.reason="Il clic non ha modificato l'URL del Progetto";
+    entry.reason=entry.observedPath&&entry.observedPath!=="/projects"?
+      "URL aperto ma non riconosciuto: "+entry.observedPath:
+      "Il clic non ha modificato l'URL del Progetto";
   }
   return {url:null,attempts};
 }
@@ -281,6 +288,15 @@ async function deepScan(job){
       try{
         await navigate(tabId,url,new URL(url).pathname);
         const result=await waitMessage(tabId,"CWM_SCAN_PROJECT_PAGE",{project:p},25000);
+        if(result.diagnostics){
+          await progress("project-page-diagnostics",p.name,i+1,projects.length,{
+            chats:result.diagnostics.acceptedChats,
+            method:"link elementi="+result.diagnostics.chatLinkElements+
+              ", tutti gli anchor="+result.diagnostics.anchorElements+
+              ", possibili righe="+result.diagnostics.potentialRows,
+            path:result.diagnostics.path
+          });
+        }
         const confirmed=Array.isArray(result.chats)?result.chats.filter(c=>c.confidence==="project-main"||c.confidence==="project-url"):[];
         for(const chat of confirmed)chats.push(chat);
         if(result.warnings?.length)warnings.push(p.name+": "+result.warnings.join(" / "));
