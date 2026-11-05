@@ -25,7 +25,7 @@ const suite=async ({background,scanner,skin})=>{
       async sendMessage(id,msg){
         if(id===1)return {};
         if(msg.type==="CWM_SCAN_FIND_DIRECTORY"){tab.url="https://chatgpt.com/gpts#cwm-scan";return {ok:true,result:{clicked:true}};}
-        if(msg.type==="CWM_SCAN_IS_DIRECTORY")return {ok:true,result:{verified:true}};
+        if(msg.type==="CWM_SCAN_IS_DIRECTORY")return {ok:true,result:{verified:new FakeURL(tab.url).pathname==="/gpts"}};
         if(msg.type==="CWM_SCAN_DIRECTORY_PAGE")return {ok:true,result:{verified:true,projects,warnings:[]}};
         if(msg.type==="CWM_SCAN_PROJECT_PAGE")return {ok:true,result:{chats:[
           {url:"https://chatgpt.com/c/"+msg.project.name.replace(/\W/g,""),title:"Conversation",
@@ -64,7 +64,7 @@ const suite=async ({background,scanner,skin})=>{
   }
   const words=[leaf("APP REEL","/g/g-p-111"),leaf("KURA VIAGGI","/g/g-p-222")];
   const main={getClientRects:()=>[{}],querySelector:s=>s==="h1"||s.includes("h1,[role=heading]")?heading:null,
-    querySelectorAll:s=>s.includes("th,[role=columnheader]")?[header]:
+    querySelectorAll:s=>s==='h1,h2,[role="heading"]'?[heading]:s.includes("th,[role=columnheader]")?[header]:
       ["span,p,div,a,strong,h2,h3","span,p,h2,h3,div,a,strong"].includes(s)?words:
       s==='a,[role="row"],tr'?words:[]};
   const document={querySelectorAll:s=>s==='main,[role="main"]'?[main]:[],
