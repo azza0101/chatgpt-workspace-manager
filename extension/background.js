@@ -74,6 +74,47 @@ async function resolveProjectRow(tabId,listUrl,project){
   }
   return null;
 }
+async function directoryCandidates(homeUrl){
+  const host=new URL(homeUrl).hostname;
+  const list=[],seen=new Set();
+  const add=value=>{
+    try{
+      const u=new URL(value);
+      if(u.hostname!==host||u.protocol!=="https:")return;
+      if(/\/c\/|\/g\/g-p-/.test(u.pathname))return;
+      const url=u.origin+u.pathname;
+      if(!seen.has(url)){seen.add(url);list.push(url);}
+    }catch{/* Ignore unrelated URLs */}
+  };
+  if(chrome.tabs?.query){
+    try{
+      const opened=await chrome.tabs.query({url:["https://chatgpt.com/*","https://chat.openai.com/*"]});
+      for(const tab of opened.slice(0,30)){
+        if(!tab.id||!tab.url||tab.url.includes("#cwm-scan"))continue;
+        try{
+          const result=await chrome.tabs.sendMessage(tab.id,{type:"CWM_SCAN_IS_DIRECTORY"});
+          if(result?.ok&&result.result?.verified)add(tab.url);
+        }catch{/* Not every tab has a running content script */}
+      }
+    }catch{/* Ignore browser tab enumeration errors */}
+  }
+  if(chrome.permissions?.contains&&chrome.history?.search){
+    try{
+      const hasHistory=await chrome.permissions.contains({permissions:["history"]});
+      if(hasHistory){
+        const records=await chrome.history.search({
+          text:"chatgpt.com",startTime:Date.now()-365*86400000,maxResults:3000
+        });
+        for(const item of records){
+          if(!item.url||!/(?:^|[\s|—-])(?:progetti|projects)(?:$|[\s|—-])/i.test(item.title||""))continue;
+          add(item.url);
+          if(list.length>=15)break;
+        }
+      }
+    }catch{/* History access is optional */}
+  }
+  return list.slice(0,15);
+}
 async function deepScan(job){
   let tabId=null;
   const projects=[],chats=[],warnings=[],details=[];
@@ -85,7 +126,19 @@ async function deepScan(job){
     // discovered by clicking its native sidebar entry; no hardcoded URL.
     const worker=await chrome.tabs.create({url:job.homeUrl+"#cwm-scan",active:false});
     tabId=worker.id;
-    let discovered=await waitMessage(tabId,"CWM_SCAN_FIND_DIRECTORY",{},24000);
+    let directoryUrl=null;
+    const candidates=await directoryCandidates(job.homeUrl);
+    for(const candidate of candidates){
+      if(job.cancelled)throw Error("Interrotto dall'utente.");
+      try{
+        await navigate(tabId,candidate,new URL(candidate).pathname);
+        const check=await waitMessage(tabId,"CWM_SCAN_IS_DIRECTORY",{},12000);
+        if(check?.verified){directoryUrl=candidate;job.discoveryMethod="visited-url";break;}
+      }catch{/* Try next known route */}
+    }
+    if(!directoryUrl)await navigate(tabId,job.homeUrl,new URL(job.homeUrl).pathname);
+    let discovered=directoryUrl?{clicked:true,alreadyHere:true,url:directoryUrl}:
+      await waitMessage(tabId,"CWM_SCAN_FIND_DIRECTORY",{},24000);
     for(let menuAttempt=0;discovered.openedMenu && !discovered.clicked && menuAttempt<4;menuAttempt++){
       if(job.cancelled)throw Error("Scansione interrotta.");
       await sleep(500);
@@ -93,8 +146,7 @@ async function deepScan(job){
     }
     if(!discovered.clicked)
       throw Error(discovered.reason||"Voce Progetti non individuata automaticamente.");
-    let directoryUrl=null;
-    if(discovered.alreadyHere)directoryUrl=discovered.url;
+    if(!directoryUrl&&discovered.alreadyHere)directoryUrl=discovered.url;
     for(let attempt=0;!directoryUrl&&attempt<42;attempt++){
       if(job.cancelled)throw Error("Scansione interrotta.");
       await sleep(400);
@@ -152,7 +204,7 @@ async function deepScan(job){
     }
     if(projects.length>limit)warnings.push("Raggiunto limite di "+limit+" Progetti.");
     return {projects,chats,details,warnings,limited:projects.length>limit,scannedProjects:details.filter(d=>d.status==="scanned").length,diagnostics,
-      startedAt:job.startedAt,finishedAt:new Date().toISOString(),directoryUrl:job.listUrl};
+      startedAt:job.startedAt,finishedAt:new Date().toISOString(),directoryUrl:job.listUrl,discoveryMethod:job.discoveryMethod||"native"};
   }catch(e){
     warnings.push(String(e.message||e));
     if(tabId!==null){
