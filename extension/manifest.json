@@ -23,7 +23,8 @@
       ],
       "css": [
         "skin.css",
-        "native-skin.css"
+        "native-skin.css",
+        "debug-lab.css"
       ],
       "js": [
         "scanner.js",
