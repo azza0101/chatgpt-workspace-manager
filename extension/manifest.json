@@ -1,15 +1,35 @@
 {
   "manifest_version": 3,
   "name": "ChatGPT Workspace Manager",
-  "description": "Una nuova skin per ChatGPT con dashboard, cartelle, chat salvate e attività.",
-  "version": "0.2.0",
-  "permissions": ["storage", "activeTab"],
-  "action": {"default_title": "Attiva o disattiva Workspace Manager"},
-  "background": {"service_worker": "background.js"},
-  "content_scripts": [{
-    "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"],
-    "css": ["skin.css"],
-    "js": ["skin.js"],
-    "run_at": "document_idle"
-  }]
+  "description": "Skin immersiva ChatGPT: cartelle colorate, scansione giornaliera, progetti e mappe workflow",
+  "version": "0.3.0",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "alarms",
+    "tabs"
+  ],
+  "action": {
+    "default_title": "Attiva o disattiva Workspace Manager"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*"
+      ],
+      "css": [
+        "skin.css"
+      ],
+      "js": [
+        "scanner.js",
+        "graph.js",
+        "skin.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }
