@@ -222,21 +222,55 @@
       return null;
     }catch{return null;}
   }
-  function directoryUrl(){
-    const p=location.pathname;
-    const title=clean(directoryMain().querySelector("h1")?.textContent);
-    if(/^(?:progetti|projects)$/i.test(title))return location.origin+p;
-    if(/^\/(?:projects|gpts\/projects)\/?$/.test(p))return location.origin+p;
-    for(const a of document.querySelectorAll('a[href]')){
-      if(ignore(a))continue;
-      const text=clean(a.textContent||a.getAttribute("aria-label"));
-      const u=new URL(a.href,location.href);
-      if(["chatgpt.com","chat.openai.com"].includes(u.hostname) &&
-          (/^\/(?:projects|gpts\/projects)\/?$/.test(u.pathname)||
-           (/^(?:progetti|projects)$/i.test(text)&&u.pathname.includes("project"))))
-        return u.origin+u.pathname;
+  function hasDirectoryHeading(){
+    const main=directoryMain();
+    const heading=clean(main.querySelector("h1,[role=heading][aria-level='1']")?.textContent);
+    const headers=[...main.querySelectorAll("th,[role=columnheader],span,div")].some(el=>
+      el.children.length===0 && /^(?:nome|name)$/i.test(clean(el.textContent)));
+    return /^(?:progetti|projects)$/i.test(heading) &&
+      (headers || main.querySelectorAll('a[href*="g-p-"],[role="row"],tr').length>0);
+  }
+  function findDirectoryNavigation(){
+    if(hasDirectoryHeading())return {alreadyHere:true,url:location.href.split("#")[0]};
+    const matches=[];
+    const selectors='a[href],button,[role="link"],[role="button"],[data-testid]';
+    for(const el of document.querySelectorAll(selectors)){
+      if(ignore(el))continue;
+      if(el.closest('main') && !el.closest("nav,aside"))continue;
+      const raw=clean(el.getAttribute("aria-label")||el.getAttribute("title")||
+        ((el.children.length<4)?el.textContent:""));
+      const tid=clean(el.getAttribute("data-testid")).toLowerCase();
+      const label=/^(?:progetti|projects|tutti i progetti|all projects)$/i.test(raw);
+      const test=/(?:^|[-_])projects?[-_](?:nav|link|button|list)|(?:nav|sidebar)[-_]projects?/.test(tid);
+      if(!label&&!test)continue;
+      const href=el.getAttribute("href");
+      let url=null;
+      try{
+        if(href){
+          const u=new URL(href,location.origin);
+          if(!["chatgpt.com","chat.openai.com"].includes(u.hostname)||u.protocol!=="https:")continue;
+          if(/^\/c\/|\/g\/g-p-/.test(u.pathname))continue;
+          url=u.origin+u.pathname;
+        }
+      }catch{continue;}
+      const score=(el.matches("a[href]")?8:0)+(url?6:0)+(el.closest("nav,aside")?5:0)+(label?3:0)+(el.getClientRects().length?2:0);
+      matches.push({el,url,score});
     }
-    return location.origin+"/projects";
+    matches.sort((a,b)=>b.score-a.score);
+    const best=matches[0];
+    return best?{element:best.el,url:best.url}:null;
+  }
+  function openDirectoryFromChatGPT(){
+    const match=findDirectoryNavigation();
+    if(match?.alreadyHere)return {clicked:true,alreadyHere:true,url:match.url};
+    if(!match?.element)return {clicked:false,reason:"Voce Progetti non individuata nella navigazione originale."};
+    const el=match.element;
+    setTimeout(()=>{try{el.click();}catch(e){console.warn("[CWM] Unable to click Projects",e);}},60);
+    return {clicked:true,url:match.url||null};
+  }
+  function directoryUrl(){
+    if(hasDirectoryHeading())return location.origin+location.pathname;
+    return findDirectoryNavigation()?.url||null;
   }
   function labelProject(el){
     const title=el.querySelector?.('h2,h3,[role="cell"]:first-child,td:first-child,[data-testid*="name"]');
@@ -295,7 +329,7 @@
   async function scanProjectDirectory({signal,onProgress}={}){
     const main=directoryMain();
     const heading=clean(main.querySelector("h1")?.textContent);
-    const listPage= /^(?:progetti|projects)$/i.test(heading)||/^\/(?:projects|gpts\/projects)\/?$/.test(location.pathname);
+    const listPage=hasDirectoryHeading();
     if(!listPage) return {projects:[],warnings:["Questa pagina non contiene l'elenco Progetti: "+location.pathname],verified:false};
     const found=new Map(),scrolls=[main,...main.querySelectorAll("*")].filter(el=>{
       if(el.scrollHeight<el.clientHeight+100||el.clientHeight<180)return false;
@@ -412,6 +446,11 @@
   }
   // Called from the extension's temporary scan tab. No private endpoint calls.
   chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
+    if(message?.type==="CWM_SCAN_FIND_DIRECTORY"){
+      try{sendResponse({ok:true,result:openDirectoryFromChatGPT()});}
+      catch(e){sendResponse({ok:false,error:String(e.message||e)});}
+      return false;
+    }
     if(message?.type==="CWM_SCAN_OPEN_DIRECTORY_ENTRY"){
       try{sendResponse({ok:true,result:openDirectoryEntry(message.name)});}
       catch(e){sendResponse({ok:false,error:String(e.message||e)});}
@@ -427,5 +466,5 @@
     return true;
   });
 
-  window.CWMScanner={scan,scanProjectDirectory,scanProjectPage,directoryUrl,openDirectoryEntry};
+  window.CWMScanner={scan,scanProjectDirectory,scanProjectPage,directoryUrl,openDirectoryEntry,openDirectoryFromChatGPT,hasDirectoryHeading};
 })();
