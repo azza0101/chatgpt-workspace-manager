@@ -7,7 +7,9 @@ const nativeUrl=(value)=>{
   try{
     const u=new URL(value);
     if(!["chatgpt.com","chat.openai.com"].includes(u.hostname)||u.protocol!=="https:")return null;
-    if(!/^\/(?:projects|gpts\/projects)\/?$/.test(u.pathname))return null;
+    // The content script verifies the page title; do not guess a fixed route.
+    // Accept same-site pages only, and reject conversation pages.
+    if(/^\/c\/|\/c\/[^/]+$/.test(u.pathname))return null;
     return u.origin+u.pathname;
   }catch{return null;}
 };
