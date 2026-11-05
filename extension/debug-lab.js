@@ -191,6 +191,8 @@
    stage.append(status);
    const selectorBox=make("section","cwm-lab-panel");
    selectorBox.append(make("h2","","1. Selettori live (DOM reale)"));
+   selectorBox.append(make("p","cwm-help-tip",
+     "Dopo una prova puoi salvare il selettore nello scanner. Non modifica il codice dell'estensione: vale dalla prossima scansione."));
    const sel=field("Selettore CSS da provare",data.selector,false);
    const actions=make("div","cwm-toolbar");
    actions.append(button("⌕ Esegui selettore",()=>{
@@ -199,6 +201,22 @@
      catch(e){setResult("ERRORE SELETTORE",String(e.message||e));}
    },true));
    actions.append(button("Copia selettore",()=>copy(sel.el.value,"Selettore CSS")));
+   actions.append(button("Usa nello scanner",async ()=>{
+     const selected=sel.el.value.trim();
+     if(!selected||selected.length>500){setResult("SELETTORE SCANNER","Il selettore deve contenere da 1 a 500 caratteri.");return;}
+     try{
+       // CSS validity is checked against the live DOM, but matching rows can be loaded later.
+       document.querySelectorAll(selected);
+       await chrome.storage.local.set({"cwm-project-row-selector":selected});
+       data.selector=selected;persist();log("scanner-selector",{selector:selected,status:"enabled"});
+       setResult("SELETTORE SCANNER","Salvato. Il prossimo Scansiona progetti userà questo selettore, senza aggiornare l'estensione.");
+     }catch(e){setResult("ERRORE SELETTORE",String(e.message||e));}
+   }));
+   actions.append(button("Disattiva override",async ()=>{
+     await chrome.storage.local.remove("cwm-project-row-selector");
+     log("scanner-selector",{status:"disabled"});
+     setResult("SELETTORE SCANNER","Override disattivato. Lo scanner userà nuovamente i selettori integrati.");
+   }));
    selectorBox.append(sel.wrap,actions);stage.append(selectorBox);
    const codeBox=make("section","cwm-lab-panel");
    codeBox.append(make("h2","","2. Script JavaScript su snapshot isolato"));
