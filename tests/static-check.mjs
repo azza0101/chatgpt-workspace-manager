@@ -6,7 +6,7 @@ const root = new URL("../", import.meta.url);
 const read = p => readFileSync(new URL(p, root), "utf8");
 const manifest = JSON.parse(read("extension/manifest.json"));
 assert.equal(manifest.manifest_version,3);
-assert.equal(manifest.version,"0.6.0");
+assert.equal(manifest.version,"0.6.1");
 assert.deepEqual(manifest.permissions,["storage","activeTab","alarms","tabs"]);
 assert.equal(manifest.content_scripts.length,1);
 assert.deepEqual(manifest.content_scripts[0].js,["scanner.js","graph.js","native-skin.js","debug-lab.js","skin.js"]);
