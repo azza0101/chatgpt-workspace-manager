@@ -1,0 +1,37 @@
+/* CWM native conversation: original ChatGPT remains the working editor. */
+html[data-cwm-native-chat="true"] {--cwm-native-offset:var(--cwm-sidebar-width,294px)}
+html[data-cwm-native-chat="true"][data-cwm-native-compact="true"] {--cwm-native-offset:0px}
+html[data-cwm-native-chat="true"] #cwm-app .cwm-topbar,
+html[data-cwm-native-chat="true"] #cwm-app .cwm-stage {display:none!important}
+html[data-cwm-native-chat="true"] [data-cwm-native-sidebar="true"] {display:none!important}
+html[data-cwm-native-chat="true"] body > [data-cwm-native-shell="true"]:not([data-cwm-shell-positioned="true"]) {
+ width:calc(100vw - var(--cwm-native-offset))!important;
+ max-width:calc(100vw - var(--cwm-native-offset))!important;
+ margin-left:var(--cwm-native-offset)!important;
+ min-width:0!important
+}
+html[data-cwm-native-chat="true"] body > [data-cwm-native-shell="true"][data-cwm-shell-positioned="true"] {
+ left:var(--cwm-native-offset)!important;
+ right:0!important;
+ width:calc(100vw - var(--cwm-native-offset))!important;
+ max-width:calc(100vw - var(--cwm-native-offset))!important;
+ min-width:0!important
+}
+html[data-cwm-native-chat="true"] [data-cwm-native-main="true"] {
+ min-width:0!important;
+ flex:1 1 auto!important;
+ width:100%!important;
+ margin-left:0!important;
+ background:#0d1617!important
+}
+html[data-cwm-native-chat="true"] body {background:#0d1617!important}
+html[data-cwm-native-chat="true"] [data-cwm-native-main="true"] [data-testid*="composer"] {
+ border-color:#38564b!important;background-color:#1a2929!important;border-radius:20px!important
+}
+html[data-cwm-native-chat="true"] [data-cwm-native-main="true"] #prompt-textarea {background:transparent!important}
+html[data-cwm-native-chat="true"] [data-cwm-native-main="true"] .prose {line-height:1.7}
+html[data-cwm-native-chat="true"] [data-cwm-native-main="true"] :is(button,a):focus-visible {outline-color:#9de8bf}
+@media(max-width:720px){
+ html[data-cwm-native-chat="true"] {--cwm-native-offset:0px}
+ html[data-cwm-native-chat="true"] #cwm-app .cwm-sidebar {width:min(85vw,280px);box-shadow:0 0 0 100vw #0009}
+}
