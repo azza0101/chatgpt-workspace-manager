@@ -403,7 +403,7 @@
     if(!projects.length)warnings.push("Nessun Progetto riconosciuto nell'elenco (layout forse cambiato).");
     return {projects,warnings,limited,verified:true};
   }
-  async function scanProjectPage({signal,project}={}){
+  async function scanProjectPage({signal,project,onProgress}={}){
     if(!project||!project.name)throw Error("Progetto mancante");
     const expected=project.url?exactProjectUrl(project.url):null;
     const here=exactProjectUrl(location.href);
