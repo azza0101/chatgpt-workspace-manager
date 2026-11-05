@@ -20,7 +20,10 @@ const suite=async ({background,scanner,skin})=>{
   const chrome={runtime:{onMessage:{addListener:f=>listener=f},onInstalled:{addListener(){}},onStartup:{addListener(){}}},
     action:{onClicked:{addListener(){}}},alarms:{create(){},onAlarm:{addListener(){}}},
     tabs:{async create(o){tab={id:20,url:o.url,status:"complete"};return tab;},
-      async get(){return tab;},async update(_id,o){tab.url=o.url;return tab;},
+      async get(){return tab;},async update(_id,o){
+        if(new FakeURL(o.url).pathname==="/projects")throw Error("Route /projects unavailable in fallback fixture");
+        tab.url=o.url;return tab;
+      },
       async remove(){tab.removed=true;},
       async sendMessage(id,msg){
         if(id===1)return {};
@@ -105,9 +108,9 @@ const suite=async ({background,scanner,skin})=>{
       {id:"existing",url:"https://chatgpt.com/c/existing",title:"Existing",folderId:"inbox",favorite:true,note:"keep"}],
     tasks:[],sync:{}};
   let writes=0,counter=0;
-  const merge=new Function("store","safeUrl","isChatUrl","uid","persist","notify",snippet+"return mergeDeepScan;")(
+  const merge=new Function("store","safeUrl","isChatUrl","uid","persist","notify","window",snippet+"return mergeDeepScan;")(
     state,v=>v.startsWith("https://chatgpt.com/")?v:null,v=>/\/c\/[^/]+/.test(v),
-    ()=>"id-"+(++counter),async()=>{writes++},()=>{});
+    ()=>"id-"+(++counter),async()=>{writes++},()=>{},{CWMDebugLab:{log(){}}});
   const entry={id:"scan-test-1",result:{projects:[projects[0]],chats:[
     {url:"https://chatgpt.com/c/existing",title:"Existing",projectKey:projects[0].key,confidence:"project-main"},
     {url:"https://chatgpt.com/c/new",title:"New",projectKey:projects[0].key,confidence:"project-main"}],
