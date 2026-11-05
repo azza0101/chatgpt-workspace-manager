@@ -517,8 +517,33 @@
     setTimeout(()=>{try{interactive.click();}catch{}},40);
     return {clicked:true};
   }
+
+  function inspectNavigation(){
+    const mask=v=>String(v||"").replace(/g-p-[^/?#]+/g,"g-p-[id]").replace(/\/c\/[^/?#]+/g,"/c/[id]");
+    const headings=[...document.querySelectorAll("h1,[role=heading]")].slice(0,10)
+      .map(el=>clean(el.textContent)).filter(x=>/^(?:progetti|projects|chatgpt)$/i.test(x));
+    const menuButtons=[...document.querySelectorAll("nav button,aside button,header button,[role=toolbar] button")]
+      .filter(el=>!ignore(el)).slice(0,100)
+      .map(el=>({label:clean(el.getAttribute("aria-label")||el.getAttribute("title")||""),
+        testid:clean(el.getAttribute("data-testid")||"")}))
+      .filter(x=>/(?:more|altro|menu|sidebar|nav|project|progett)/i.test(x.label+" "+x.testid)).slice(0,25);
+    const projectLinks=[...document.querySelectorAll("a[href]")].filter(el=>!ignore(el)).slice(0,500)
+      .map(el=>{
+        const t=clean(el.getAttribute("aria-label")||el.textContent);
+        const h=mask(el.getAttribute("href"));
+        return {label:/^(?:progetti|projects|tutti i progetti|all projects)$/i.test(t)?t:"",
+          href:h};
+      }).filter(x=>x.label||/\/projects?(?:\/|$)|\/g\/g-p-/.test(x.href)).slice(0,20);
+    return {path:mask(location.pathname),headings,
+      menuButtons,projectLinks,directoryConfirmed:hasDirectoryHeading()};
+  }
   // Called from the extension's temporary scan tab. No private endpoint calls.
   chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
+    if(message?.type==="CWM_SCAN_DIAGNOSTICS"){
+      try{sendResponse({ok:true,result:inspectNavigation()});}
+      catch(e){sendResponse({ok:false,error:String(e.message||e)});}
+      return false;
+    }
     if(message?.type==="CWM_SCAN_IS_DIRECTORY"){
       sendResponse({ok:true,result:{verified:hasDirectoryHeading(),pathname:location.pathname}});
       return false;
@@ -543,5 +568,5 @@
     return true;
   });
 
-  window.CWMScanner={scan,scanProjectDirectory,scanProjectPage,directoryUrl,openDirectoryEntry,openDirectoryFromChatGPT,hasDirectoryHeading};
+  window.CWMScanner={scan,scanProjectDirectory,scanProjectPage,directoryUrl,openDirectoryEntry,openDirectoryFromChatGPT,hasDirectoryHeading,inspectNavigation};
 })();
