@@ -47,7 +47,7 @@
       '<div class="cwm-sidebar-bottom"><div class="cwm-user"><div class="cwm-avatar">W</div><div><b>Workspace locale</b><small>Le tue chat restano in ChatGPT</small></div><span class="cwm-dot"></span></div></div>',
     '</aside>',
     '<header class="cwm-topbar"><div class="cwm-crumb"><button class="cwm-icon-btn cwm-toggle" data-act="collapse" title="Riduci sidebar">☰</button><span id="cwm-page-title">Dashboard</span><span class="cwm-crumb-tag">Workspace</span></div>',
-      '<div class="cwm-top-actions"><button class="cwm-outline cwm-hide-sm" data-act="native">↗ &nbsp; Apri chat</button><button class="cwm-outline cwm-hide-sm" data-act="new-task">＋ &nbsp; Task</button><button class="cwm-primary cwm-mini" data-act="save">✦ &nbsp; Salva chat</button><button class="cwm-icon-btn" data-act="disable" title="Disattiva skin e torna alla pagina originale">✕</button></div>',
+      '<div class="cwm-top-actions"><button class="cwm-outline cwm-hide-sm" data-act="native">↗ &nbsp; Apri chat</button><button class="cwm-outline cwm-hide-sm" data-act="new-task">＋ &nbsp; Task</button><button class="cwm-outline cwm-hide-sm" data-act="run-scan">↻ &nbsp; Scansiona progetti</button><button class="cwm-primary cwm-mini" data-act="save">✦ &nbsp; Salva chat</button><button class="cwm-icon-btn" data-act="disable" title="Disattiva skin e torna alla pagina originale">✕</button></div>',
     '</header>',
     '<div class="cwm-stage" id="cwm-stage" aria-live="polite"></div>',
     '<div class="cwm-form-overlay" id="cwm-modal" hidden></div>',
@@ -319,7 +319,10 @@
     const b=E("strong","","finalmente organizzato.");
     h.append(E("br"),b);
     left.append(h,E("p","","Le tue chat restano originali. Qui trovi cartelle, preferiti, progetti e attività in un'interfaccia costruita intorno al tuo modo di lavorare."));
-    left.append(actionButton("↗  Apri ChatGPT","native","cwm-primary"));
+    const heroActions=E("div","cwm-toolbar");heroActions.append(
+      actionButton("↻ Scansiona i miei Progetti","run-scan","cwm-primary"),
+      actionButton("↗ Apri ChatGPT originale","native","cwm-outline")
+    );left.append(heroActions);
     hero.append(left);
     stage.append(hero,stats());
     stage.append(sectionTitle("Le tue cartelle",actionButton("＋ Nuova cartella","new-folder","cwm-outline")));
