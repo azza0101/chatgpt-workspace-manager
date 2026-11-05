@@ -1,6 +1,6 @@
 # ChatGPT Workspace Manager
 
-**v0.6.0 — Workspace Manager con Debug Lab integrato e scanner configurabile**
+**v0.6.1 — scanner dei Progetti senza link, Debug Lab e associazione chat**
 
 L'estensione inserisce una nuova dashboard direttamente in `chatgpt.com`. La chat e le risposte rimangono quelle originali di ChatGPT.
 
@@ -113,3 +113,13 @@ L'estensione conserva fino a 150 righe di debug in `chrome.storage.local`. Il co
 ### Test
 
 Le CI verificano lo scanner e la sua idempotenza, il percorso canonico `/projects`, il caricamento ritardato della pagina Progetti, l'esecuzione di codice in sandbox, il mascheramento degli identificativi, la compilazione e la skin reversibile. Rimane indispensabile la prova sul browser reale per verificare che gli elementi della pagina Progetti siano riconoscibili nell'account specifico.
+
+## v0.6.1 — Correzione delle righe senza URL
+
+Il log reale della v0.6 mostrava 16 presunti Progetti, ma 4 erano marcatori temporali (\`6 g\`, \`3 s\`, \`4 s\`, \`1 m\`). Il nuovo scanner scarta questi valori e tiene soltanto i nomi sul lato sinistro delle righe Progetto.
+
+La prima lettura può trovare i Progetti senza URL. Per ciascuno prova il clic sul **titolo**, aspetta la navigazione ufficiale e, se non cambia indirizzo, torna all'elenco e prova il **contenitore della riga**. Una volta recuperato l'indirizzo, apre il Progetto e importa soltanto i link alle chat verificabili nella relativa pagina. Entrambi i tentativi sono limitati nel tempo.
+
+**Debug Lab** registra ora i tentativi con il metodo usato e il motivo di fallimento. Se ci sono ancora chat non rilevate, usa **Copia debug completo** e incolla qui le righe \`project-opened\`, \`project-open-failed\` e \`project\`. Non serve inviare il corpo delle conversazioni.
+
+Il test \`tests/project-row-navigation.mjs\` riproduce righe come quelle del browser con etichette temporali, link mancanti e clic React. La CI verifica che gli identificativi delle chat rimangano associati al loro Progetto. Le cartelle errate delle versioni precedenti non vengono cancellate automaticamente, per preservare eventuali modifiche locali.
