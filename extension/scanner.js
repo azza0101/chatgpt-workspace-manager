@@ -226,8 +226,10 @@
     }catch{return null;}
   }
   function hasDirectoryHeading(){
-    const main=directoryMain();
+    // The canonical route is sufficient even while React is still hydrating.
     const knownPath=/^\/projects\/?$/i.test(location.pathname);
+    if(knownPath)return true;
+    const main=directoryMain();
     const headings=[...main.querySelectorAll('h1,h2,[role="heading"]')]
       .filter(el=>!ignore(el)).map(el=>clean(el.textContent));
     const title=headings.some(label=>/^(?:progetti|projects)$/i.test(label));
@@ -392,10 +394,16 @@
     return [...byName.values()];
   }
   async function scanProjectDirectory({signal,onProgress}={}){
-    const main=directoryMain();
-    const heading=clean(main.querySelector("h1")?.textContent);
+    let main=directoryMain();
     const listPage=hasDirectoryHeading();
     if(!listPage) return {projects:[],warnings:["Questa pagina non contiene l'elenco Progetti: "+location.pathname],verified:false};
+    // Wait for the native app to populate rows, not just for document.readyState.
+    for(let attempt=0;attempt<28;attempt++){
+      isAborted(signal);
+      main=directoryMain();
+      if(directoryEntries(main).length)break;
+      await pause(320,signal);
+    }
     const found=new Map(),scrolls=[main,...main.querySelectorAll("*")].filter(el=>{
       if(el.scrollHeight<el.clientHeight+100||el.clientHeight<180)return false;
       const style=getComputedStyle(el);
@@ -407,7 +415,7 @@
       scroller.scrollTop=0;await pause(250,signal);
       while(steps<160){
         isAborted(signal);
-        for(const x of directoryEntries(main)){
+        for(const x of directoryEntries(directoryMain())){
           const prior=found.get(x.name.toLocaleLowerCase("it"));
           if(!prior||(!prior.url&&x.url))found.set(x.name.toLocaleLowerCase("it"),x);
         }
