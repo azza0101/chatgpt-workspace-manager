@@ -133,3 +133,46 @@ font: 13px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; co
 #cwm-app.cwm-light .cwm-hero h1{color:#1b322b}
 @media(max-width:1000px){#cwm-app .cwm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#cwm-app .cwm-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#cwm-app .cwm-stage-inner{padding:30px 24px 50px}}
 @media(max-width:720px){html[data-cwm-enabled="true"]{--cwm-sidebar-width:232px}#cwm-app .cwm-sidebar{width:232px}#cwm-app .cwm-topbar{padding:0 12px}#cwm-app .cwm-crumb-tag{display:none}#cwm-app .cwm-top-actions .cwm-hide-sm{display:none}#cwm-app .cwm-task-boards{grid-template-columns:1fr}#cwm-app .cwm-settings,#cwm-app .cwm-grid{grid-template-columns:1fr}}
+
+/* v0.3: richer folder hierarchy and linked native Projects */
+#cwm-app .cwm-folder-row .cwm-ico {
+  border-radius:8px;border:1px solid var(--cwm-folder-color,#8bd9ad);
+  width:26px;height:26px;font-size:15px;flex-shrink:0;
+}
+#cwm-app .cwm-folder-row .cwm-nav-item{padding:7px 9px;min-width:0;gap:8px}
+#cwm-app .cwm-folder-row:hover {background:color-mix(in srgb,var(--cwm-folder-color,#8bd9ad) 9%,transparent)}
+#cwm-app .cwm-folder-row .cwm-nav-item.active{
+  border-left:3px solid var(--cwm-folder-color,#8bd9ad);
+}
+#cwm-app .cwm-sync-status {
+  margin:0 0 20px;padding:17px 20px;
+  border:1px solid #3b6351;border-radius:14px;
+  background:linear-gradient(135deg,#1a3830,#172a29);
+  color:#e0f6e8;
+}
+#cwm-app .cwm-sync-status b{font-size:14px}
+#cwm-app .cwm-sync-status p{color:#a2c2b2;font-size:12px;margin-top:5px}
+#cwm-app .cwm-stat-small{font-size:17px;overflow-wrap:anywhere;line-height:1.35;min-height:38px}
+#cwm-app .cwm-graph-scroller {
+  overflow:auto;max-width:100%;max-height:600px;min-height:310px;
+  border:1px solid #304c40;border-radius:16px;
+  background:radial-gradient(ellipse at 0 0,#1b342b,#101d1e 70%);
+  scrollbar-color:#466e5c #1a2927;
+  margin:10px 0 32px;
+}
+#cwm-app .cwm-graph-svg {
+  display:block;min-width:100%;height:auto;
+}
+#cwm-app .cwm-graph-node {cursor:pointer;outline:none}
+#cwm-app .cwm-graph-node:hover rect:first-child {stroke:#a4ecc4;stroke-width:2}
+#cwm-app .cwm-graph-node:focus-visible rect:first-child {stroke:#a4ecc4;stroke-width:3}
+#cwm-app .cwm-task-bottom .cwm-outline {padding:5px 8px;font-size:10px}
+#cwm-app .cwm-field input[type=color] {
+  padding:3px;height:42px;cursor:pointer;
+}
+#cwm-app .cwm-card .cwm-help-tip{margin:0 0 13px;line-height:1.7}
+#cwm-app .cwm-card .cwm-help-tip:last-child{margin-bottom:0}
+@media(max-width:800px) {
+  #cwm-app .cwm-stat-small {font-size:14px}
+  #cwm-app .cwm-sync-status {padding:12px}
+}
