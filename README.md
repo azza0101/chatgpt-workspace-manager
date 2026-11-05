@@ -1,6 +1,6 @@
 # ChatGPT Workspace Manager
 
-**v0.6.1 — scanner dei Progetti senza link, Debug Lab e associazione chat**
+**v0.6.2 — apre i Progetti usando l'handler React verificato nel DOM**
 
 L'estensione inserisce una nuova dashboard direttamente in `chatgpt.com`. La chat e le risposte rimangono quelle originali di ChatGPT.
 
@@ -123,3 +123,13 @@ La prima lettura può trovare i Progetti senza URL. Per ciascuno prova il clic s
 **Debug Lab** registra ora i tentativi con il metodo usato e il motivo di fallimento. Se ci sono ancora chat non rilevate, usa **Copia debug completo** e incolla qui le righe \`project-opened\`, \`project-open-failed\` e \`project\`. Non serve inviare il corpo delle conversazioni.
 
 Il test \`tests/project-row-navigation.mjs\` riproduce righe come quelle del browser con etichette temporali, link mancanti e clic React. La CI verifica che gli identificativi delle chat rimangano associati al loro Progetto. Le cartelle errate delle versioni precedenti non vengono cancellate automaticamente, per preservare eventuali modifiche locali.
+
+## v0.6.2 — Click sul componente React effettivo
+
+La diagnostica fornita dall'utente ha identificato `APP REEL` nello SPAN di livello 0 e il componente effettivamente cliccabile nel DIV di **livello 3**: `role="presentation"`, `onclick: true`, larghezza ~995 pixel. Prima il programma cliccava il nome o una riga generica e non apriva il Progetto.
+
+La nuova strategia percorre gli antenati del titolo e cerca il vero `onclick`, privilegiando `role="presentation"`. Il comando `.click()` viene eseguito in una microtask, evitando il precedente setTimeout che i browser possono rallentare nelle schede inattive. Se la pagina cambia, rimangono i fallback sul titolo e sul contenitore.
+
+Il Debug Lab espone `project-opened` e `project-open-failed`, con strategia e `role` dell'elemento. Il test `tests/project-react-ancestor.mjs` riproduce la gerarchia osservata e verifica il cambio URL. I test precedenti conservano i fallback e l'isolamento delle chat per Progetto.
+
+**Nota:** i test sono eseguiti con DOM simulato e non attestano che Chrome accetti il clic sintetico sull'account reale. La verifica della navigazione e dell'URL generato nel tuo browser resta necessaria.
