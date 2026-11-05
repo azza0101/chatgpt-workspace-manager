@@ -1,6 +1,6 @@
 # ChatGPT Workspace Manager
 
-**v0.5.1 — ChatGPT con skin integrata, rilevamento Progetti a più percorsi e diagnostica**
+**v0.5.2 — ChatGPT con skin integrata e lettura diretta della pagina Progetti**
 
 L'estensione inserisce una nuova dashboard direttamente in `chatgpt.com`. La chat e le risposte rimangono quelle originali di ChatGPT.
 
@@ -86,3 +86,9 @@ Per il passaggio facoltativo 2: **Scansiona progetti → Rileva tramite cronolog
 Lo script `scripts/setup.ps1` continua a scaricare aggiornamenti da GitHub, ma Chrome **non aggiorna automaticamente un'estensione non pacchettizzata** dopo un git pull: va premuto Ricarica in `chrome://extensions` e va aggiornata la pagina. La distribuzione tramite Chrome Web Store (anche non in elenco) e' il percorso corretto per gli aggiornamenti automatici senza un helper locale.
 
 CI esegue test di sintassi, manifest, mock browser della scansione e test del layout nativo. I mock NON sono una prova di compatibilita' con le vere pagine dell'account.
+
+## v0.5.2 — pagina Progetti verificata
+
+L'indirizzo effettivo della pagina nativa, comunicato dall'utente, e' `https://chatgpt.com/projects`. Prima di esaminare cronologia e menu, Workspace Manager prova ora direttamente questo indirizzo in una scheda temporanea: **nessuna autorizzazione alla cronologia e nessuna navigazione manuale**. Verifica il contenuto nativo della pagina e riconosce anche un titolo `h2` Progetti. Gli URL delle chat vengono associati a un Progetto solo dopo la visita della relativa pagina.
+
+Il permesso cronologia resta un fallback facoltativo per eventuali cambiamenti futuri di URL. Esegui `node tests/projects-route.mjs` per la regressione funzionale che riproduce la route esatta `/projects`.
