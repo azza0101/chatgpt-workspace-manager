@@ -80,6 +80,22 @@ const suite=async ({background,scanner,skin})=>{
   assert.equal(chosen.clicked,true);
   assert.equal(location.pathname,"/g/g-p-111","clicking row must open correct native project");
 
+
+  // A global sidebar conversation must not be attributed to the active Project.
+  const inside={href:"https://chatgpt.com/c/project-own",textContent:"Project chat",getAttribute(){return null},closest(){return null}};
+  const outside={href:"https://chatgpt.com/c/global-other",textContent:"Global chat",getAttribute(){return null},closest(){return null}};
+  const subMain={getClientRects:()=>[{}],querySelector(){return null},querySelectorAll:q=>q==='a[href*="/c/"]'?[inside]:[]};
+  const subDoc={querySelectorAll:q=>q==='main,[role="main"]'?[subMain]:q==='a[href*="/c/"]'?[inside,outside]:[],
+    querySelector(){return null},scrollingElement:{scrollTop:0,scrollHeight:520,clientHeight:430,isConnected:true}};
+  const subLoc={origin:"https://chatgpt.com",pathname:"/g/g-p-111",href:"https://chatgpt.com/g/g-p-111",hash:""};
+  const subWin={};
+  new Function("window","document","location","chrome","setTimeout","clearTimeout","getComputedStyle","DOMException","URL",
+    scanner)(subWin,subDoc,subLoc,fakeChrome,quickTimer,()=>{},()=>({overflowY:"visible",cursor:"pointer"}),Error,FakeURL);
+  const detail=await subWin.CWMScanner.scanProjectPage({project:projects[0]});
+  assert.equal(detail.chats.length,1,"project scan should ignore unrelated global sidebar links");
+  assert.equal(detail.chats[0].title,"Project chat");
+  assert.equal(detail.chats[0].projectKey,projects[0].key);
+
   // A duplicated scan must preserve local metadata and not create duplicates.
   const first=skin.indexOf("  async function mergeDeepScan(entry){");
   const last=skin.indexOf("  async function runScanner(",first);
