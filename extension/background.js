@@ -59,6 +59,19 @@ async function navigate(tabId,url,expectedPath){
   }
   throw Error("Navigazione non completata.");
 }
+async function resolveProjectRow(tabId,listUrl,project){
+  await navigate(tabId,listUrl,new URL(listUrl).pathname);
+  const answer=await waitMessage(tabId,"CWM_SCAN_OPEN_DIRECTORY_ENTRY",{name:project.name},9000);
+  if(!answer?.clicked)return null;
+  const start=Date.now();
+  while(Date.now()-start<12000){
+    const tab=await chrome.tabs.get(tabId);
+    const found=tab.url?pageUrl(tab.url):null;
+    if(found&&found!==listUrl)return found;
+    await sleep(310);
+  }
+  return null;
+}
 async function deepScan(job){
   let tabId=null;
   const projects=[],chats=[],warnings=[],details=[];
@@ -78,9 +91,17 @@ async function deepScan(job){
     for(let i=0;i<projects.length&&i<limit;i++){
       if(job.cancelled)throw Error("Interrotto dall'utente.");
       const p=projects[i];
-      const url=p.url?pageUrl(p.url):null;
+      let url=p.url?pageUrl(p.url):null;
       if(!url){
-        details.push({name:p.name,chats:0,status:"unresolved",reason:"Pagina del Progetto non raggiungibile dalla lista"});
+        try{
+          url=await resolveProjectRow(tabId,job.listUrl,p);
+          if(url){p.url=url;p.key=url;p.confidence="resolved-navigation";}
+        }catch(e){
+          warnings.push(p.name+": impossibile ricavare il link dalla riga ("+String(e.message||e)+")");
+        }
+      }
+      if(!url){
+        details.push({name:p.name,chats:0,status:"unresolved",reason:"Riga trovata ma l'URL del Progetto non è ricavabile"});
         await progress("project",p.name,i+1,projects.length,{chats:chats.length,unresolved:true});
         continue;
       }
