@@ -402,6 +402,7 @@
     const actions=E("div","cwm-toolbar");
     actions.append(actionButton(scanController?"■ Interrompi":"↻ Scansiona tutti i Progetti",scanController?"cancel-scan":"run-scan",scanController?"cwm-outline":"cwm-primary"));
     actions.append(actionButton("↓ Importa cronologia ufficiale","import-exported","cwm-outline"));
+    actions.append(actionButton("▤ Copia diagnostica","copy-diagnostics","cwm-outline"));
     actions.append(actionButton("↗ Crea Progetto in ChatGPT","native-new-project","cwm-outline"));
     stage.append(heading("Importa e sincronizza","Importa Progetti ChatGPT, le loro chat e i collegamenti visibili. Nessuna API privata e nessuna modifica automatica alle conversazioni originali.",actions));
     const status=E("div","cwm-sync-status");
@@ -489,6 +490,24 @@
     }
     await persist();
     notify("Cronologia importata: "+added+" chat nuove"+(skipped?" · "+skipped+" senza ID utilizzabile":"")+".");
+  }
+  async function copyDiagnostics(){
+    const summary=store.sync?.lastScanSummary;
+    const report={
+      version:"0.4.0",pagePath:location.pathname,lastScanAt:store.sync?.lastScanAt||null,
+      projectCount:summary?.projectCount||0,
+      projects:(summary?.details||[]).map(d=>({name:d.name,status:d.status,chats:d.chats,reason:d.reason})),
+      warnings:(summary?.warnings||[]).slice(0,50)
+    };
+    const text=JSON.stringify(report,null,2);
+    try{await navigator.clipboard.writeText(text);notify("Diagnostica copiata: puoi incollarla qui in chat.");}
+    catch{
+      const file=new Blob([text],{type:"application/json"});
+      const url=URL.createObjectURL(file),a=E("a","");
+      a.href=url;a.download="cwm-diagnostica.json";root.append(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),2000);
+      notify("Diagnostica scaricata come JSON.");
+    }
   }
   function autoScanDue(){
     if(!store.settings.autoScan||scanController||view==="chat"||!store.settings.enabled)return false;
@@ -832,6 +851,7 @@
       case "import-visible":importVisible();break;
       case "run-scan":runScanner(false);break;
       case "import-exported":$("#cwm-conversations-input").click();break;
+      case "copy-diagnostics":copyDiagnostics();break;
       case "cancel-scan":scanController?.abort();break;
       case "auto-scan":store.settings.autoScan=!store.settings.autoScan;await persist();notify(store.settings.autoScan?"Scansione giornaliera attiva.":"Scansione giornaliera disattivata.");break;
       case "native-new-project":openNativeProjectCreator("");break;
