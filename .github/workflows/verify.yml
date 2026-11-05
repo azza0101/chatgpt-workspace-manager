@@ -25,6 +25,8 @@ jobs:
         run: node tests/static-check.mjs
       - name: Functional scan regression fixtures
         run: node tests/functional-scan.mjs
+      - name: Linkless Projects and internal chat association
+        run: node tests/project-row-navigation.mjs
       - name: Canonical Projects route regression
         run: node tests/projects-route.mjs
       - name: Projects hydration regression
