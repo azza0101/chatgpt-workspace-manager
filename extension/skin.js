@@ -463,7 +463,8 @@
       if(typeof id!=="string"||!/^[-a-zA-Z0-9_]{8,150}$/.test(id)||!title){skipped++;continue;}
       const url="https://chatgpt.com/c/"+encodeURIComponent(id);
       if(seen.has(url))continue;
-      const iso=typeof row.create_time==="number"?new Date(row.create_time*1000).toISOString():new Date().toISOString();
+      const timestamp=typeof row.create_time==="number"?row.create_time*1000:NaN;
+      const iso=Number.isFinite(timestamp)&&Math.abs(timestamp)<8.64e15?new Date(timestamp).toISOString():new Date().toISOString();
       store.chats.push({id:uid(),title:title.slice(0,350),url,folderId:"inbox",favorite:false,tags:[],note:"",createdAt:iso,nativeProjectKey:null});
       seen.add(url);added++;
     }
