@@ -221,7 +221,7 @@
       const u=new URL(href,location.origin);
       if(!["chatgpt.com","chat.openai.com"].includes(u.hostname))return null;
       const p=u.pathname;
-      if(/^\/g\/g-p-[^/]+\/?$/.test(p)||/^\/(?:projects?|project)\/[^/?#]+\/?$/.test(p))return u.origin+p.replace(/\/$/,"");
+      if(/^\/g\/g-p-[^/]+(?:\/project)?\/?$/.test(p)||/^\/(?:projects?|project)\/[^/?#]+\/?$/.test(p))return u.origin+p.replace(/\/$/,"");
       return null;
     }catch{return null;}
   }
@@ -534,7 +534,14 @@
     }finally{if(scroll.isConnected)scroll.scrollTop=start;}
     if(limited)warnings.push("Limite di scorrimento del Progetto raggiunto.");
     if(!found.size)warnings.push("Nessuna chat verificabile nella pagina Progetto; possibili chat caricate solo nella sidebar.");
-    return {chats:[...found.values()],warnings,limited};
+    const diagnostics={
+      path:location.pathname.replace(/g-p-[^/]+/g,"g-p-[id]"),
+      chatLinkElements:main.querySelectorAll('a[href*="/c/"]').length,
+      anchorElements:main.querySelectorAll("a[href]").length,
+      potentialRows:main.querySelectorAll('[role="presentation"],[data-testid*="chat"]').length,
+      acceptedChats:found.size
+    };
+    return {chats:[...found.values()],warnings,limited,diagnostics};
   }
 
   // Some 2026 project directory layouts use clickable rows without an <a href>.
