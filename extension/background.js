@@ -29,7 +29,8 @@ async function report(job,details){
     at:new Date().toISOString().slice(11,19),event:String(details.phase||"info").slice(0,40),
     current:redact(details.current).slice(0,140),path:redact(details.path).slice(0,220),
     index:details.index??null,total:details.total??null,
-    projects:details.projects??null,chats:details.chats??null
+    projects:details.projects??null,chats:details.chats??null,
+    method:details.method??null,urlFound:details.urlFound??null
   });
   if(job.trace.length>200)job.trace.shift();
   if(!job.originTabId)return;
@@ -188,6 +189,17 @@ async function deepScan(job){
       throw Error("La pagina Progetti è stata trovata, ma le righe non sono state riconosciute.");
     projects.push(...directory.projects);
     warnings.push(...(directory.warnings||[]));
+    if(directory.customSelectorUsed)
+      await progress("selector-override","Selettore Debug Lab attivo",0,projects.length,{
+        projects:projects.length,method:"custom-selector",urlFound:directory.customSelectorMatches||0
+      });
+    for(let i=0;i<directory.projects.length&&i<150;i++){
+      const p=directory.projects[i];
+      await progress("project-found",p.name,i+1,directory.projects.length,{
+        method:p.source||"unknown",urlFound:Boolean(p.url),
+        path:p.url?new URL(p.url).pathname:""
+      });
+    }
     await progress("directory","Rilevati "+projects.length+" Progetti",0,projects.length,
       {projects:projects.length,resolved:projects.filter(p=>p.url).length});
     const limit=150;
