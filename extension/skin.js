@@ -646,13 +646,32 @@
       {name:"emoji",label:"Icona o emoji",value:"📁",maxlength:4},
       {name:"color",label:"Colore cartella",type:"color",value:"#8bd9ad"},
       {name:"parent",label:"Dentro la cartella",type:"select",options:folderOptions()},
-      {name:"native",label:"Collega a un Progetto ChatGPT (facoltativo)",type:"select",options:nativeOptions()}
+      {name:"native",label:"Collega a un Progetto ChatGPT (facoltativo)",type:"select",options:nativeOptions()},
+      {name:"createNative",label:"Creazione sul sito originale",type:"select",options:[["local","Solo cartella Workspace"],["native","Apri la creazione Progetto ChatGPT"]]}
     ], async v=>{
       if(!v.name)return false;
       store.folders.push({id:uid(),name:v.name,emoji:v.emoji||"📁",color:v.color||"#8bd9ad",parentId:v.parent||null,
         nativeProjectKey:v.native||null,source:"local"});
       await persist();notify("Cartella creata.");
+      if(v.createNative==="native")setTimeout(()=>openNativeProjectCreator(v.name),180);
     });
+  }
+  function openNativeProjectCreator(name){
+    setView("chat");
+    const buttons=[...document.querySelectorAll('button,[role="button"]')].filter(el=>!root.contains(el));
+    const match=buttons.find(el=>/^(?:new project|create project|nuovo progetto|crea progetto)$/i.test(
+      (el.getAttribute("aria-label")||el.getAttribute("title")||el.textContent||"").trim()));
+    if(!match){notify("Apri Progetti → Nuovo progetto nella sidebar originale, chiamalo «"+name+"», poi avvia la scansione.");return;}
+    match.click();
+    setTimeout(()=>{
+      const dialog=[...document.querySelectorAll('[role="dialog"]')].find(el=>!root.contains(el));
+      const input=dialog?.querySelector('input[type="text"],input:not([type])');
+      if(input&&name){
+        const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;
+        if(setter){setter.call(input,name);input.dispatchEvent(new Event("input",{bubbles:true}));}
+      }
+      notify("Conferma il nuovo Progetto nel dialogo di ChatGPT, poi premi Scansiona adesso. Nessuna creazione automatica senza conferma.");
+    },250);
   }
   function editFolder(id) {
     const f=store.folders.find(x=>x.id===id);if(!f)return;
@@ -679,10 +698,17 @@
       {name:"title",label:"Titolo nella dashboard",value:c.title,required:true,maxlength:350},
       {name:"folder",label:"Cartella",type:"select",options:folderSelection(),value:c.folderId},
       {name:"tags",label:"Tag, separati da virgola",value:(c.tags||[]).join(", "),maxlength:450},
-      {name:"note",label:"Nota personale",type:"textarea",value:c.note||""}
+      {name:"note",label:"Nota personale",type:"textarea",value:c.note||""},
+      {name:"moveNative",label:"Spostamento in ChatGPT",type:"select",options:[["local","Organizza solo nel Workspace"],["native","Apri la chat per spostarla anche nel Progetto"]]}
     ],async v=>{
       c.title=v.title;c.folderId=v.folder;c.tags=v.tags.split(",").map(s=>s.trim()).filter(Boolean).slice(0,15);c.note=v.note.slice(0,1500);
-      await persist();notify("Conversazione aggiornata.");
+      const native=store.folders.find(f=>f.id===v.folder)?.nativeProjectKey;
+      await persist();
+      if(v.moveNative==="native"&&native){
+        notify("Apri il menu della chat originale → Sposta nel progetto → scegli il Progetto collegato.");
+        setTimeout(()=>openChat(c.url),500);
+      }else if(v.moveNative==="native")notify("Questa cartella non è collegata a un Progetto ChatGPT.");
+      else notify("Conversazione aggiornata nella dashboard.");
     },{label:"Rimuovi link",callback:async()=>{
       if(!confirm("Rimuovere il collegamento da Workspace? La chat originale resterà intatta."))return;
       store.chats=store.chats.filter(x=>x.id!==id);
@@ -752,7 +778,7 @@
       case "run-scan":runScanner(false);break;
       case "cancel-scan":scanController?.abort();break;
       case "auto-scan":store.settings.autoScan=!store.settings.autoScan;await persist();notify(store.settings.autoScan?"Scansione giornaliera attiva.":"Scansione giornaliera disattivata.");break;
-      case "native-new-project":setView("chat");notify("Crea il Progetto dal menu originale di ChatGPT, poi premi Scansiona adesso.");break;
+      case "native-new-project":openNativeProjectCreator("");break;
       case "import-one":{const found=nativeChats().find(c=>c.url===target.dataset.url);if(found)saveChat(found.url,found.title);break;}
       case "export":downloadBackup();break;
       case "import":$("#cwm-import-input").click();break;
