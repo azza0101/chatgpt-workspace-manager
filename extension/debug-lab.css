@@ -1,0 +1,23 @@
+/* Workspace Debug Lab v0.6 */
+#cwm-app .cwm-lab-panel {
+  background:linear-gradient(140deg,#142523,#122021);
+  border:1px solid #345149;border-radius:15px;
+  padding:22px;margin:19px 0;color:#e0f0e8;
+  overflow:hidden;
+}
+#cwm-app .cwm-lab-panel h2 {font-size:16px;margin:0 0 17px;color:var(--text)}
+#cwm-app .cwm-lab-field {display:grid;gap:9px;margin:10px 0 15px;font-size:12px;color:#a8cab8}
+#cwm-app .cwm-lab-editor {display:block;width:100%;max-width:100%;min-width:0;color:#e0efeb;
+  border-radius:11px;border:1px solid #3e6453;background:#0c1817;padding:12px 13px;
+  font:12px/1.7 Consolas,"Cascadia Code",monospace !important;outline:none}
+#cwm-app textarea.cwm-lab-editor {min-height:90px;resize:vertical;tab-size:2}
+#cwm-app .cwm-lab-editor:focus-visible {outline:2px solid #9ce8bd;outline-offset:1px}
+#cwm-app .cwm-lab-result {max-height:370px;min-height:60px;overflow:auto;
+  margin:14px 0;padding:16px;background:#081311;border:1px solid #2e5141;
+  border-radius:11px;color:#c1e9d4;white-space:pre-wrap;overflow-wrap:anywhere;
+  font:11px/1.6 Consolas,"Cascadia Code",monospace;scrollbar-width:thin}
+#cwm-app .cwm-lab-panel .cwm-toolbar {margin:11px 0 0;display:flex;gap:10px;flex-wrap:wrap}
+#cwm-app .cwm-lab-panel .cwm-outline {font-size:12px}
+#cwm-app.cwm-light .cwm-lab-panel {background:#fff;border-color:#bddac5}
+#cwm-app.cwm-light .cwm-lab-panel h2 {color:#234f37}
+@media(max-width:700px){#cwm-app .cwm-lab-panel{padding:13px;margin:10px 0}}
