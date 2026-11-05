@@ -84,7 +84,12 @@ async function deepScan(job){
     // discovered by clicking its native sidebar entry; no hardcoded URL.
     const worker=await chrome.tabs.create({url:job.homeUrl+"#cwm-scan",active:false});
     tabId=worker.id;
-    const discovered=await waitMessage(tabId,"CWM_SCAN_FIND_DIRECTORY",{},24000);
+    let discovered=await waitMessage(tabId,"CWM_SCAN_FIND_DIRECTORY",{},24000);
+    for(let menuAttempt=0;discovered.openedMenu && !discovered.clicked && menuAttempt<4;menuAttempt++){
+      if(job.cancelled)throw Error("Scansione interrotta.");
+      await sleep(500);
+      discovered=await waitMessage(tabId,"CWM_SCAN_FIND_DIRECTORY",{},12000);
+    }
     if(!discovered.clicked)
       throw Error(discovered.reason||"Voce Progetti non individuata automaticamente.");
     let directoryUrl=null;
