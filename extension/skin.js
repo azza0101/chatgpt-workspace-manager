@@ -454,7 +454,9 @@
       const debugCard=E("div","cwm-lab-panel");
       debugCard.append(E("h2","","Traccia della scansione"));
       const lines=scan.trace.map(x=>"["+x.at+"] "+x.event+" · "+x.current+
-        (x.path?" ("+x.path+")":"")+(x.chats!==undefined?" · "+x.chats+" chat":""));
+        (x.path?" ("+x.path+")":"")+(x.method?" · metodo: "+x.method:"")+
+        (x.urlFound!==null&&x.urlFound!==undefined?" · URL/riscontri: "+x.urlFound:"")+
+        (x.chats!==undefined&&x.chats!==null?" · "+x.chats+" chat":""));
       const output=E("pre","cwm-lab-result",lines.join("\n"));
       debugCard.append(output,actionButton("⌘ Apri Debug Lab","view","cwm-outline",{view:"lab"}));
       stage.append(debugCard);
@@ -960,7 +962,8 @@
     if(message?.type==="CWM_DEEP_SCAN_PROGRESS"){
       window.CWMDebugLab?.log("scan-progress",{
         phase:message.phase,step:message.current,index:message.index,total:message.total,
-        projects:message.projects,chats:message.chats,path:message.path
+        projects:message.projects,chats:message.chats,path:message.path,
+        method:message.method,urlFound:message.urlFound
       });
       scanProgress={text:message.phase==="starting"?"Cerco Progetti dal menu originale…":message.phase==="directory"?"Lettura della pagina Progetti…":
         message.phase==="complete"?"Scansione terminata":"Scansiono: "+(message.current||"Progetto"),
