@@ -7,16 +7,17 @@
   const allowedHosts = new Set(["chatgpt.com", "chat.openai.com"]);
   const initial = () => ({
     folders: [
-      {id:"inbox",name:"Inbox",emoji:"📥",parentId:null},
-      {id:"work",name:"Lavoro",emoji:"💼",parentId:null},
-      {id:"personal",name:"Personale",emoji:"🌿",parentId:null}
+      {id:"inbox",name:"Inbox",emoji:"📥",parentId:null,color:"#8bd9ad"},
+      {id:"work",name:"Lavoro",emoji:"💼",parentId:null,color:"#91bfe8"},
+      {id:"personal",name:"Personale",emoji:"🌿",parentId:null,color:"#c5a3e9"}
     ],
     chats: [],
     tasks: [],
-    settings: {enabled:true, theme:"dark"}
+    settings: {enabled:true, theme:"dark",autoScan:true},
+    sync: {lastScanAt:null,lastScanSummary:null}
   });
   let store = initial(), view = sessionStorage.getItem("cwm-view") || "home";
-  let folderFilter = null, search = "", toastTimer, renderTimer;
+  let folderFilter = null, search = "", toastTimer, renderTimer, scanController = null, scanProgress = null;
   const uid = () => crypto.randomUUID();
   const root = document.createElement("div");
   root.id = "cwm-app";
@@ -33,6 +34,8 @@
           '<button class="cwm-nav-item" data-act="view" data-view="chats"><span class="cwm-ico">▤</span>Le mie chat<span class="cwm-count" id="cwm-total-chats">0</span></button>',
           '<button class="cwm-nav-item" data-act="view" data-view="favorites"><span class="cwm-ico">☆</span>Preferiti</button>',
           '<button class="cwm-nav-item" data-act="view" data-view="board"><span class="cwm-ico">☷</span>Task & Kanban<span class="cwm-count" id="cwm-total-tasks">0</span></button>',
+          '<button class="cwm-nav-item" data-act="view" data-view="sync"><span class="cwm-ico">↻</span>Importa e sincronizza</button>',
+          '<button class="cwm-nav-item" data-act="view" data-view="graph"><span class="cwm-ico">⑂</span>Mappe a nodi</button>',
           '<button class="cwm-nav-item" data-act="view" data-view="discover"><span class="cwm-ico">⌕</span>Chat da importare</button>',
         '</nav>',
         '<div class="cwm-section-heading"><span>Le tue cartelle</span><button class="cwm-icon-btn" data-act="new-folder" title="Nuova cartella">＋</button></div>',
@@ -79,8 +82,13 @@
     if (!Array.isArray(raw.folders) || !Array.isArray(raw.chats) || !Array.isArray(raw.tasks)) throw Error("Il file non contiene dati Workspace validi");
     if (raw.folders.length > 1000 || raw.chats.length > 50000 || raw.tasks.length > 50000) throw Error("Backup troppo grande");
     const folders = raw.folders.filter(f => f && typeof f.id === "string" && typeof f.name === "string")
-      .map(f => ({id:f.id.slice(0,90),name:f.name.slice(0,120),emoji:String(f.emoji || "📁").slice(0,4),parentId:typeof f.parentId === "string" ? f.parentId.slice(0,90) : null}));
-    if (!folders.some(f => f.id === "inbox")) folders.unshift({id:"inbox",name:"Inbox",emoji:"📥",parentId:null});
+      .map(f => ({id:f.id.slice(0,90),name:f.name.slice(0,120),emoji:String(f.emoji || "📁").slice(0,4),
+        parentId:typeof f.parentId === "string" ? f.parentId.slice(0,90) : null,
+        color:/^#[0-9a-f]{6}$/i.test(f.color||"")?f.color:"#8bd9ad",
+        nativeProjectKey:typeof f.nativeProjectKey==="string"?f.nativeProjectKey.slice(0,300):null,
+        nativeProjectUrl:typeof f.nativeProjectUrl==="string"?safeUrl(f.nativeProjectUrl):null,
+        source:f.source==="chatgpt"?"chatgpt":"local"}));
+    if (!folders.some(f => f.id === "inbox")) folders.unshift({id:"inbox",name:"Inbox",emoji:"📥",parentId:null,color:"#8bd9ad"});
     const ids = new Set(folders.map(f => f.id));
     for (const f of folders) if (f.parentId === f.id || !ids.has(f.parentId)) f.parentId = null;
     const chats = raw.chats.filter(c => c && typeof c.id === "string" && typeof c.title === "string" && safeUrl(c.url) && isChatUrl(safeUrl(c.url)))
@@ -89,7 +97,8 @@
         folderId:ids.has(c.folderId) ? c.folderId : "inbox",
         favorite:Boolean(c.favorite),tags:Array.isArray(c.tags) ? c.tags.filter(t=>typeof t==="string").slice(0,15).map(t=>t.slice(0,40)) : [],
         note:typeof c.note === "string" ? c.note.slice(0,1500) : "",
-        createdAt:typeof c.createdAt === "string" ? c.createdAt : new Date().toISOString()
+        createdAt:typeof c.createdAt === "string" ? c.createdAt : new Date().toISOString(),
+        nativeProjectKey:typeof c.nativeProjectKey==="string"?c.nativeProjectKey.slice(0,300):null
       }));
     const validStatuses = ["todo","doing","done"], validPriorities = ["low","medium","high"];
     const tasks = raw.tasks.filter(t => t && typeof t.id === "string" && typeof t.title === "string")
@@ -98,19 +107,22 @@
         status:validStatuses.includes(t.status) ? t.status : "todo",
         priority:validPriorities.includes(t.priority) ? t.priority : "medium",
         due:typeof t.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t.due) ? t.due : "",
-        folderId:ids.has(t.folderId) ? t.folderId : "inbox"
+        folderId:ids.has(t.folderId) ? t.folderId : "inbox",
+        dependsOn:typeof t.dependsOn==="string"&&t.dependsOn!==t.id?t.dependsOn.slice(0,90):""
       }));
-    const settings = {enabled:raw.settings?.enabled !== false,theme:raw.settings?.theme === "light" ? "light" : "dark"};
-    return {folders,chats,tasks,settings};
+    const settings = {enabled:raw.settings?.enabled !== false,theme:raw.settings?.theme === "light" ? "light" : "dark",autoScan:raw.settings?.autoScan!==false};
+    const sync = {lastScanAt:typeof raw.sync?.lastScanAt==="string"?raw.sync.lastScanAt:null,
+      lastScanSummary:raw.sync?.lastScanSummary&&typeof raw.sync.lastScanSummary==="object"?raw.sync.lastScanSummary:null};
+    return {folders,chats,tasks,settings,sync};
   }
   function migrateOld(old) {
     const base = initial();
     if (!old || !Array.isArray(old.folders) || !Array.isArray(old.links)) return base;
     for (const f of old.folders) if (f && typeof f.id === "string" && f.id !== "inbox") {
-      base.folders.push({id:f.id,name:String(f.name || "Cartella"),emoji:"📁",parentId:null});
+      base.folders.push({id:f.id,name:String(f.name || "Cartella"),emoji:"📁",parentId:null,color:"#91bfe8"});
     }
     for (const l of old.links) if (l && safeUrl(l.url) && isChatUrl(safeUrl(l.url))) {
-      base.chats.push({id:uid(),title:String(l.title || "Conversazione"),url:safeUrl(l.url),folderId:base.folders.some(f=>f.id===l.folderId)?l.folderId:"inbox",favorite:false,tags:[],note:"",createdAt:l.createdAt || new Date().toISOString()});
+      base.chats.push({id:uid(),title:String(l.title || "Conversazione"),url:safeUrl(l.url),folderId:base.folders.some(f=>f.id===l.folderId)?l.folderId:"inbox",favorite:false,tags:[],note:"",createdAt:l.createdAt || new Date().toISOString(),nativeProjectKey:null});
     }
     return base;
   }
@@ -216,11 +228,14 @@
       seen.add(id);
       const row = E("div","cwm-folder-row");
       row.dataset.folderId = f.id;
+      row.style.setProperty("--cwm-folder-color",f.color||"#8bd9ad");
       row.style.paddingLeft = Math.min(level,5)*12+"px";
       const btn = actionButton("","folder","cwm-nav-item"+(view==="folder"&&folderFilter===f.id?" active":""));
       btn.dataset.id = f.id;
       btn.draggable = f.id !== "inbox";
-      btn.append(E("span","cwm-ico",f.emoji || "📁"),E("span","cwm-folder-name",f.name));
+      const folderIco=E("span","cwm-ico",f.emoji||"📁");folderIco.style.backgroundColor=(f.color||"#8bd9ad")+"24";
+      folderIco.style.borderColor=f.color||"#8bd9ad";
+      btn.append(folderIco,E("span","cwm-folder-name",f.name));
       const count = store.chats.filter(c=>c.folderId===f.id).length;
       if (count) btn.append(E("span","cwm-count",count));
       const edit = actionButton("⋯","edit-folder","cwm-icon-btn",{id:f.id});
@@ -308,7 +323,8 @@
     const grid=E("div","cwm-grid");
     for (const f of store.folders.filter(x=>x.id!=="inbox").slice(0,9)) {
       const card=E("div","cwm-card");
-      card.append(E("div","cwm-project-icon",f.emoji),E("h3","",f.name),E("p","cwm-project-meta",store.chats.filter(c=>c.folderId===f.id).length+" chat · "+store.tasks.filter(t=>t.folderId===f.id).length+" attività"));
+      const icon=E("div","cwm-project-icon",f.emoji);icon.style.borderColor=f.color||"#8bd9ad";icon.style.backgroundColor=(f.color||"#8bd9ad")+"28";
+      card.append(icon,E("h3","",f.name),E("p","cwm-project-meta",store.chats.filter(c=>c.folderId===f.id).length+" chat · "+store.tasks.filter(t=>t.folderId===f.id).length+" attività"));
       const foot=E("div","cwm-card-footer");
       foot.append(E("span","","Apri cartella"),E("span","","↗"));
       card.append(foot,actionButton("","folder","cwm-card-open",{id:f.id}));
@@ -340,6 +356,7 @@
     const subtitle=folder ? "Trascina qui le chat per assegnarle alla cartella; usa ⋯ per modificare i dettagli." : "Link alle conversazioni originali, organizzati e modificabili senza cambiare ChatGPT.";
     const tools=E("div","cwm-toolbar");
     tools.append(actionButton("✦ Salva chat","save","cwm-primary"),actionButton("Importa dalla pagina","view","cwm-outline",{view:"discover"}));
+    if(folder)tools.append(actionButton("⑂ Vista nodi","view","cwm-outline",{view:"graph"}));
     stage.append(heading(title,subtitle,tools));
     const chats=selectedChats();
     stage.append(sectionTitle(chats.length+" conversazioni"));
@@ -361,6 +378,19 @@
       list.append(row);
     }
     stage.append(unsaved.length?list:empty("Nessuna nuova chat visibile","Puoi salvare direttamente la chat aperta dal pulsante in alto."));
+  }
+  function renderGraph(stage){
+    const actions=E("div","cwm-toolbar");
+    actions.append(actionButton("＋ Nuova cartella","new-folder","cwm-outline"),actionButton("＋ Nuovo task","new-task","cwm-outline"));
+    stage.append(heading("Mappa a nodi","Gerarchia delle cartelle e workflow delle attività. Clicca un nodo per aprire i dettagli.",actions));
+    stage.append(sectionTitle("Albero dei progetti e delle sottocartelle"));
+    if(window.CWMGraph)stage.append(window.CWMGraph.folderGraph(store.folders,store.chats,store.tasks,id=>setView("folder",id)));
+    else stage.append(empty("Vista non disponibile","Aggiorna l'estensione dalla pagina chrome://extensions."));
+    stage.append(sectionTitle("Workflow delle attività"));
+    const dependencyNote=E("p","cwm-help-tip","Le linee tratteggiate collegano attività con dipendenze impostate esplicitamente; le colonne mostrano lo stato Kanban.");
+    stage.append(dependencyNote);
+    if(store.tasks.length&&window.CWMGraph)stage.append(window.CWMGraph.workflowGraph(store.tasks,store.folders,id=>taskForm(id)));
+    else stage.append(empty("Nessun task da visualizzare","Aggiungi attività con eventuali dipendenze per creare una mappa del lavoro.",actionButton("＋ Nuova attività","new-task","cwm-primary")));
   }
   const boardColumns=[["todo","Da fare","○"],["doing","In corso","◐"],["done","Completato","✓"]];
   function renderBoard(stage) {
@@ -404,6 +434,9 @@
       return c;
     }
     grid.append(
+      card("Scansione giornaliera","Controlla le chat e i progetti nativi quando ChatGPT è aperto. Non può scansionare con Chrome chiuso.",
+        actionButton(store.settings.autoScan?"● Scansione attiva":"○ Scansione disattiva","auto-scan","cwm-outline"),
+        actionButton("Scansiona adesso","run-scan","cwm-primary")),
       card("Esporta backup","Scarica tutte le cartelle, chat, note e attività in un file JSON. Contiene titoli e URL personali.",actionButton("↓ Esporta JSON","export","cwm-primary")),
       card("Importa backup","Ripristina un backup. I dati locali attuali saranno sostituiti dopo conferma.",actionButton("↑ Importa JSON","import","cwm-outline")),
       card("Aspetto della dashboard","Scegli l'aspetto dei pannelli Workspace; ChatGPT originale usa il proprio tema.",actionButton(store.settings.theme==="dark"?"☀ Tema chiaro":"☾ Tema scuro","theme","cwm-outline")),
@@ -416,7 +449,7 @@
     applyEnabled();
     if (!store.settings.enabled) return;
     $("#cwm-stage").hidden = view==="chat";
-    $("#cwm-page-title").textContent = ({home:"Dashboard",chat:"ChatGPT originale",chats:"Conversazioni",favorites:"Preferiti",board:"Task & Kanban",settings:"Impostazioni",discover:"Importa chat",folder:folderName(folderFilter)})[view] || "Dashboard";
+    $("#cwm-page-title").textContent = ({home:"Dashboard",chat:"ChatGPT originale",chats:"Conversazioni",favorites:"Preferiti",board:"Task & Kanban",settings:"Impostazioni",discover:"Importa chat",graph:"Mappe a nodi",sync:"Sincronizzazione",folder:folderName(folderFilter)})[view] || "Dashboard";
     renderFolders();
     if (view==="chat") return;
     const stage=$("#cwm-stage");
@@ -424,6 +457,8 @@
     const inner=E("div","cwm-stage-inner");
     stage.append(inner);
     if (view==="home") renderHome(inner);
+    else if(view==="graph")renderGraph(inner);
+    else if(view==="sync")renderSync(inner);
     else if (view==="chats" || view==="favorites" || view==="folder") renderChats(inner,view);
     else if (view==="discover") renderDiscover(inner);
     else if (view==="board") renderBoard(inner);
@@ -476,14 +511,18 @@
     return [["","Nessuna (principale)"],...store.folders.filter(f=>f.id!==exceptId && (!exceptId || !folderContains(exceptId,f.id))).map(f=>[f.id,f.emoji+" "+f.name])];
   }
   function folderSelection() {return store.folders.map(f=>[f.id,f.emoji+" "+f.name]);}
+  function nativeOptions(){return [["","Solo organizzazione locale"],...store.folders.filter(f=>f.nativeProjectKey).map(f=>[f.nativeProjectKey,f.name+" (Progetto GPT)"])]}
   function newFolder() {
     showForm("Nuova cartella","Organizza le chat per argomento, cliente o progetto.",[
       {name:"name",label:"Nome della cartella",required:true,maxlength:120},
       {name:"emoji",label:"Icona o emoji",value:"📁",maxlength:4},
-      {name:"parent",label:"Dentro la cartella",type:"select",options:folderOptions()}
+      {name:"color",label:"Colore cartella",type:"color",value:"#8bd9ad"},
+      {name:"parent",label:"Dentro la cartella",type:"select",options:folderOptions()},
+      {name:"native",label:"Collega a un Progetto ChatGPT (facoltativo)",type:"select",options:nativeOptions()}
     ], async v=>{
       if(!v.name)return false;
-      store.folders.push({id:uid(),name:v.name,emoji:v.emoji||"📁",parentId:v.parent||null});
+      store.folders.push({id:uid(),name:v.name,emoji:v.emoji||"📁",color:v.color||"#8bd9ad",parentId:v.parent||null,
+        nativeProjectKey:v.native||null,source:"local"});
       await persist();notify("Cartella creata.");
     });
   }
@@ -492,8 +531,10 @@
     showForm("Modifica cartella","Puoi annidare cartelle e cambiare nome o icona.",[
       {name:"name",label:"Nome",value:f.name,required:true,maxlength:120},
       {name:"emoji",label:"Icona",value:f.emoji,maxlength:4},
-      {name:"parent",label:"Cartella principale",type:"select",value:f.parentId||"",options:folderOptions(f.id)}
-    ],async v=>{f.name=v.name;f.emoji=v.emoji||"📁";f.parentId=v.parent||null;await persist();},
+      {name:"color",label:"Colore cartella",type:"color",value:f.color||"#8bd9ad"},
+      {name:"parent",label:"Cartella principale",type:"select",value:f.parentId||"",options:folderOptions(f.id)},
+      {name:"native",label:"Progetto ChatGPT collegato",type:"select",value:f.nativeProjectKey||"",options:nativeOptions()}
+    ],async v=>{f.name=v.name;f.emoji=v.emoji||"📁";f.color=v.color||"#8bd9ad";f.parentId=v.parent||null;f.nativeProjectKey=v.native||null;await persist();},
     f.id==="inbox"?null:{label:"Elimina",callback:async()=>{
       if(!confirm("Eliminare questa cartella? Le chat e le attività verranno spostate in Inbox."))return;
       for (const c of store.chats) if(c.folderId===f.id)c.folderId="inbox";
@@ -520,6 +561,7 @@
       await persist();closeForm();notify("Collegamento rimosso.");
     }});
   }
+  function wouldCreateTaskCycle(taskId,dependencyId){const seen=new Set();let id=dependencyId;while(id){if(id===taskId)return true;if(seen.has(id))return true;seen.add(id);id=store.tasks.find(x=>x.id===id)?.dependsOn||"";}return false;}
   function taskForm(id=null) {
     const t=store.tasks.find(x=>x.id===id) || {title:"",description:"",status:"todo",priority:"medium",due:"",folderId:"inbox"};
     showForm(id?"Modifica attività":"Nuova attività","Crea task collegati ai tuoi progetti.",[
@@ -528,10 +570,11 @@
       {name:"status",label:"Stato",type:"select",value:t.status,options:[["todo","Da fare"],["doing","In corso"],["done","Completato"]]},
       {name:"priority",label:"Priorità",type:"select",value:t.priority,options:[["low","Bassa"],["medium","Media"],["high","Alta"]]},
       {name:"due",label:"Scadenza (facoltativa)",type:"date",value:t.due},
-      {name:"folderId",label:"Cartella",type:"select",value:t.folderId,options:folderSelection()}
+      {name:"folderId",label:"Cartella",type:"select",value:t.folderId,options:folderSelection()},
+      {name:"dependsOn",label:"Dipende dall'attività",type:"select",value:t.dependsOn||"",options:[["","Nessuna dipendenza"],...store.tasks.filter(x=>x.id!==id).map(x=>[x.id,x.title])]}
     ],async v=>{
       if(!v.title)return false;
-      if(id){Object.assign(t,v);}
+      if(id){if(v.dependsOn&&wouldCreateTaskCycle(id,v.dependsOn))throw Error("La dipendenza creerebbe un ciclo.");Object.assign(t,v);}
       else store.tasks.unshift({id:uid(),...v});
       await persist();notify(id?"Attività aggiornata.":"Attività creata.");
     },!id?null:{label:"Elimina task",callback:async()=>{
@@ -578,6 +621,10 @@
       case "new-task":taskForm();break;
       case "edit-task":taskForm(id);break;
       case "import-visible":importVisible();break;
+      case "run-scan":runScanner(false);break;
+      case "cancel-scan":scanController?.abort();break;
+      case "auto-scan":store.settings.autoScan=!store.settings.autoScan;await persist();notify(store.settings.autoScan?"Scansione giornaliera attiva.":"Scansione giornaliera disattivata.");break;
+      case "native-new-project":setView("chat");notify("Crea il Progetto dal menu originale di ChatGPT, poi premi Scansiona adesso.");break;
       case "import-one":{const found=nativeChats().find(c=>c.url===target.dataset.url);if(found)saveChat(found.url,found.title);break;}
       case "export":downloadBackup();break;
       case "import":$("#cwm-import-input").click();break;
@@ -653,7 +700,7 @@
       store=values[KEY]?sanitize(values[KEY]):migrateOld(values[OLD_KEY]);
       if(!values[KEY])await chrome.storage.local.set({[KEY]:store});
     }catch(err){console.warn("[CWM] Local data could not be loaded",err);store=initial();}
-    if(!["home","chat","chats","favorites","board","settings","discover","folder"].includes(view))view="home";
+    if(!["home","chat","chats","favorites","board","settings","discover","folder","graph","sync"].includes(view))view="home";
     if(view==="folder"&&!folderFilter)view="home";
     render();
   })();
