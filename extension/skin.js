@@ -51,7 +51,8 @@
     '<div class="cwm-stage" id="cwm-stage" aria-live="polite"></div>',
     '<div class="cwm-form-overlay" id="cwm-modal" hidden></div>',
     '<div class="cwm-toast" role="status" id="cwm-toast" hidden></div>',
-    '<input type="file" id="cwm-import-input" accept=".json,application/json" hidden>'
+    '<input type="file" id="cwm-import-input" accept=".json,application/json" hidden>',
+    '<input type="file" id="cwm-conversations-input" accept=".json,application/json" hidden>'
   ].join("");
   document.body.appendChild(root);
   const $ = q => root.querySelector(q);
@@ -395,6 +396,7 @@
   function renderSync(stage){
     const actions=E("div","cwm-toolbar");
     actions.append(actionButton(scanController?"■ Interrompi":"↻ Scansiona adesso",scanController?"cancel-scan":"run-scan",scanController?"cwm-outline":"cwm-primary"));
+    actions.append(actionButton("↓ Importa cronologia ufficiale","import-exported","cwm-outline"));
     actions.append(actionButton("↗ Crea Progetto in ChatGPT","native-new-project","cwm-outline"));
     stage.append(heading("Importa e sincronizza","Importa Progetti ChatGPT, le loro chat e i collegamenti visibili. Nessuna API privata e nessuna modifica automatica alle conversazioni originali.",actions));
     const status=E("div","cwm-sync-status");
@@ -444,6 +446,29 @@
     expl.append(E("p","cwm-help-tip","Workspace → ChatGPT: al momento la creazione di Progetti e lo spostamento delle chat avvengono nell'interfaccia originale, per non cambiare istruzioni o memoria di un Progetto senza conferma. Le sottocartelle, i colori e i workflow restano specifici di Workspace."));
     expl.append(E("p","cwm-help-tip","La scansione quotidiana funziona soltanto quando Chrome e una scheda ChatGPT sono aperti, oppure al successivo accesso. Alcune chat vecchie o Progetti non espandibili potrebbero non comparire."));
     stage.append(expl);
+    stage.append(E("p","cwm-help-tip","Per importare la cronologia completa: ChatGPT → Impostazioni → Controlli dati → Esporta dati. Dallo ZIP ricevuto estrai conversations.json. Il file viene elaborato localmente: importiamo soltanto titoli e identificativi, mai il testo dei messaggi."));
+  }
+  async function importOfficialHistory(file){
+    if(!file)return;
+    if(file.size>120_000_000)throw Error("File superiore a 120 MB: usa i file conversations numerati, se disponibili.");
+    const json=JSON.parse(await file.text());
+    const rows=Array.isArray(json)?json:Array.isArray(json.conversations)?json.conversations:null;
+    if(!rows)throw Error("Formato non riconosciuto. Seleziona conversations.json dall'esportazione ufficiale.");
+    const seen=new Set(store.chats.map(c=>c.url));
+    let added=0,skipped=0;
+    for(const row of rows){
+      if(!row||typeof row!=="object")continue;
+      const id=row.id||row.conversation_id;
+      const title=typeof row.title==="string"?row.title.trim():"";
+      if(typeof id!=="string"||!/^[-a-zA-Z0-9_]{8,150}$/.test(id)||!title){skipped++;continue;}
+      const url="https://chatgpt.com/c/"+encodeURIComponent(id);
+      if(seen.has(url))continue;
+      const iso=typeof row.create_time==="number"?new Date(row.create_time*1000).toISOString():new Date().toISOString();
+      store.chats.push({id:uid(),title:title.slice(0,350),url,folderId:"inbox",favorite:false,tags:[],note:"",createdAt:iso,nativeProjectKey:null});
+      seen.add(url);added++;
+    }
+    await persist();
+    notify("Cronologia importata: "+added+" chat nuove"+(skipped?" · "+skipped+" senza ID utilizzabile":"")+".");
   }
   function autoScanDue(){
     if(!store.settings.autoScan||scanController||view==="chat"||!store.settings.enabled)return false;
@@ -776,6 +801,7 @@
       case "edit-task":taskForm(id);break;
       case "import-visible":importVisible();break;
       case "run-scan":runScanner(false);break;
+      case "import-exported":$("#cwm-conversations-input").click();break;
       case "cancel-scan":scanController?.abort();break;
       case "auto-scan":store.settings.autoScan=!store.settings.autoScan;await persist();notify(store.settings.autoScan?"Scansione giornaliera attiva.":"Scansione giornaliera disattivata.");break;
       case "native-new-project":openNativeProjectCreator("");break;
@@ -798,6 +824,11 @@
   $("#cwm-import-input").addEventListener("change",async event=>{
     try {await importFile(event.target.files?.[0]);}catch(e){notify("Importazione fallita: "+e.message);}
     event.target.value="";
+  });
+  $("#cwm-conversations-input").addEventListener("change",async e=>{
+    try{await importOfficialHistory(e.target.files?.[0]);}
+    catch(err){notify("Importazione cronologia: "+err.message);}
+    e.target.value="";
   });
   let dragging=null;
   root.addEventListener("dragstart",e=>{
