@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ChatGPT Workspace Manager",
   "description": "ChatGPT Workspace Manager - gestione progetti e organizzazione chat",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "permissions": [
     "storage",
     "activeTab",
