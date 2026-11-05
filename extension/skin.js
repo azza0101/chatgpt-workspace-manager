@@ -512,6 +512,7 @@
     const report={
       version:"0.6.0",pagePath:location.pathname.replace(/\/c\/[^/]+/g,"/c/[id]"),lastScanAt:store.sync?.lastScanAt||null,
       debugLog:window.CWMDebugLab?.logText?.()||"",
+      scanTrace:(summary?.trace||[]).slice(-200),
       nativeLayout:window.CWMNative?.diagnostic?.()||null,
       navigation:summary?.diagnostics||null,
       projectCount:summary?.projectCount||0,
