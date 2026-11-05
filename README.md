@@ -9,6 +9,7 @@ L'estensione inserisce una nuova dashboard direttamente in `chatgpt.com`. La cha
 - Dashboard personalizzata, sidebar con preferiti, link alle conversazioni, ricerca, tag e note.
 - Cartelle e **sottocartelle illimitate**, drag & drop e palette personalizzata per ogni cartella.
 - **Importa e sincronizza**: scorre progressivamente il menu nativo e le sezioni espandibili dei Progetti, raccoglie link alle conversazioni, evita i duplicati e prova a collegare le chat ai rispettivi Progetti.
+- **Importazione cronologia ufficiale**: legge localmente il file `conversations.json` dell'esportazione dati ChatGPT (o file numerati) e salva solo ID, titolo e data; non importa né memorizza i messaggi. Soluzione alternativa quando lo scorrimento della sidebar non trova tutte le chat.
 - **Scansione ogni 24 ore**: un allarme dell'estensione avvisa una scheda ChatGPT aperta; se non esistono schede, l'operazione si ripropone al successivo accesso. Richiede Chrome e ChatGPT attivi e non può garantire una scansione completa se il sito non rende accessibile l'intera cronologia.
 - **Mappa a nodi**: grafo delle cartelle e sottocartelle e secondo grafo per le attività. Le linee tra attività sono vere dipendenze impostate dall'utente.
 - Task Kanban, priorità, scadenze, dipendenze e backup JSON.
@@ -47,3 +48,7 @@ Tutti i dati organizzativi sono in `chrome.storage.local`, senza backend e senza
 `extension/skin.js` contiene l'interfaccia, `scanner.js` il rilevamento DOM, `graph.js` i grafi SVG, `background.js` l'allarme. `node tests/static-check.mjs` verifica i contratti statici; i controlli CI non sostituiscono test di integrazione sul tuo account.
 
 PR #1 resta in bozza fino a uno smoke test su Chrome reale.
+
+### Cronologia completa con esportazione ufficiale
+
+In ChatGPT apri **Impostazioni → Controlli dati → Esporta dati**. Quando ricevi lo ZIP, estrai `conversations.json` e premi **Importa e sincronizza → Importa cronologia ufficiale**. La richiesta di esportazione potrebbe richiedere alcuni giorni. Questa operazione locale non sposta chat tra Progetti, non importa messaggi e non crea progetti; aggiunge soltanto link alle conversazioni esportate.
