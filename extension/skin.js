@@ -24,7 +24,7 @@
   root.id = "cwm-app";
   root.innerHTML = [
     '<aside class="cwm-sidebar" aria-label="Workspace Manager">',
-      '<div class="cwm-brand"><div class="cwm-logo">W</div><div><small>YOUR CHATGPT, REIMAGINED</small><b>Workspace Manager</b></div><span class="cwm-plan">BETA</span></div>',
+      '<div class="cwm-brand"><div class="cwm-logo">W</div><div><small>YOUR CHATGPT, REIMAGINED</small><b>Workspace Manager</b></div><span class="cwm-plan" id="cwm-version" title="Versione installata"></span></div>',
       '<div class="cwm-side-content">',
         '<button class="cwm-primary cwm-new" data-act="save">✦ &nbsp; Salva chat corrente</button>',
         '<div class="cwm-search-wrap"><span>⌕</span><input id="cwm-search" type="search" placeholder="Cerca nel workspace..." aria-label="Cerca chat e attività"><span class="cwm-keys">/</span></div>',
@@ -56,6 +56,8 @@
     '<input type="file" id="cwm-import-input" accept=".json,application/json" hidden>',
     '<input type="file" id="cwm-conversations-input" accept=".json,application/json" hidden>'
   ].join("");
+  // Read the current extension version dynamically; no manual version strings.
+  root.querySelector("#cwm-version").textContent = "v" + chrome.runtime.getManifest().version;
   document.body.appendChild(root);
   const $ = q => root.querySelector(q);
   const E = (tag, cls, txt) => {
