@@ -1,34 +1,57 @@
 # ChatGPT Workspace Manager
 
-Estensione Chrome/Edge per organizzare link a conversazioni ChatGPT in cartelle, mantenendo l'interfaccia originale e senza modificare i dati di ChatGPT.
+**V0.2 — skin immersiva di ChatGPT (Chrome/Edge)**
 
-## Prototipo V0.1
+Non è un sito alternativo né un iframe: l'estensione inserisce un'interfaccia di organizzazione **direttamente nella pagina originale** `chatgpt.com`. Quando apri una conversazione, usi sempre il ChatGPT nativo con le sue funzioni originali.
 
-- Pannello laterale tramite Chrome Side Panel
-- Cartelle personalizzate
-- Salvataggio manuale del link alla chat corrente
-- Ricerca locale
-- Import/export JSON
-- Persistenza locale tramite chrome.storage.local
+## Cosa puoi fare
+
+- Dashboard full-page dark con panoramica progetti, conversazioni, preferiti e task.
+- Sidebar personalizzata con cartelle e sottocartelle.
+- Salvataggio della chat corrente, titoli personalizzati, note e tag.
+- Importazione **volontaria** dei link alle chat visibili nella sidebar originale (non è una scansione completa dell'account).
+- Preferiti, ricerca, drag & drop delle chat tra cartelle.
+- Task Kanban `Da fare`, `In corso`, `Completato`, con priorità, scadenze e cartella.
+- Backup JSON, importazione e modalità chiara per la dashboard.
+- Commutazione tra skin e sito originale dall'icona dell'estensione o con `Ctrl+Shift+K`.
+- `/` per cercare, `Esc` per chiudere un modulo.
 
 ## Installazione
 
-1. Apri `chrome://extensions` (o `edge://extensions`).
-2. Attiva la modalità sviluppatore.
-3. Premi **Carica estensione non pacchettizzata** e scegli la cartella `extension`.
-4. Apri una conversazione su `chatgpt.com` e premi l'icona dell'estensione.
+1. Clona il repository sul branch `feat/extension-v0.1` in `%USERPROFILE%\Apps\ChatGPT-Workspace-Manager`.
+2. Apri `chrome://extensions` (oppure `edge://extensions`) e abilita **Modalità sviluppatore**.
+3. **Carica estensione non pacchettizzata** → scegli la cartella `extension` (quella contenente `manifest.json`).
+4. Vai su `https://chatgpt.com`; la nuova interfaccia appare automaticamente.
+5. Usa **ChatGPT originale** per vedere e usare la chat dietro alla nuova barra laterale.
 
-## Limiti
+## Aggiornamenti su Windows
 
-La V0.1 salva **collegamenti** alle chat, non sposta né modifica progetti o conversazioni native di ChatGPT. Non effettua sincronizzazione cloud, login o scraping. I dati restano nel browser e possono essere esportati come JSON. Nessuna chiave o token va inserito nell'estensione.
+Apri PowerShell e incolla:
 
-## Roadmap
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\Apps\ChatGPT-Workspace-Manager\scripts\setup.ps1"
+```
 
-- V0.2: drag & drop, tag e preferiti, multi-selezione
-- V0.3: task e Kanban, dashboard
-- V0.4: sincronizzazione cifrata opzionale tra dispositivi, autenticazione e backup
-- V0.5: collegamenti GitHub con autorizzazione dedicata
+Dopo un aggiornamento premi **Ricarica** sulla scheda dell'estensione in `chrome://extensions`, quindi aggiorna `chatgpt.com` con Ctrl+R.
 
-## Privacy e sicurezza
+Il ramo di sviluppo resta `feat/extension-v0.1` per compatibilità con i cloni già installati. La PR verso `main` è intenzionalmente in bozza.
 
-Il permesso `tabs` viene usato esclusivamente per leggere l'URL e il titolo della scheda corrente quando l'utente salva una conversazione. Niente accesso ai contenuti delle chat. Export JSON da conservare con cura: include titoli e URL.
+## Protezione dati e limiti
+
+- Non sono utilizzate API non ufficiali o endpoint privati di ChatGPT. Non c'è lettura del contenuto dei messaggi.
+- Le cartelle sono una classificazione **locale di collegamenti**: non sono cartelle native di ChatGPT e non trasferiscono la titolarità o il contenuto delle conversazioni.
+- La cronologia nativa può essere caricata parzialmente nella pagina: il pulsante di importazione trova solo i link già presenti nel DOM.
+- Le attività e le preferenze sono locali al profilo browser. Non esiste ancora sincronizzazione tra PC.
+- Un backup JSON contiene titoli, URL e note personali: conservalo in luogo sicuro.
+- In caso di incompatibilità con modifiche della UI ChatGPT, clicca l'icona dell'estensione per disattivare la skin, oppure rimuovila.
+- Alcuni controlli della pagina originale possono essere coperti dalla skin; la modalità originale si ripristina con il pulsante o la scorciatoia.
+
+## Struttura
+
+- `extension/manifest.json`: Manifest V3
+- `extension/skin.js`: UI, logica locale e interazioni
+- `extension/skin.css`: sistema visivo
+- `extension/background.js`: toggle sulla action dell'estensione
+- `extension/panel.*`: prototipo V0.1 non più utilizzato dal manifest
+- `scripts/setup.ps1`: updater sicuro su GitHub
+- `tests/static-check.mjs`: controlli statici, non un test runtime completo
