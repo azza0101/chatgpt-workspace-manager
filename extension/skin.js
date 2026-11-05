@@ -498,7 +498,9 @@
   async function copyDiagnostics(){
     const summary=store.sync?.lastScanSummary;
     const report={
-      version:"0.4.0",pagePath:location.pathname,lastScanAt:store.sync?.lastScanAt||null,
+      version:"0.5.0",pagePath:location.pathname.replace(/\/c\/[^/]+/g,"/c/[id]"),lastScanAt:store.sync?.lastScanAt||null,
+      nativeLayout:window.CWMNative?.diagnostic?.()||null,
+      navigation:summary?.diagnostics||null,
       projectCount:summary?.projectCount||0,
       projects:(summary?.details||[]).map(d=>({name:d.name,status:d.status,chats:d.chats,reason:d.reason})),
       warnings:(summary?.warnings||[]).slice(0,50)
@@ -573,6 +575,7 @@
         addedProjects,addedChats,relinked,totalFound:chats.length,projectCount:projects.length,
         scannedProjects:details.filter(d=>d.status==="scanned").length,
         incomplete,details:details.slice(0,200),
+        diagnostics:result.diagnostics||null,
         warnings:(result.warnings||[]).slice(0,50)
       }};
     await persist();
