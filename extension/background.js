@@ -23,6 +23,15 @@ const pageUrl=(value)=>{
 };
 function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
 async function report(job,details){
+  job.trace ||= [];
+  const redact=v=>String(v??"").replace(/g-p-[^/?#]+/g,"g-p-[id]").replace(/\/c\/[^/?#]+/g,"/c/[id]");
+  job.trace.push({
+    at:new Date().toISOString().slice(11,19),event:String(details.phase||"info").slice(0,40),
+    current:redact(details.current).slice(0,140),path:redact(details.path).slice(0,220),
+    index:details.index??null,total:details.total??null,
+    projects:details.projects??null,chats:details.chats??null
+  });
+  if(job.trace.length>200)job.trace.shift();
   if(!job.originTabId)return;
   try {await chrome.tabs.sendMessage(job.originTabId,{type:"CWM_DEEP_SCAN_PROGRESS",scanId:job.id,...details});}
   catch { /* user may have closed the origin tab */ }
@@ -132,14 +141,20 @@ async function deepScan(job){
     const candidates=await directoryCandidates(job.homeUrl);
     for(const candidate of candidates){
       if(job.cancelled)throw Error("Interrotto dall'utente.");
+      const candidatePath=new URL(candidate).pathname;
+      await progress("candidate","Provo indirizzo Progetti",0,0,{path:candidatePath});
       try{
-        await navigate(tabId,candidate,new URL(candidate).pathname);
+        await navigate(tabId,candidate,candidatePath);
         if(new URL(candidate).pathname==="/projects"){
-          directoryUrl=candidate;job.discoveryMethod="canonical-route";break;
+          directoryUrl=candidate;job.discoveryMethod="canonical-route";
+          await progress("candidate-confirmed","Pagina /projects raggiunta",0,0,{path:candidatePath});
+          break;
         }
         const check=await waitMessage(tabId,"CWM_SCAN_IS_DIRECTORY",{},12000);
         if(check?.verified){directoryUrl=candidate;job.discoveryMethod="visited-url";break;}
-      }catch{/* Try next known route */}
+      }catch(error){
+        await progress("candidate-rejected","Percorso non raggiungibile",0,0,{path:candidatePath});
+      }
     }
     if(!directoryUrl)await navigate(tabId,job.homeUrl,new URL(job.homeUrl).pathname);
     let discovered=directoryUrl?{clicked:true,alreadyHere:true,url:directoryUrl}:
@@ -209,7 +224,8 @@ async function deepScan(job){
     }
     if(projects.length>limit)warnings.push("Raggiunto limite di "+limit+" Progetti.");
     return {projects,chats,details,warnings,limited:projects.length>limit,scannedProjects:details.filter(d=>d.status==="scanned").length,diagnostics,
-      startedAt:job.startedAt,finishedAt:new Date().toISOString(),directoryUrl:job.listUrl,discoveryMethod:job.discoveryMethod||"native"};
+      startedAt:job.startedAt,finishedAt:new Date().toISOString(),directoryUrl:job.listUrl,
+      discoveryMethod:job.discoveryMethod||"native",trace:(job.trace||[]).slice(-200)};
   }catch(e){
     warnings.push(String(e.message||e));
     if(tabId!==null){
@@ -219,7 +235,8 @@ async function deepScan(job){
       }catch{/* Native page may already be closed. */}
     }
     return {projects,chats,details,warnings,diagnostics,limited:true,interrupted:job.cancelled,
-      scannedProjects:details.filter(d=>d.status==="scanned").length,startedAt:job.startedAt,finishedAt:new Date().toISOString(),directoryUrl:job.listUrl};
+      scannedProjects:details.filter(d=>d.status==="scanned").length,startedAt:job.startedAt,finishedAt:new Date().toISOString(),directoryUrl:job.listUrl,
+      trace:(job.trace||[]).slice(-200)};
   }finally{
     if(tabId!==null){try{await chrome.tabs.remove(tabId);}catch{/* closed by user */}}
   }
