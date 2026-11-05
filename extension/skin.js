@@ -31,7 +31,7 @@
         '<div class="cwm-section-heading">Workspace</div>',
         '<nav aria-label="Sezioni Workspace">',
           '<button class="cwm-nav-item" data-act="view" data-view="home"><span class="cwm-ico">▦</span>Dashboard</button>',
-          '<button class="cwm-nav-item" data-act="view" data-view="chat"><span class="cwm-ico">◈</span>ChatGPT originale</button>',
+          '<button class="cwm-nav-item" data-act="view" data-view="chat"><span class="cwm-ico">◈</span>Chat personalizzata</button>',
           '<button class="cwm-nav-item" data-act="view" data-view="chats"><span class="cwm-ico">▤</span>Le mie chat<span class="cwm-count" id="cwm-total-chats">0</span></button>',
           '<button class="cwm-nav-item" data-act="view" data-view="favorites"><span class="cwm-ico">☆</span>Preferiti</button>',
           '<button class="cwm-nav-item" data-act="view" data-view="board"><span class="cwm-ico">☷</span>Task & Kanban<span class="cwm-count" id="cwm-total-tasks">0</span></button>',
@@ -322,7 +322,7 @@
     left.append(h,E("p","","Le tue chat restano originali. Qui trovi cartelle, preferiti, progetti e attività in un'interfaccia costruita intorno al tuo modo di lavorare."));
     const heroActions=E("div","cwm-toolbar");heroActions.append(
       actionButton("↻ Scansiona i miei Progetti","run-scan","cwm-primary"),
-      actionButton("↗ Apri ChatGPT originale","native","cwm-outline")
+      actionButton("↗ Apri la chat","native","cwm-outline")
     );left.append(heroActions);
     hero.append(left);
     stage.append(hero,stats());
@@ -499,7 +499,7 @@
   async function copyDiagnostics(){
     const summary=store.sync?.lastScanSummary;
     const report={
-      version:"0.5.0",pagePath:location.pathname.replace(/\/c\/[^/]+/g,"/c/[id]"),lastScanAt:store.sync?.lastScanAt||null,
+      version:"0.5.1",pagePath:location.pathname.replace(/\/c\/[^/]+/g,"/c/[id]"),lastScanAt:store.sync?.lastScanAt||null,
       nativeLayout:window.CWMNative?.diagnostic?.()||null,
       navigation:summary?.diagnostics||null,
       projectCount:summary?.projectCount||0,
@@ -662,7 +662,7 @@
     applyEnabled();
     if (!store.settings.enabled) return;
     $("#cwm-stage").hidden = view==="chat";
-    $("#cwm-page-title").textContent = ({home:"Dashboard",chat:"ChatGPT originale",chats:"Conversazioni",favorites:"Preferiti",board:"Task & Kanban",settings:"Impostazioni",discover:"Importa chat",graph:"Mappe a nodi",sync:"Sincronizzazione",folder:folderName(folderFilter)})[view] || "Dashboard";
+    $("#cwm-page-title").textContent = ({home:"Dashboard",chat:"Chat personalizzata",chats:"Conversazioni",favorites:"Preferiti",board:"Task & Kanban",settings:"Impostazioni",discover:"Importa chat",graph:"Mappe a nodi",sync:"Sincronizzazione",folder:folderName(folderFilter)})[view] || "Dashboard";
     renderFolders();
     if (view==="chat") return;
     const stage=$("#cwm-stage");
