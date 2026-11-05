@@ -16,6 +16,8 @@ jobs:
         run: |
           node --check extension/history-access.js
           node --check extension/native-skin.js
+          node --check extension/debug-lab.js
+          node --check extension/sandbox-runner.js
           node --check extension/skin.js
           node --check extension/background.js
           node --check extension/panel.js
@@ -25,5 +27,9 @@ jobs:
         run: node tests/functional-scan.mjs
       - name: Canonical Projects route regression
         run: node tests/projects-route.mjs
+      - name: Projects hydration regression
+        run: node tests/projects-hydration.mjs
+      - name: Debug Lab sandbox and privacy regression
+        run: node tests/debug-lab.mjs
       - name: Native conversation skin regression fixtures
         run: node tests/native-skin.mjs
