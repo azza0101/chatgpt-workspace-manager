@@ -1,6 +1,6 @@
 # ChatGPT Workspace Manager
 
-**v0.6.2 — apre i Progetti usando l'handler React verificato nel DOM**
+**v0.6.3 — apertura Progetti dal contesto JavaScript originale della pagina**
 
 L'estensione inserisce una nuova dashboard direttamente in `chatgpt.com`. La chat e le risposte rimangono quelle originali di ChatGPT.
 
@@ -133,3 +133,13 @@ La nuova strategia percorre gli antenati del titolo e cerca il vero `onclick`, p
 Il Debug Lab espone `project-opened` e `project-open-failed`, con strategia e `role` dell'elemento. Il test `tests/project-react-ancestor.mjs` riproduce la gerarchia osservata e verifica il cambio URL. I test precedenti conservano i fallback e l'isolamento delle chat per Progetto.
 
 **Nota:** i test sono eseguiti con DOM simulato e non attestano che Chrome accetti il clic sintetico sull'account reale. La verifica della navigazione e dell'URL generato nel tuo browser resta necessaria.
+
+## v0.6.3 — React MAIN world
+
+Il log della versione 0.6.2 ha mostrato `handlerFound:false` anche quando l'analisi del DOM dalla Console di Chrome restituiva `onclick:true`. Questa differenza è compatibile con l'isolamento JavaScript dei content script delle estensioni.
+
+Lo scanner usa ora `chrome.scripting.executeScript` con `world:"MAIN"` per eseguire una funzione predefinita che trova il titolo e il suo antenato `DIV[role="presentation"]` con un vero gestore `onclick`. Non esegue codice JavaScript arbitrario dell'utente in MAIN world: lo script del Debug Lab resta confinato in una sandbox separata.
+
+La prima strategia di navigazione è `main-world`, seguita dalle vecchie alternative `handler`, `leaf` e `ancestor`. Per l'operazione di Chrome sono dichiarati il permesso `scripting` e gli host autorizzati limitati a `chatgpt.com` e `chat.openai.com`. Chrome potrebbe chiedere di confermare i nuovi permessi quando l'estensione viene ricaricata.
+
+I test unitari simulati verificano la lettura dell'handler nel contesto MAIN, il recupero dell'URL dopo il clic, l'importazione della chat associata e la pulizia della scheda temporanea. La conferma sul browser reale è ancora necessaria.
