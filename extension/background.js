@@ -72,14 +72,50 @@ async function navigate(tabId,url,expectedPath){
   }
   throw Error("Navigazione non completata.");
 }
+// Fixed extension-owned function, executed in ChatGPT's MAIN JavaScript world.
+// Unlike isolated content scripts, this can see React's actual onclick handler.
+function clickNativeProjectInMainWorld(projectName){
+  const normalize=x=>String(x||"").replace(/\s+/g," ").trim();
+  if(location.pathname!=="/projects")return {clicked:false,reason:"not-on-projects-page"};
+  if(typeof projectName!=="string"||!projectName.trim()||projectName.length>130)
+    return {clicked:false,reason:"invalid-project-name"};
+  const main=document.querySelector("main,[role='main']")||document.body;
+  const leaf=[...main.querySelectorAll("span,p,strong,a,h2,h3,div")].find(el=>
+    el.children.length===0&&normalize(el.textContent)===normalize(projectName)&&el.getClientRects().length>0);
+  if(!leaf)return {clicked:false,reason:"project-title-not-found"};
+  let target=null,depth=0;
+  for(let el=leaf.parentElement;el&&el!==main&&depth<10;el=el.parentElement,depth++){
+    const r=el.getBoundingClientRect();
+    if(r.width<250||r.height<25||r.height>150)continue;
+    if(el.getAttribute("role")==="presentation"&&typeof el.onclick==="function"){target=el;break;}
+  }
+  if(!target)return {clicked:false,reason:"main-world-react-handler-not-found",depth};
+  Promise.resolve().then(()=>{try{target.click()}catch(e){console.warn("[CWM] Main-world click",e)}});
+  return {clicked:true,via:"main-world-react-handler",handlerFound:true,
+    role:target.getAttribute("role"),tag:target.tagName.toLowerCase()};
+}
+async function invokeNativeProjectClick(tabId,name){
+  if(!chrome.scripting?.executeScript)return {clicked:false,reason:"scripting-permission-unavailable"};
+  try{
+    const results=await chrome.scripting.executeScript({
+      target:{tabId},world:"MAIN",func:clickNativeProjectInMainWorld,args:[name]
+    });
+    return results?.find(r=>r.frameId===0)?.result||results?.[0]?.result||
+      {clicked:false,reason:"no-main-world-result"};
+  }catch(e){
+    return {clicked:false,reason:"main-world-injection-error: "+String(e.message||e).slice(0,180)};
+  }
+}
 async function resolveProjectRow(tabId,listUrl,project){
   const attempts=[];
   // Test both bubbling clicks on the title and a direct row-container click.
   // Each attempt is bounded, so unresolved projects no longer cost 13 seconds.
-  for(const strategy of ["handler","leaf","ancestor"]){
+  for(const strategy of ["main-world","handler","leaf","ancestor"]){
     await navigate(tabId,listUrl,new URL(listUrl).pathname);
-    const answer=await waitMessage(tabId,"CWM_SCAN_OPEN_DIRECTORY_ENTRY",
-      {name:project.name,strategy},9000);
+    const answer=strategy==="main-world"?
+      await invokeNativeProjectClick(tabId,project.name):
+      await waitMessage(tabId,"CWM_SCAN_OPEN_DIRECTORY_ENTRY",
+        {name:project.name,strategy},9000);
     const entry={strategy,clicked:Boolean(answer?.clicked),via:answer?.via||null,
       tag:answer?.tag||null,role:answer?.role||null,handlerFound:Boolean(answer?.handlerFound),reason:answer?.reason||null};
     attempts.push(entry);
