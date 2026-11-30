@@ -1,0 +1,132 @@
+{
+  "font": "Eastman.otf",
+  "logo": "logo.svg",
+  "title": [
+    "4 VIAGGI INVERNALI",
+    "non preconfezionati",
+    "pt. 1"
+  ],
+  "end": [
+    "Salva il post",
+    "Quest’inverno, parti con KURA"
+  ],
+  "chapters": [
+    [
+      "LOFOTEN",
+      "Il mare, anche d’inverno.",
+      [
+        [
+          10008649,
+          4,
+          2.72,
+          0.5
+        ],
+        [
+          10393962,
+          2,
+          2.48,
+          0.53
+        ],
+        [
+          34509933,
+          5,
+          2.8,
+          0.5
+        ]
+      ]
+    ],
+    [
+      "OMAN",
+      "Dove la roccia incontra l’acqua.",
+      [
+        [
+          36491253,
+          0.3,
+          2.56,
+          0.5
+        ],
+        [
+          36310939,
+          0.4,
+          2.64,
+          0.5
+        ],
+        [
+          36491253,
+          4,
+          2.8,
+          0.65
+        ]
+      ]
+    ],
+    [
+      "SARAJEVO",
+      "La città, prima che smetta di nevicare.",
+      [
+        [
+          39669909,
+          0.8,
+          2.6,
+          0.42
+        ],
+        [
+          39669908,
+          2,
+          2.6,
+          0.52
+        ],
+        [
+          29489041,
+          2,
+          2.8,
+          0.49
+        ]
+      ]
+    ],
+    [
+      "SRI LANKA",
+      "Il tè cresce tra le nuvole.",
+      [
+        [
+          32702832,
+          4,
+          2.72,
+          0.51
+        ],
+        [
+          32629871,
+          2,
+          2.56,
+          0.48
+        ],
+        [
+          32702819,
+          11,
+          2.72,
+          0.64
+        ]
+      ]
+    ]
+  ],
+  "hook": [
+    11860863,
+    0.12,
+    3,
+    0.48
+  ],
+  "closing": [
+    [
+      32702832,
+      10,
+      2,
+      0.38
+    ],
+    [
+      10393962,
+      6,
+      3,
+      0.6
+    ]
+  ],
+  "headline_font": "Montserrat-Black.otf"
+}

@@ -39,3 +39,6 @@ Parameterize series title, part, season, four locations, microcopy, shot list, s
 - output/winter-01_QA.md
 
 The user wants execution now, not a prompt-only response. Make best effort, report missing dependencies honestly and continue with lawful accessible alternatives. 
+
+## Implementazione locale
+Il [renderer Python e FFmpeg](filler-local/README.md) contiene la configurazione del primo episodio e le istruzioni per replicare il formato.
