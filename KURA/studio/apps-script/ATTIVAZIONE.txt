@@ -2,8 +2,10 @@ KURA Studio — Portale video
 
 Il progetto Apps Script autonomo apre la pagina Studio.html. La scheda Richieste contiene brief, SRT, stato, versioni e collegamenti ai video. Il watcher Windows continua a elaborare le righe contrassegnate Da elaborare.
 
-La prima distribuzione è riservata al proprietario (MYSELF) ed eseguita con l’identità del visitatore (USER_ACCESSING). L’indirizzo assegnato da Google alla distribuzione Web app termina con /exec. I successivi aggiornamenti possono usare lo stesso indirizzo.
+La distribuzione web v12 del 1 dicembre 2026 usa lo stesso indirizzo /exec. Google consente l’apertura agli utenti con un account Google autenticato (ANYONE) ed esegue il codice con l’identità di chi accede (USER_ACCESSING).
 
-Per l’uso da parte della montatrice è necessaria una configurazione di accesso che ammetta il suo account Google, insieme al permesso Editor sul foglio e al permesso di visualizzazione della cartella video. Per ogni richiesta, il server verifica l’identità e il diritto di modificare il foglio KURA. Google può chiedere il consenso al primo accesso. Il progetto usa i permessi Google Fogli e identità email. Il permesso Fogli richiesto da Google per l’apertura per ID è più ampio del singolo file, mentre il codice apre soltanto il foglio KURA.
+Il portale apre la scheda Richieste con i permessi del visitatore. Per consultare i lavori o usare i comandi serve il ruolo Editor sul foglio. Per visualizzare gli MP4 serve almeno il ruolo Visualizzatore sulla cartella dei video. Il foglio e la cartella di produzione sono condivisi con singoli account. Condividere il link /exec da solo non concede questi ruoli.
+
+Al primo accesso Google può chiedere il consenso per identità e Fogli Google. Il portale usa Fogli per ID e richiede lo scope Fogli, anche se apre unicamente il registro KURA. Per la prova esterna accedere con il Gmail a cui sono già stati assegnati entrambi i ruoli. Il cambio di audience è stato salvato sul deployment esistente. La sessione del secondo account va verificata direttamente dal suo titolare.
 
 I file MP4 vengono salvati su Drive e il collegamento compare in Richieste. Per generare un video servono il PC acceso, il watcher Windows e ComfyUI. La durata SRT viene calcolata nel browser.
