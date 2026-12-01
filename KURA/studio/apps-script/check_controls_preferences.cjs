@@ -70,23 +70,34 @@ function verifyControls(app, html, assert) {
   assert.throws(() => app.kuraRequest_({...request, seed:'281474976710657'}), /seed/i);
 }
 
-function verifyPreferences(app, html, assert) {
+async function verifyPreferences(app, html, assert) {
   let account = 'montatrice';
-  const accounts = new Map();
-  app.PropertiesService = {getUserProperties() {
-    if (!accounts.has(account)) accounts.set(account, new Map());
-    const properties = accounts.get(account);
+  const records = new Map();
+  const ownerPrivate = new Map();
+  const editorPrivate = new Map();
+  function propertyStore(map) {
     return {
-      getProperties: () => Object.fromEntries(properties),
-      setProperty: (key, value) => properties.set(key, value),
-      deleteProperty: key => properties.delete(key)
+      getProperties: () => Object.fromEntries(map),
+      getProperty: key => map.get(key) ?? null,
+      setProperty: (key, value) => map.set(key, value),
+      setProperties: values => Object.entries(values).forEach(([key, value]) => map.set(key, value)),
+      deleteProperty: key => map.delete(key)
     };
-  }};
+  }
+  app.PropertiesService = {
+    getScriptProperties: () => propertyStore(records),
+    getUserProperties: () => propertyStore(account === 'proprietario' ? ownerPrivate : editorPrivate)
+  };
+  app.Session = {getActiveUser: () => ({getEmail: () => account + '@example.com'})};
 
   const {sheet, index, width} = app.kuraTable_(app.kuraSheetForUser_());
   const original = sheet.getRange(1, 1, sheet.getLastRow(), width);
   const ids = original.getDisplayValues().slice(1, 3).map(row => row[index.id]);
   const [familyA, familyB] = ids;
+  sheet.getParent().getOwner = () => ({getEmail: () => 'proprietario@example.com'});
+  ownerPrivate.set('studio.view.v1.hidden.' + familyA, '1');
+  ownerPrivate.set('studio.view.v1.hidden.' + familyB, '1');
+  editorPrivate.set('studio.view.v1.favorite.' + familyB, '1');
   const link = sheet.getRange(2, index.video + 1);
   const oldLink = link.getDisplayValue();
   const existingVideo = 'https://drive.google.com/file/d/test_kura_v1/view';
@@ -96,6 +107,12 @@ function verifyPreferences(app, html, assert) {
     const read = () => JSON.parse(JSON.stringify(app.loadStudio(true).viewPreferences));
     const empty = {favorite:[], hidden:[]};
     assert.deepEqual(read(), empty);
+    assert.throws(() => app.inizializzaVistaCondivisa_(), /proprietario/);
+    app.setStudioViewPreference(familyB, 'hidden', false);
+    account = 'proprietario';
+    app.inizializzaVistaCondivisa_();
+    assert.deepEqual(read(), {favorite:[], hidden:[familyA]});
+    account = 'montatrice';
     app.setStudioViewPreference(familyA, 'favorite', true);
     app.setStudioViewPreference(familyA, 'hidden', true);
     app.setStudioViewPreference(familyA, 'hidden', true);
@@ -129,18 +146,54 @@ function verifyPreferences(app, html, assert) {
     assertLists('favorite', [familyB], []);
 
     account = 'proprietario';
-    assert.deepEqual(read(), empty);
-    assertLists('visible', ids, ids);
+    assert.deepEqual(read(), {favorite:[familyA], hidden:[familyA]});
+    assertLists('visible', [familyB], [familyB]);
     app.setStudioViewPreference(familyB, 'favorite', true);
-    assertLists('favorite', ids, [familyB]);
+    assertLists('favorite', [familyB], [familyB]);
     account = 'montatrice';
     app.setStudioViewPreference(familyA, 'hidden', false);
     assertLists('visible', ids, ids);
-    assertLists('favorite', ids, [familyA]);
+    assertLists('favorite', ids, ids);
     app.setStudioViewPreference(familyA, 'favorite', false);
-    assert.deepEqual(read(), empty);
-    account = 'proprietario';
     assert.deepEqual(read(), {favorite:[familyB], hidden:[]});
+    account = 'proprietario';
+    app.inizializzaVistaCondivisa_();
+    assert.deepEqual(read(), {favorite:[familyB], hidden:[]});
+
+    // Simulate an already-open portal. Every ordinary refresh must reflect the
+    // other user's edits, while a response predating a local edit must be ignored.
+    let deliver;
+    const rpc = {
+      withSuccessHandler(ok) { this.ok = ok; return this; },
+      withFailureHandler() { return this; },
+      loadStudio(include) {
+        assert.equal(include, true);
+        const snapshot = app.loadStudio(include);
+        deliver = () => this.ok(snapshot);
+      }
+    };
+    const refreshView = vm.createContext({
+      live:true, ready:true, mode:'brief', byId, google:{script:{run:rpc}},
+      preferenceEpoch:0, savingPreferences:new Set(), viewPreferencesReady:true,
+      viewPreferences:{favorite:new Set(), hidden:new Set()},
+      syncMode() {}, renderLists() {}, renderComfyHealth() {}
+    });
+    vm.runInContext(between(html,'function serverLoad()', 'function serverSend('), refreshView);
+    vm.runInContext(between(html,'async function readJobs()', "document.querySelectorAll('[data-work-filter]')"), refreshView);
+    const first = refreshView.readJobs(); deliver(); await first;
+    assert.deepEqual([...refreshView.viewPreferences.favorite], [familyB]);
+    account = 'montatrice';
+    app.setStudioViewPreference(familyA, 'hidden', true);
+    account = 'proprietario';
+    const second = refreshView.readJobs(); deliver(); await second;
+    assert.deepEqual([...refreshView.viewPreferences.hidden], [familyA]);
+    const pending = refreshView.readJobs();
+    refreshView.preferenceEpoch++;
+    refreshView.viewPreferences.hidden.delete(familyA);
+    app.setStudioViewPreference(familyA, 'hidden', false);
+    refreshView.preferenceEpoch++;
+    deliver(); await pending;
+    assert.equal(refreshView.viewPreferences.hidden.size, 0);
     assert.deepEqual(original.getDisplayValues(), snapshot);
     assert.equal(link.getDisplayValue(), existingVideo);
   } finally {
@@ -148,7 +201,7 @@ function verifyPreferences(app, html, assert) {
   }
 }
 
-module.exports = function verify(app, html, assert) {
+module.exports = async function verify(app, html, assert) {
   verifyControls(app, html, assert);
-  verifyPreferences(app, html, assert);
+  await verifyPreferences(app, html, assert);
 };

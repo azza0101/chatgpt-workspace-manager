@@ -256,6 +256,7 @@ const openAttempts = new Set();
 const openVersions = new Set();
 let workFilter = 'visible';
 let viewPreferencesReady = false;
+let preferenceEpoch = 0;
 const viewPreferences = {favorite:new Set(), hidden:new Set()};
 const savingPreferences = new Set();
 const pendingJobActions = new Set();
@@ -427,7 +428,7 @@ function makeId(){
 }
 function serverLoad(){
   if(!live) return Promise.reject(new Error(openAppMessage));
-  return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).loadStudio(!viewPreferencesReady));
+  return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).loadStudio(true));
 }
 function serverSend(data){
   if(!live) return Promise.reject(new Error(openAppMessage));
@@ -757,8 +758,8 @@ function familyPreferenceButton(family, kind) {
   const id = family.id;
   const on = viewPreferences[kind].has(id);
   const isStar = kind === 'favorite';
-  const label = isStar ? (on ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti')
-                       : (on ? 'Mostra di nuovo' : 'Nascondi dalla tua vista');
+  const label = isStar ? (on ? 'Rimuovi dai preferiti condivisi' : 'Aggiungi ai preferiti condivisi')
+                       : (on ? 'Mostra di nuovo per tutti' : 'Nascondi per tutti');
   const button = jobButton(isStar ? (on ? '★' : '☆') : (on ? 'Mostra' : '×'),
     () => changeFamilyPreference(family,kind), !viewPreferencesReady || savingPreferences.has(kind + id));
   button.title = label;
@@ -773,6 +774,7 @@ async function changeFamilyPreference(family, kind) {
   const id = family.id, key = kind + id, selections = viewPreferences[kind];
   if (!viewPreferencesReady || savingPreferences.has(key)) return;
   const enable = !selections.has(id);
+  preferenceEpoch++;
   savingPreferences.add(key);
   if (enable) selections.add(id); else selections.delete(id);
   renderLists();
@@ -780,13 +782,14 @@ async function changeFamilyPreference(family, kind) {
     await new Promise((ok,fail) => google.script.run.withSuccessHandler(ok).withFailureHandler(fail)
       .setStudioViewPreference(id,kind,enable));
     if (kind === 'hidden') actionNotice(enable
-      ? '«' + family.name + '» nascosto. Puoi ripristinarlo da Lavori → Nascosti.'
-      : '«' + family.name + '» è di nuovo visibile.');
+      ? '«' + family.name + '» nascosto per tutti. Puoi ripristinarlo da Lavori → Nascosti.'
+      : '«' + family.name + '» è di nuovo visibile per tutti.');
   } catch (error) {
     if (enable) selections.delete(id); else selections.add(id);
     viewPreferencesReady = false;
     actionNotice('Salvataggio della preferenza non confermato. Aggiorna i lavori.',true);
   } finally {
+    preferenceEpoch++;
     savingPreferences.delete(key);
     renderLists();
     if (document.activeElement === document.body) {
@@ -849,7 +852,7 @@ function renderLists(){
       if(!ready) text=byId('sideError').textContent?'Elenco non disponibile.':'Caricamento dei lavori…';
       else if(name==='jobList' && workFilter==='hidden') text='Nessun lavoro nascosto.';
       else if(name==='jobList' && workFilter==='favorite') text='Nessun preferito visibile. Seleziona la stella su un lavoro.';
-      else if(families.length) text='I tuoi lavori sono nella sezione Nascosti.';
+      else if(families.length) text='I lavori sono nella sezione Nascosti.';
       panel.append(element('p','empty',text));
     }
   }
@@ -867,10 +870,12 @@ function refresh(){
 let lastListRead = 0;
 async function readJobs(){
   lastListRead = Date.now();
+  const epochAtRead = preferenceEpoch;
   try{
     const data=await serverLoad();const first=!ready;
     jobs=Array.isArray(data.jobs)?data.jobs:[];canRelay=Boolean(data.promptReady);ready=true;
-    if(!viewPreferencesReady && !savingPreferences.size && data.viewPreferences){
+    // Ignore a snapshot obtained before a local write or while it was in flight.
+    if(epochAtRead === preferenceEpoch && !savingPreferences.size && data.viewPreferences){
       for(const kind of ['favorite','hidden']) viewPreferences[kind]=new Set(data.viewPreferences[kind] || []);
       viewPreferencesReady=true;
     }

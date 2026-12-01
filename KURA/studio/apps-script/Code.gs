@@ -217,18 +217,49 @@ function studioFailureCode_(raw) {
   return 'KURA-LAVORO';
 }
 
-const KURA_VIEW_PREFIX_ = 'studio.view.v1.';
+const KURA_VIEW_PREFIX_ = 'studio.sharedView.v1.';
 
-function kuraViewPreferences_() {
+const KURA_OWNER_IMPORT_ = 'studio.sharedView.ownerImport.v1';
+const KURA_LEGACY_VIEW_PREFIX_ = 'studio.view.v1.';
+
+function kuraViewPreferences_(properties, prefix) {
   const result = {favorite: [], hidden: []};
-  const properties = PropertiesService.getUserProperties().getProperties();
   for (const key of Object.keys(properties)) {
-    if (!key.startsWith(KURA_VIEW_PREFIX_)) continue;
-    const [kind, id] = key.slice(KURA_VIEW_PREFIX_.length).split('.');
+    if (!key.startsWith(prefix) || properties[key] !== '1') continue;
+    const [kind, id, extra] = key.slice(prefix.length).split('.');
+    if (extra !== undefined) continue;
     if ((kind === 'favorite' || kind === 'hidden') && KURA_REQUEST_UUID_.test(id))
       result[kind].push(id);
   }
   return result;
+}
+
+// Run once in the editor as the spreadsheet owner. No other account's private
+// preferences are read. If sharing is already in use, explicit shared choices win.
+function inizializzaVistaCondivisa_() {
+  const book = kuraSheetForUser_().getParent();
+  const owner = book.getOwner();
+  const active = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
+  if (!active || !owner || owner.getEmail().trim().toLowerCase() !== active)
+    throw new Error('Deve eseguire questa operazione il proprietario del foglio.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const store = PropertiesService.getScriptProperties();
+    const shared = store.getProperties();
+    if (shared[KURA_OWNER_IMPORT_]) return;
+    const legacy = kuraViewPreferences_(PropertiesService.getUserProperties().getProperties(), KURA_LEGACY_VIEW_PREFIX_);
+    const additions = {[KURA_OWNER_IMPORT_]: '1'};
+    for (const kind of ['favorite', 'hidden']) {
+      for (const id of legacy[kind]) {
+        const key = KURA_VIEW_PREFIX_ + kind + '.' + id;
+        if (!(key in shared)) additions[key] = '1';
+      }
+    }
+    store.setProperties(additions);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function setStudioViewPreference(id, kind, enabled) {
@@ -237,11 +268,18 @@ function setStudioViewPreference(id, kind, enabled) {
     throw new Error('Preferenza non valida.');
   const table = kuraTable_(kuraSheetForUser_());
   kuraActionRow_(table, id);
-  // Each action writes a separate key for this Google account and job family.
-  const properties = PropertiesService.getUserProperties();
+  // A single shared key per flag/family keeps independent edits from overwriting each other.
+  const properties = PropertiesService.getScriptProperties();
   const key = KURA_VIEW_PREFIX_ + kind + '.' + id;
-  if (enabled) properties.setProperty(key, '1');
-  else properties.deleteProperty(key);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (enabled) properties.setProperty(key, '1');
+    else if (properties.getProperty(KURA_OWNER_IMPORT_)) properties.deleteProperty(key);
+    else properties.setProperty(key, '0'); // An explicit restore before the owner's import.
+  } finally {
+    lock.releaseLock();
+  }
   return enabled;
 }
 
@@ -296,7 +334,7 @@ function loadStudio(includeViewPreferences) {
   });
   let viewPreferences;
   if (includeViewPreferences === true) {
-    try { viewPreferences = kuraViewPreferences_(); }
+    try { viewPreferences = kuraViewPreferences_(PropertiesService.getScriptProperties().getProperties(), KURA_VIEW_PREFIX_); }
     catch (_) { viewPreferences = null; }
   }
   return {jobs: jobs.reverse(), viewPreferences: viewPreferences || null, formats: KURA_FORMATS_, promptReady: index.prompt >= 0,
