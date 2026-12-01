@@ -73,7 +73,18 @@ textarea.small {min-height:62px}
 .estimate {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 11px;padding:0 0 3px;margin:-5px 0 15px;color:var(--green);font-size:13px}
 .estimate small {color:var(--muted);font-size:12px}
 .estimate.error strong,.error-detail,.notice.error {color:var(--error)}
-.settings {display:grid;grid-template-columns:1fr .85fr 1fr;gap:12px}
+.settings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.settings .seed-field {grid-column:1/-1}
+.seed-controls {display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px}
+.seed-controls input {min-width:0;font-variant-numeric:tabular-nums}
+.seed-controls button {min-height:42px;min-width:36px;padding:4px 8px;border:1px solid #acb6a8;border-radius:5px;background:#fffefa;color:var(--green);font-weight:650;line-height:1}
+.seed-controls .seed-step {font-size:18px}
+.seed-controls .seed-random {font-size:13px}
+.seed-controls button:hover:enabled {background:#edf1df}
+@media(min-width:1160px) {
+  .settings {grid-template-columns:minmax(82px,1fr) minmax(88px,1fr) minmax(322px,2.9fr)}
+  .settings .seed-field {grid-column:auto}
+}
 details {border-top:1px solid var(--line);padding:11px 0;margin:0 0 3px}
 summary {color:var(--green);font-size:14px;font-weight:650;padding:3px 0}
 details .field {margin:10px 0 0}
@@ -96,7 +107,16 @@ details .field {margin:10px 0 0}
 .stat.waiting::before {background:#a87016}
 .item {padding:15px 0;border-top:1px solid var(--line)}
 .item:last-child {padding-bottom:0}
-.family>h3 {margin-bottom:10px}
+.family-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.family-actions {display:flex;align-items:center;gap:4px;flex:none}
+.family-actions button {border:1px solid transparent;border-radius:5px;background:transparent;color:var(--muted);min-width:34px;min-height:34px;padding:1px 7px;line-height:1;font-size:23px}
+.family-actions button:hover,.family-actions button:focus-visible {background:#f2efdf;border-color:var(--line)}
+.family-actions button[aria-pressed=true] {color:#815717}
+.family-actions .restore-family {font-size:12px;font-weight:650;text-decoration:underline}
+.job-filters {display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 16px}
+.job-filters button {border:1px solid var(--line);border-radius:5px;background:transparent;padding:6px 10px;font-size:13px;font-weight:650}
+.job-filters button[aria-pressed=true] {background:var(--green);border-color:var(--green);color:var(--sheet)}
+@media(pointer:coarse){.family-actions button{min-width:44px;min-height:44px}}
 .version-row {padding:10px 12px;margin-top:7px;border:1px solid var(--line);border-radius:5px}
 .version-title {font-size:14px;margin:0;color:var(--ink)}
 .version-feedback {font-size:13px;margin:5px 0;white-space:pre-line;overflow-wrap:anywhere}
@@ -187,8 +207,16 @@ details .field {margin:10px 0 0}
         <label class="field" id="feedbackGroup" hidden><span>Feedback creativo · facoltativo</span><textarea class="small" id="feedback" placeholder="Lascia vuoto per cambiare soltanto i parametri."></textarea></label>
         <div class="settings">
           <label class="field"><span>Formato</span><select id="format"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
-          <label class="field"><span>Durata (s)</span><input id="duration" type="number" min="0.01" step="any" value="8" required></label>
-          <label class="field"><span>Seed · facoltativo</span><input id="seed" inputmode="numeric" pattern="[0-9]+" placeholder="Automatico"></label>
+          <label class="field"><span>Durata (s)</span><select id="duration" required><option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="4">4 s</option><option value="5" selected>5 s</option><option value="6">6 s</option><option value="7">7 s</option><option value="8">8 s</option><option value="9">9 s</option><option value="10">10 s</option></select></label>
+          <div class="field seed-field">
+            <label class="fieldtitle" for="seed">Seed · facoltativo</label>
+            <div class="seed-controls">
+              <input id="seed" inputmode="numeric" pattern="[0-9]+" placeholder="Automatico" autocomplete="off">
+              <button class="seed-step" id="seedUp" type="button" aria-label="Aumenta il seed di uno" title="Aumenta di uno">↑</button>
+              <button class="seed-step" id="seedDown" type="button" aria-label="Diminuisci il seed di uno" title="Diminuisci di uno">↓</button>
+              <button class="seed-random" id="seedRandom" type="button" aria-label="Genera un seed casuale">Casuale</button>
+            </div>
+          </div>
         </div>
         <details id="extra"><summary>Reference Drive</summary>
 
@@ -201,7 +229,7 @@ details .field {margin:10px 0 0}
     </section>
     <aside class="card side"><div class="cardhead"><h2>Ultimi lavori</h2><button type="button" class="refresh" id="refreshSide">Aggiorna</button></div><p id="sideError" class="notice error" role="status"></p><p id="sideAction" class="notice" role="status"></p><div id="sideList"></div><button class="textbutton more" id="allJobs" type="button" hidden>Tutti i lavori</button></aside>
   </div>
-  <section id="archive" class="card archive" hidden><div class="cardhead"><h2>Versioni recenti</h2><button type="button" class="refresh" id="refreshJobs">Aggiorna</button></div><p id="archiveError" class="notice error" role="status"></p><p id="archiveAction" class="notice" role="status"></p><div id="jobList"></div></section>
+  <section id="archive" class="card archive" hidden><div class="cardhead"><h2>Versioni recenti</h2><button type="button" class="refresh" id="refreshJobs">Aggiorna</button></div><div class="job-filters" role="group" aria-label="Filtra i lavori"><button type="button" data-work-filter="visible" aria-pressed="true">Tutti</button><button type="button" data-work-filter="favorite" aria-pressed="false">Preferiti</button><button type="button" data-work-filter="hidden" aria-pressed="false">Nascosti</button></div><p id="archiveError" class="notice error" role="status"></p><p id="archiveAction" class="notice" role="status"></p><div id="jobList"></div></section>
   <aside id="dispatchPanel" class="dispatch-panel" aria-label="Annulla prima dell’invio" hidden>
     <div><strong id="dispatchTitle" role="status"></strong><p>Hai 8 secondi per annullare. Chiudendo la pagina prima dell’invio annulli la richiesta.</p></div>
     <button id="cancelDispatch" type="button" class="refresh">Annulla invio</button>
@@ -226,6 +254,10 @@ let loading = null;
 let dispatchGrace = null;
 let confirmation = {};
 const openAttempts = new Set();
+let workFilter = 'visible';
+let viewPreferencesReady = false;
+const viewPreferences = {favorite:new Set(), hidden:new Set()};
+const savingPreferences = new Set();
 const pendingJobActions = new Set();
 let revision = null;
 let mode = 'brief';
@@ -304,11 +336,57 @@ function srtClock(milliseconds) {
     ':' + pad(sec % 60, 2) + ',' + pad(milliseconds % 1000, 3);
 }
 
+const DEFAULT_DURATION = '5';
+const MAX_SEED = 2 ** 48;
+
+function updateSeedControls() {
+  const field = byId('seed');
+  const value = field.value.trim();
+  const seed = Number(value);
+  const valid = !value || (/^\d+$/.test(value) && Number.isSafeInteger(seed) && seed <= MAX_SEED);
+  field.setCustomValidity(valid ? '' : 'Il seed deve essere un intero da 0 a ' + MAX_SEED + '.');
+  byId('seedUp').disabled = !valid || seed === MAX_SEED;
+  byId('seedDown').disabled = !valid || (value !== '' && seed === 0);
+}
+
+function stepSeed(step) {
+  const field = byId('seed');
+  if (!field.validity.valid) return;
+  field.value = String(Math.min(MAX_SEED, Math.max(0, Number(field.value) + step)));
+  updateSeedControls();
+}
+
+byId('seed').oninput = updateSeedControls;
+byId('seedUp').onclick = () => stepSeed(1);
+byId('seedDown').onclick = () => stepSeed(-1);
+byId('seedRandom').onclick = () => {
+  const parts = crypto.getRandomValues(new Uint16Array(3));
+  byId('seed').value = String(parts[0] * 2 ** 32 + parts[1] * 2 ** 16 + parts[2]);
+  updateSeedControls();
+};
+
+function setRevisionDuration(raw) {
+  const field = byId('duration');
+  const original = String(raw ?? '').trim().replace(',', '.');
+  const seconds = Number(original);
+  if (original && Number.isInteger(seconds) && seconds >= 1 && seconds <= 10) {
+    field.value = String(seconds);
+  } else {
+    const label = original ? 'Mantieni ' + original.replace('.', ',') + ' s' : 'Mantieni la durata originale';
+    const keep = new Option(label, original);
+    keep.dataset.inherited = 'true';
+    field.add(keep, 0);
+    field.value = original;
+    field.required = Boolean(original);
+  }
+}
+
 function updateEstimate() {
   const raw = byId('srt').value.trim();
   const result = raw ? estimateSrt(raw) : null;
   const box = byId('estimateBox');
   const duration = byId('duration');
+  duration.setCustomValidity('');
   box.hidden = !result;
   box.classList.toggle('error', Boolean(result && result.error));
   byId('useEstimate').hidden = true;
@@ -316,23 +394,29 @@ function updateEstimate() {
   byId('estimateRange').textContent = '';
   if (!result || result.error) {
     if (result) byId('estimateValue').textContent = result.error;
-    if (!durationIsManual && !revision) duration.value = duration.defaultValue;
+    if (!durationIsManual && !revision) duration.value = DEFAULT_DURATION;
     return;
   }
   byId('estimateValue').textContent = 'Stima SRT · ' +
     result.seconds.toLocaleString('it-IT', {maximumFractionDigits: 3}) + ' s';
   byId('estimateRange').textContent = srtClock(result.first) + ' → ' + srtClock(result.last) + ' · pause incluse';
-  if ((duration.min && result.seconds < Number(duration.min)) ||
-      (duration.max && result.seconds > Number(duration.max))) {
-    byId('estimateRange').textContent += ' · scegli una durata supportata';
-    if (!durationIsManual && !revision) duration.value = duration.defaultValue;
+  if (result.seconds > 10) {
+    box.classList.add('error');
+    byId('estimateRange').textContent += ' · supera i 10 s. Dividi i sottotitoli oppure scegli la durata del video.';
+    if (!durationIsManual && !revision) {
+      duration.selectedIndex = -1;
+      duration.setCustomValidity('Scegli la durata del video o dividi i sottotitoli in scene da massimo 10 secondi.');
+    }
     return;
   }
-  if (!durationIsManual && !revision) duration.value = String(result.seconds);
-  byId('useEstimate').hidden = !durationIsManual || duration.value === String(result.seconds);
+  const suggested = String(Math.ceil(result.seconds));
+  if (Number(suggested) !== result.seconds)
+    byId('estimateRange').textContent += ' · durata suggerita ' + suggested + ' s';
+  if (!durationIsManual && !revision) duration.value = suggested;
+  byId('useEstimate').hidden = !durationIsManual || duration.value === suggested;
 }
 byId('srt').oninput = updateEstimate;
-byId('duration').oninput = () => { durationIsManual = true; updateEstimate(); };
+byId('duration').onchange = () => { durationIsManual = true; updateEstimate(); };
 byId('useEstimate').onclick = () => { durationIsManual = false; updateEstimate(); };
 
 function makeId(){
@@ -343,7 +427,7 @@ function makeId(){
 }
 function serverLoad(){
   if(!live) return Promise.reject(new Error(openAppMessage));
-  return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).loadStudio());
+  return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).loadStudio(!viewPreferencesReady));
 }
 function serverSend(data){
   if(!live) return Promise.reject(new Error(openAppMessage));
@@ -424,13 +508,18 @@ function message(text,error=false){
 }
 function resetForm(view='compose'){
   byId('jobForm').reset(); byId('extra').open=false; revision=null;requestId='';
-  durationIsManual=false;updateEstimate();
+  byId('duration').querySelector('option[data-inherited]')?.remove();
+  byId('duration').required=true;
+  durationIsManual=false;updateEstimate();updateSeedControls();
   mode='brief';syncMode();setView(view);
 }
 function editRevision(job){
   if(sending) return;
   resetForm(); revision=job; byId('scene').value=job.scene||'';
-  byId('duration').value=job.duration||'';byId('format').value=job.format||'9:16';byId('seed').value=job.actualSeed||job.seed||'';
+  setRevisionDuration(job.duration);
+  byId('format').value=job.format||'9:16';
+  byId('seed').value=job.actualSeed !== '' && job.actualSeed != null ? job.actualSeed : (job.seed ?? '');
+  updateSeedControls();
   byId('parentLabel').textContent='Da '+(job.scene||'Scena')+' · '+job.versionId;
   message('');syncMode();setView('compose');byId('feedback').focus();
 }
@@ -458,13 +547,13 @@ function confirmJobAction(job, kind='') {
   list.querySelector('[data-confirm-action]')?.focus({preventScroll:true});
 }
 function renderIsActive(job) {
-  return ['In coda al render', 'Render in corso'].includes(job.status);
+  return ['In lavorazione', 'In coda al render', 'Render in corso'].includes(job.status);
 }
 function canRunAction(job, kind) {
   if (kind === 'retry') return job.status === 'Errore' && !job.retriedBy && !sending;
   if (confirmation.id !== job.id || confirmation.kind !== kind) return false;
   if (kind === 'withdraw') return job.status === 'Da elaborare';
-  return kind === 'stop' && renderIsActive(job) && job.renderStop === 'Disponibile';
+  return kind === 'stop' && renderIsActive(job) && ['Richiedibile', 'Disponibile'].includes(job.renderStop);
 }
 async function changeJob(job, kind) {
   if (!ready || dispatchGrace || pendingJobActions.has(job.id)) return;
@@ -472,7 +561,7 @@ async function changeJob(job, kind) {
   if (!current || !canRunAction(current,kind)) return;
   pendingJobActions.add(job.id);
   confirmation = {};
-  actionNotice('');
+  actionNotice(kind === 'stop' ? 'Invio della richiesta di stop per «' + job.scene + '»…' : '');
   renderLists();
   let contactedServer = false;
   try {
@@ -484,20 +573,30 @@ async function changeJob(job, kind) {
     const result = await new Promise((ok,fail) => {
       const server = google.script.run.withSuccessHandler(ok).withFailureHandler(fail);
       if (kind === 'retry') server.retryStudio(job.id);
-      else if (kind === 'withdraw') server.cancelStudio(job.id);
+      else if (kind === 'withdraw') server.cancelStudio(job.id, true);
       else server.stopRenderStudio(job.id);
     });
     if (kind === 'retry') {
       current.retriedBy = result.id;
       actionNotice('Tentativo per «' + job.scene + '» · ' + statusLabel(result.status,queueNote()) + '.');
     } else if (kind === 'withdraw') {
-      current.status = result.status;
-      actionNotice('«' + job.scene + '» ritirata dal foglio. Se il PC l’aveva già letta, l’elaborazione può proseguire.');
+      if (result.withdrawn === false) {
+        actionNotice('Il lavoro ha già lasciato la coda. Controlla le azioni nella scheda aggiornata.');
+      } else {
+        current.status = result.status;
+        actionNotice('«' + job.scene + '» ritirata dal foglio. Se il PC l’aveva già letta, l’elaborazione può proseguire.');
+      }
     } else {
       current.renderStop = result.renderStop;
       current.status = result.status;
       actionNotice(result.renderStop === 'Confermato' ? 'Arresto confermato dal PC per «' + job.scene + '».' :
-        'Stop richiesto per «' + job.scene + '». In attesa di conferma dal PC.');
+        'Richiesta di stop registrata per «' + job.scene + '». Segui l’esito nella scheda della versione.');
+      if (result.renderStop === 'Richiesto') {
+        setTimeout(() => {
+          if (!document.hidden && jobs.some(item => item.id === job.id && item.renderStop === 'Richiesto'))
+            refresh();
+        }, 12000);
+      }
     }
   } catch (err) {
     actionNotice(err?.message || 'Operazione interrotta. Aggiorna per verificare lo stato.',true);
@@ -632,13 +731,17 @@ function jobItem(job,title,attempt=false){
   if (job.renderStop === 'Confermato') {
     section.append(element('p','job-control-note','Arresto confermato dal PC.'));
   } else if (job.renderStop === 'Non eseguito') {
-    section.append(element('p','job-control-note','Il lavoro è terminato prima dello stop.'));
+    section.append(element('p','job-control-note','La richiesta di stop si è chiusa senza conferma dell’arresto.'));
+  } else if (job.renderStop === 'Non supportato') {
+    section.append(element('p','job-control-note','Il PC segnala che questa versione non supporta lo stop mirato.'));
   } else if (job.renderStop === 'Richiesto' && renderIsActive(job)) {
     section.append(element('p','job-control-note','Stop richiesto · in attesa di conferma dal PC.'));
-  } else if (hasId && renderIsActive(job) && job.renderStop === 'Disponibile') {
+  } else if (hasId && renderIsActive(job) && ['Richiedibile', 'Disponibile'].includes(job.renderStop)) {
     renderControl(job,'stop',section,links,busy);
-  } else if (renderIsActive(job) || /lavorazione|elaborazione|generazione|caricamento|pres[ao] in carico/i.test(status)) {
-    section.append(element('p','job-control-note','Il lavoro è già sul PC. Per fermarlo, verifica lo stato sul PC di produzione.'));
+  } else if (status === 'Caricamento su Drive') {
+    section.append(element('p','job-control-note','Il render è terminato. Caricamento del video su Drive in corso.'));
+  } else if (renderIsActive(job)) {
+    section.append(element('p','job-control-note','Stop mirato non disponibile per questa richiesta.'));
   }
   if(links.childNodes.length)section.append(links);
   return section;
@@ -672,9 +775,61 @@ function groupFamilies(rows) {
   });
   return [...families.values()].sort((a,b)=>b.order-a.order);
 }
+function familyPreferenceButton(family, kind) {
+  const id = family.id;
+  const on = viewPreferences[kind].has(id);
+  const isStar = kind === 'favorite';
+  const label = isStar ? (on ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti')
+                       : (on ? 'Mostra di nuovo' : 'Nascondi dalla tua vista');
+  const button = jobButton(isStar ? (on ? '★' : '☆') : (on ? 'Mostra' : '×'),
+    () => changeFamilyPreference(family,kind), !viewPreferencesReady || savingPreferences.has(kind + id));
+  button.title = label;
+  button.setAttribute('aria-label', label + ' · ' + family.name);
+  if (isStar) button.setAttribute('aria-pressed', String(on));
+  else if (on) button.className = 'restore-family';
+  button.dataset.preferenceKey = kind + id;
+  return button;
+}
+
+async function changeFamilyPreference(family, kind) {
+  const id = family.id, key = kind + id, selections = viewPreferences[kind];
+  if (!viewPreferencesReady || savingPreferences.has(key)) return;
+  const enable = !selections.has(id);
+  savingPreferences.add(key);
+  if (enable) selections.add(id); else selections.delete(id);
+  renderLists();
+  try {
+    await new Promise((ok,fail) => google.script.run.withSuccessHandler(ok).withFailureHandler(fail)
+      .setStudioViewPreference(id,kind,enable));
+    if (kind === 'hidden') actionNotice(enable
+      ? '«' + family.name + '» nascosto. Puoi ripristinarlo da Lavori → Nascosti.'
+      : '«' + family.name + '» è di nuovo visibile.');
+  } catch (error) {
+    if (enable) selections.delete(id); else selections.add(id);
+    viewPreferencesReady = false;
+    actionNotice('Salvataggio della preferenza non confermato. Aggiorna i lavori.',true);
+  } finally {
+    savingPreferences.delete(key);
+    renderLists();
+    if (document.activeElement === document.body) {
+      const list = byId(activeView === 'archive' ? 'jobList' : 'sideList');
+      const target = list.querySelector('[data-preference-key="' + key + '"]');
+      const fallback = activeView === 'archive' ? document.querySelector('[data-work-filter][aria-pressed="true"]') : byId('refreshSide');
+      (target || fallback)?.focus({preventScroll:true});
+    }
+  }
+}
+
 function familyCard(family,listId) {
   const card = element('article','item family');
-  card.append(element('h3','',family.name));
+  const heading = element('div','family-heading');
+  heading.append(element('h3','',family.name));
+  if (typeof family.id === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(family.id)) {
+    const actions = element('div','family-actions');
+    actions.append(familyPreferenceButton(family,'favorite'), familyPreferenceButton(family,'hidden'));
+    heading.append(actions);
+  }
+  card.append(heading);
   const versions = [...family.versions.values()];
   const weight = v => v.number ?? (v.revision ? Number.MAX_SAFE_INTEGER : 0);
   versions.sort((a,b)=>weight(b)-weight(a)||b.order-a.order);
@@ -705,22 +860,38 @@ function familyCard(family,listId) {
 }
 function renderLists(){
   const families=groupFamilies(jobs);
-  for(const [name,limit] of [['sideList',4],['jobList',families.length]]){
-    const p=byId(name);p.replaceChildren();
-    if(!families.length)p.append(element('p','empty',ready?'Le scene inviate appariranno qui.':byId('sideError').textContent?'Elenco non disponibile.':'Caricamento dei lavori…'));
-    else families.slice(0,limit).forEach(family=>p.append(familyCard(family,name)));
+  const visible=families.filter(family=>!viewPreferences.hidden.has(family.id));
+  const archive=workFilter==='hidden' ? families.filter(family=>viewPreferences.hidden.has(family.id))
+              : workFilter==='favorite' ? visible.filter(family=>viewPreferences.favorite.has(family.id)) : visible;
+  for(const [name,items] of [['sideList',visible.slice(0,4)],['jobList',archive]]){
+    const panel=byId(name);panel.replaceChildren();
+    if(items.length) items.forEach(family=>panel.append(familyCard(family,name)));
+    else {
+      let text='Le scene inviate appariranno qui.';
+      if(!ready) text=byId('sideError').textContent?'Elenco non disponibile.':'Caricamento dei lavori…';
+      else if(name==='jobList' && workFilter==='hidden') text='Nessun lavoro nascosto.';
+      else if(name==='jobList' && workFilter==='favorite') text='Nessun preferito visibile. Seleziona la stella su un lavoro.';
+      else if(families.length) text='I tuoi lavori sono nella sezione Nascosti.';
+      panel.append(element('p','empty',text));
+    }
   }
-  byId('allJobs').hidden=families.length<=4;
+  byId('allJobs').hidden=visible.length<=4 && !viewPreferences.hidden.size && !viewPreferences.favorite.size;
 }
 function refresh(){
   if(dispatchGrace) return Promise.resolve();
   if(!loading) loading=readJobs().finally(()=>{loading=null;});
   return loading;
 }
+let lastListRead = 0;
 async function readJobs(){
+  lastListRead = Date.now();
   try{
     const data=await serverLoad();const first=!ready;
     jobs=Array.isArray(data.jobs)?data.jobs:[];canRelay=Boolean(data.promptReady);ready=true;
+    if(!viewPreferencesReady && !savingPreferences.size && data.viewPreferences){
+      for(const kind of ['favorite','hidden']) viewPreferences[kind]=new Set(data.viewPreferences[kind] || []);
+      viewPreferencesReady=true;
+    }
     if(first&&Array.isArray(data.formats)&&data.formats.length){const s=byId('format');s.replaceChildren(...data.formats.map(f=>new Option(f,f)));}
     if(!canRelay && mode==='relay' && !revision) {
       mode='brief';
@@ -737,6 +908,15 @@ async function readJobs(){
     byId('sideError').textContent=text;byId('archiveError').textContent=text;
   }
 }
+document.querySelectorAll('[data-work-filter]').forEach(button => {
+  button.onclick = () => {
+    workFilter = button.dataset.workFilter;
+    document.querySelectorAll('[data-work-filter]').forEach(item => {
+      item.setAttribute('aria-pressed',String(item === button));
+    });
+    renderLists();
+  };
+});
 byId('navCompose').onclick=()=>{
   if(activeView==='archive' && !revision && !sending){mode='brief';syncMode();}
   setView('compose');
@@ -773,7 +953,12 @@ byId('jobForm').onsubmit=async event=>{
   finally{sending=false;byId('jobForm').inert=false;syncMode();renderLists();}
 };
 renderLists();refresh();
-if(live)setInterval(()=>{if(!document.hidden&&!sending)refresh();},30000);
+if(live)setInterval(()=>{
+  if(document.hidden || sending || loading || dispatchGrace) return;
+  const waiting = jobs.some(job => job.status === 'Da elaborare' || renderIsActive(job));
+  if(Date.now() - lastListRead >= (waiting ? 5000 : 30000)) refresh();
+}, 2500);
 </script>
 </body>
 </html>
+

@@ -127,6 +127,7 @@ class Engine:
         raise AssertionError(path)
 
 class Guard:
+    identity='simulated-stable-listeners'
     def valid(self):return True
 
 class FullWatcherTests(unittest.TestCase):

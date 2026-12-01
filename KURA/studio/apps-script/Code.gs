@@ -217,7 +217,35 @@ function studioFailureCode_(raw) {
   return 'KURA-LAVORO';
 }
 
-function loadStudio() {
+const KURA_VIEW_PREFIX_ = 'studio.view.v1.';
+
+function kuraViewPreferences_() {
+  const result = {favorite: [], hidden: []};
+  const properties = PropertiesService.getUserProperties().getProperties();
+  for (const key of Object.keys(properties)) {
+    if (!key.startsWith(KURA_VIEW_PREFIX_)) continue;
+    const [kind, id] = key.slice(KURA_VIEW_PREFIX_.length).split('.');
+    if ((kind === 'favorite' || kind === 'hidden') && KURA_REQUEST_UUID_.test(id))
+      result[kind].push(id);
+  }
+  return result;
+}
+
+function setStudioViewPreference(id, kind, enabled) {
+  if (typeof id !== 'string' || !KURA_REQUEST_UUID_.test(id) ||
+      !['favorite','hidden'].includes(kind) || typeof enabled !== 'boolean')
+    throw new Error('Preferenza non valida.');
+  const table = kuraTable_(kuraSheetForUser_());
+  kuraActionRow_(table, id);
+  // Each action writes a separate key for this Google account and job family.
+  const properties = PropertiesService.getUserProperties();
+  const key = KURA_VIEW_PREFIX_ + kind + '.' + id;
+  if (enabled) properties.setProperty(key, '1');
+  else properties.deleteProperty(key);
+  return enabled;
+}
+
+function loadStudio(includeViewPreferences) {
   const {sheet, index, width} = kuraTable_(kuraSheetForUser_());
   const journal = readKuraStopLog_(sheet.getParent());
   const count = Math.max(0, sheet.getLastRow() - 1);
@@ -254,10 +282,24 @@ function loadStudio() {
     job.retriedBy = retried.get(job.id) || '';
     job.familyRoot = families.get(job);
     job.attemptRoot = attempts.get(job);
-    job.renderStop = byId.get(job.id) === job ? kuraStopMarker_(journal.events.get(job.id), job.status) : '';
-    job.status = kuraStopDisplayStatus_(job.status, job.renderStop);
+    const events = journal.events.get(job.id);
+    const addressable = journal.log && KURA_REQUEST_UUID_.test(job.id) && byId.get(job.id) === job;
+    job.renderStop = addressable ? kuraStopMarker_(events, job.status) : '';
+    job.status = kuraStopDisplayStatus_(job.status, job.renderStop, events);
+    // A v10 PC ignores early intents. Forward an existing click only when that PC
+    // has published its own offer. stopRenderStudio checks the live UUID and state.
+    if (job.renderStop === 'Richiesto' && events.has('intento') &&
+        events.has('offerto') && !events.has('richiesto')) {
+      try { stopRenderStudio(job.id); }
+      catch (_) { /* The next read observes completion or retries a transient failure. */ }
+    }
   });
-  return {jobs: jobs.reverse(), formats: KURA_FORMATS_, promptReady: index.prompt >= 0,
+  let viewPreferences;
+  if (includeViewPreferences === true) {
+    try { viewPreferences = kuraViewPreferences_(); }
+    catch (_) { viewPreferences = null; }
+  }
+  return {jobs: jobs.reverse(), viewPreferences: viewPreferences || null, formats: KURA_FORMATS_, promptReady: index.prompt >= 0,
     comfy: kuraComfyStatus_(sheet.getParent())};
 }
 
@@ -293,7 +335,8 @@ function kuraRequest_(input) {
   if (req.duration && (!/^\d+(?:\.\d+)?$/.test(req.duration) ||
       !Number.isFinite(Number(req.duration)) || Number(req.duration) <= 0))
     throw new Error('Inserisci una durata positiva in secondi.');
-  if (req.seed && !/^\d+$/.test(req.seed)) throw new Error('Il seed deve essere un intero positivo o zero.');
+  if (req.seed && (!/^\d+$/.test(req.seed) || Number(req.seed) > 2 ** 48))
+    throw new Error('Il seed deve essere un intero da 0 a 281474976710656.');
   if (req.prompt.trim()) {
     const lines = req.prompt.replace(/\r\n?/g, '\n').trim().split('\n');
     if (lines[0].trim() !== 'GLOBAL' || !lines.some(line => /^EVENT\s+/.test(line)))
@@ -342,8 +385,17 @@ function writeKuraRequest_(table, req, retry = null) {
       throw new Error('Questo ID appartiene già a un’altra richiesta.');
     if (status && status !== 'Bozza') return {id: req.id, status};
   }
-  if (req.parent && !findKuraRow_(sheet, index.versionId, req.parent))
-    throw new Error('La versione di partenza non è presente nel foglio.');
+  const parentRow = req.parent ? findKuraRow_(sheet, index.versionId, req.parent) : null;
+  if (req.parent && !parentRow) throw new Error('La versione di partenza non è presente nel foglio.');
+  if (!retry) {
+    if (!req.duration && !parentRow) req.duration = '5';
+    const seconds = Number(req.duration);
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 10) {
+      const previous = parentRow ? sheet.getRange(parentRow, index.duration + 1).getDisplayValue().trim().replace(',', '.') : null;
+      if (req.duration !== previous)
+        throw new Error('Scegli una durata da 1 a 10 secondi o mantieni la durata originale della versione.');
+    }
+  }
   if (!row) {
     row = Math.max(2, sheet.getLastRow() + 1);
     if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 1);
@@ -412,7 +464,7 @@ function retryStudio(id) {
   });
 }
 
-function cancelStudio(id) {
+function cancelStudio(id, reportTransition) {
   return withKuraQueue_(table => {
     const {sheet, index} = table;
     const row = kuraActionRow_(table, id);
@@ -423,8 +475,10 @@ function cancelStudio(id) {
     const changed = cell.createTextFinder('Da elaborare').matchEntireCell(true).matchCase(true)
       .useRegularExpression(false).replaceAllWith('Ritirata');
     SpreadsheetApp.flush();
-    if (changed !== 1 || cell.getDisplayValue() !== 'Ritirata')
-      throw new Error('Lo stato è cambiato. Puoi fermare qui soltanto una richiesta ancora in coda. Aggiorna i lavori.');
+    if (changed !== 1 || cell.getDisplayValue() !== 'Ritirata') {
+      if (reportTransition === true) return {id, withdrawn: false};
+      throw new Error('La richiesta ha già lasciato la coda. Aggiorna i lavori.');
+    }
     return {id, status: 'Ritirata'};
   });
 }
@@ -456,7 +510,7 @@ function readKuraStopLog_(book) {
     const pieces = rows[i][0].split('|');
     if (pieces.length !== 3 || pieces[0] !== 'v1') continue;
     const [, id, event] = pieces;
-    if (!KURA_REQUEST_UUID_.test(id) || !['offerto', 'richiesto', 'interrotto', 'chiuso'].includes(event)) continue;
+    if (!KURA_REQUEST_UUID_.test(id) || !['intento', 'offerto', 'richiesto', 'interrotto', 'chiuso', 'non_supportato'].includes(event)) continue;
     if (!events.has(id)) events.set(id, new Set());
     events.get(id).add(event);
   }
@@ -464,19 +518,21 @@ function readKuraStopLog_(book) {
 }
 
 function kuraStopMarker_(events, status) {
-  if (!events || !events.has('offerto')) return '';
-  const requested = events.has('richiesto');
-  if (events.has('chiuso') || ['Caricamento su Drive', 'Pronto', 'Errore', 'Ritirata'].includes(status))
+  const requested = Boolean(events && (events.has('richiesto') || events.has('intento')));
+  const offered = Boolean(events && events.has('offerto'));
+  if ((events && events.has('chiuso')) || ['Caricamento su Drive', 'Pronto', 'Errore', 'Ritirata'].includes(status))
     return requested ? 'Non eseguito' : '';
-  if (events.has('interrotto')) return requested ? 'Confermato' : '';
+  if (events && events.has('interrotto')) return requested && offered ? 'Confermato' : '';
   if (!['In lavorazione', 'Render in corso', 'In coda al render'].includes(status)) return '';
-  return requested ? 'Richiesto' : 'Disponibile';
+  if (events && events.has('non_supportato')) return 'Non supportato';
+  if (requested) return 'Richiesto';
+  return offered ? 'Disponibile' : 'Richiedibile';
 }
 
-function kuraStopDisplayStatus_(status, marker) {
+function kuraStopDisplayStatus_(status, marker, events) {
   if (marker === 'Confermato') return 'Interrotta';
-  // The blocking worker emits an offer only after verifying this job in queue_running.
-  if (status === 'In lavorazione' && (marker === 'Disponibile' || marker === 'Richiesto'))
+  if (status === 'In lavorazione' && events && events.has('offerto') &&
+      (marker === 'Disponibile' || marker === 'Richiesto'))
     return 'Render in corso';
   return status;
 }
@@ -495,13 +551,17 @@ function stopRenderStudio(id) {
       throw new Error('La posizione del lavoro è cambiata. Aggiorna i lavori.');
     const status = snapshot[index.status - firstCol];
     const {log, events} = readKuraStopLog_(sheet.getParent());
-    const marker = kuraStopMarker_(events.get(id), status);
-    if (marker === 'Richiesto' || marker === 'Confermato')
-      return {id, status: kuraStopDisplayStatus_(status, marker), renderStop: marker};
-    if (!log || marker !== 'Disponibile')
+    const flags = events.get(id);
+    const marker = kuraStopMarker_(flags, status);
+    const forwardIntent = marker === 'Richiesto' && flags.has('offerto') && !flags.has('richiesto');
+    if (!forwardIntent && (marker === 'Richiesto' || marker === 'Confermato'))
+      return {id, status: kuraStopDisplayStatus_(status, marker, flags), renderStop: marker};
+    if (!log || !(forwardIntent || ['Richiedibile', 'Disponibile'].includes(marker)))
       throw new Error('Lo stop per questa richiesta non è disponibile. Aggiorna i lavori.');
-    log.appendRow(['v1|' + id + '|richiesto']);
+    const event = forwardIntent || marker === 'Disponibile' ? 'richiesto' : 'intento';
+    log.appendRow(['v1|' + id + '|' + event]);
     SpreadsheetApp.flush();
-    return {id, status: kuraStopDisplayStatus_(status, 'Richiesto'), renderStop: 'Richiesto'};
+    return {id, status: kuraStopDisplayStatus_(status, 'Richiesto', flags), renderStop: 'Richiesto'};
   });
 }
+

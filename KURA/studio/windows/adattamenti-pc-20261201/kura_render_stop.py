@@ -19,6 +19,9 @@ def _uuid(value):
 class Decision:
     action: str = "none"
 
+class StackUnavailable(Exception):
+    """Local verification failed before any cancellation request was sent."""
+
 
 def _cancel_local_job(prompt_id):
     """Una sola POST locale. Il percorso ComfyUI identifica il job nel motore."""
@@ -73,6 +76,8 @@ class RenderStop:
             request_id TEXT PRIMARY KEY, job_id TEXT NOT NULL UNIQUE,
             prompt_id TEXT NOT NULL UNIQUE, claimed INTEGER NOT NULL DEFAULT 0
         )""")
+        if 'stack_id' not in {col[1] for col in self._db.execute('PRAGMA table_info(kura_render_stop_v1)')}:
+            self._db.execute('ALTER TABLE kura_render_stop_v1 ADD COLUMN stack_id TEXT')
 
     def __enter__(self):
         return self
@@ -80,17 +85,27 @@ class RenderStop:
     def __exit__(self, exc_type, exc_value, traceback):
         self._db.close()
 
-    def record(self, request_id, job_id, prompt_id):
+    def record(self, request_id, job_id, prompt_id, stack_id=None):
         """Registra solo l'associazione ricevuta alla creazione del lavoro dal bridge locale."""
         if not (_uuid(request_id) and _uuid(prompt_id) and
                 isinstance(job_id, str) and re.fullmatch(r"[0-9a-f]{10}", job_id)):
             return False
-        self._db.execute("""INSERT INTO kura_render_stop_v1 (request_id,job_id,prompt_id)
-                         VALUES (?,?,?) ON CONFLICT DO NOTHING""", (request_id, job_id, prompt_id))
+        self._db.execute("""INSERT INTO kura_render_stop_v1 (request_id,job_id,prompt_id,stack_id)
+                         VALUES (?,?,?,?) ON CONFLICT DO NOTHING""", (request_id, job_id, prompt_id, stack_id))
+        # Preserve an existing claim and never rebind a previously pinned job.
+        if stack_id is not None:
+            self._db.execute("""UPDATE kura_render_stop_v1 SET stack_id=?
+                             WHERE request_id=? AND job_id=? AND prompt_id=? AND stack_id IS NULL""",
+                             (stack_id, request_id, job_id, prompt_id))
         match = self._db.execute("""SELECT 1 FROM kura_render_stop_v1
                                  WHERE request_id=? AND job_id=? AND prompt_id=?""",
                                  (request_id, job_id, prompt_id)).fetchone()
         return bool(match)
+
+    def same_stack(self, prompt_id, stack_id):
+        return bool(stack_id and self._db.execute(
+            "SELECT 1 FROM kura_render_stop_v1 WHERE prompt_id=? AND stack_id=?",
+            (prompt_id,stack_id)).fetchone())
 
     def prompt_for(self, request_id):
         """ID locale da usare in GET /history/{prompt_id} durante la riconciliazione."""
@@ -127,6 +142,12 @@ class RenderStop:
             if count == 1:
                 try:
                     dispatched = self._cancel_job(prompt_id)
+                except StackUnavailable:
+                    # The local guard returned before network I/O. A later poll
+                    # may safely retry, unlike an ambiguous HTTP failure.
+                    self._db.execute("UPDATE kura_render_stop_v1 SET claimed=0 WHERE request_id=? AND prompt_id=?",
+                                     (request_id,prompt_id))
+                    return Decision("disabled")
                 except (OSError, ValueError, http.client.HTTPException):
                     # Il server potrebbe avere già ricevuto la POST. Riconciliare tramite history.
                     return Decision("uncertain")

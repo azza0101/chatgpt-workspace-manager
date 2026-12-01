@@ -3,7 +3,7 @@
 import http.client
 import json
 
-from kura_render_stop import RenderStop, _cancel_local_job, _interrupted, _running, _uuid
+from kura_render_stop import RenderStop, StackUnavailable, _cancel_local_job, _interrupted, _running, _uuid
 
 
 class StopLedger:
@@ -11,8 +11,8 @@ class StopLedger:
 
     _RANGE = "'Registro stop'!A:A"
     _HEADER = ["Evento stop v1"]
-    _EVENTS = frozenset({"offerto", "richiesto", "interrotto", "chiuso"})
-    _WORKER_EVENTS = _EVENTS - {"richiesto"}
+    _EVENTS = frozenset({"offerto", "intento", "richiesto", "interrotto", "chiuso", "non_supportato"})
+    _WORKER_EVENTS = _EVENTS - {"richiesto", "intento"}
 
     def __init__(self, sheets, spreadsheet_id):
         self._values = sheets.spreadsheets().values()
@@ -65,11 +65,18 @@ class StopIntegration:
         cancel = cancel_job or _cancel_local_job
 
         def guarded_cancel(prompt_id):
-            if not guard.valid():
-                raise ValueError("Stack modificato durante la richiesta di stop")
+            if not self.stopper.same_stack(prompt_id, self._verified_identity()):
+                raise StackUnavailable("Verifica locale non disponibile prima dello stop")
             return cancel(prompt_id)
 
-        self.stopper = RenderStop(database, verified_stack=True, cancel_job=guarded_cancel) if guard.valid() else None
+        self._database = database
+        self._cancel = guarded_cancel
+        self.stopper = None
+
+    def _verified_identity(self):
+        if not self.guard.valid():
+            return None
+        return self.guard.identity
 
     def close(self):
         if self.stopper is not None:
@@ -77,41 +84,55 @@ class StopIntegration:
             self.stopper = None
 
     def record(self, rid, job, prompt):
-        return bool(self.stopper and self.guard.valid() and self.stopper.record(rid, job, prompt))
+        stack_id = self._verified_identity()
+        if not stack_id:
+            return None  # Retry while active, without resubmitting the render.
+        if self.stopper is None:
+            self.stopper = RenderStop(self._database, verified_stack=True, cancel_job=self._cancel)
+        return self.stopper.record(rid, job, prompt, stack_id)
 
     def flags(self, rid):
         return self.ledger.flags(rid)
 
+    def unsupported(self, rid):
+        events = self.flags(rid)
+        if not events.intersection({"non_supportato", "chiuso", "interrotto"}):
+            self.ledger.append(rid, "non_supportato")
+
     def poll(self, rid):
-        if self.stopper is None or not self.guard.valid():
+        if self.stopper is None:
             return "disabled"
         prompt = self.stopper.prompt_for(rid)
         if not prompt:
             return "disabled"
         events = self.flags(rid)
-        if "chiuso" in events:
+        if "chiuso" in events or "non_supportato" in events:
             return "none"
-        requested = {"offerto", "richiesto"} <= events
+        requested = bool(events.intersection({"intento", "richiesto"}))
         if requested:
             history = self._get("/history/" + prompt)
-            if _interrupted(history, prompt):
+            if "offerto" in events and _interrupted(history, prompt):
                 return self._confirm(rid, events, history)
             if "interrotto" in events or (isinstance(history, dict) and prompt in history):
                 return "none"
-        elif "interrotto" in events or "richiesto" in events:
+        elif "interrotto" in events or "offerto" in events:
             return "none"
         queue = self._get("/queue")
         if not _running(queue, prompt):
             return "none"
+        if "offerto" not in events:
+            if not self.stopper.same_stack(prompt, self._verified_identity()):
+                return "disabled"
+            self.ledger.append(rid, "offerto")
         if not requested:
-            if "offerto" not in events:
-                self.ledger.append(rid, "offerto")
-                return "offer"
-            return "none"
+            return "offer"
         return self.stopper.poll(rid, "Render in corso", "Richiesto", queue, {}).action
 
     def _confirm(self, rid, events, history):
-        if "chiuso" in events or not {"offerto", "richiesto"} <= events:
+        if "chiuso" in events or "offerto" not in events or not events.intersection({"intento", "richiesto"}):
+            return "uncertain"
+        prompt = self.stopper.prompt_for(rid)
+        if not self.stopper.same_stack(prompt, self._verified_identity()):
             return "uncertain"
         # Conferma solo con prenotazione SQLite e prova terminale dello stesso prompt.
         action = self.stopper.poll(rid, "Render in corso", "Richiesto", {}, history).action
@@ -126,8 +147,9 @@ class StopIntegration:
             return "untracked"
         prompt = self.stopper.prompt_for(rid) if self.stopper else None
         if not prompt:
-            return "uncertain" if self.flags(rid) else "untracked"
-        if not self.guard.valid():
+            events = self.flags(rid)
+            return "uncertain" if "offerto" in events and "non_supportato" not in events else "untracked"
+        if not self.stopper.same_stack(prompt, self._verified_identity()):
             return "uncertain"
         history = self._get("/history/" + prompt)
         entry = history.get(prompt) if isinstance(history, dict) else None
@@ -141,7 +163,7 @@ class StopIntegration:
                 self.ledger.append(rid, "chiuso")
             return "done"
         if status.get("completed") is False and status.get("status_str") == "error":
-            if _interrupted(history, prompt) and {"offerto", "richiesto"} <= events:
+            if _interrupted(history, prompt) and "offerto" in events and events.intersection({"intento", "richiesto"}):
                 return self._confirm(rid, events, history)
             if "chiuso" not in events:
                 self.ledger.append(rid, "chiuso")

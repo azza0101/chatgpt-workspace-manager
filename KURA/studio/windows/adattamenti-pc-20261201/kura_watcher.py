@@ -58,6 +58,7 @@ def open_db():
     columns={row[1] for row in db.execute('PRAGMA table_info(jobs)')}
     for column in ('prompt','usage','reference','config_json','prompt_id'):
         if column not in columns: db.execute('ALTER TABLE jobs ADD COLUMN '+column+' TEXT')
+    if 'planned_variants' not in columns: db.execute('ALTER TABLE jobs ADD COLUMN planned_variants INTEGER')
     db.commit()
     ensure_schema(db)
     db.execute('''CREATE TABLE IF NOT EXISTS render_variants (
@@ -69,7 +70,7 @@ def open_db():
     return db
 
 def update(db, tab_id, **values):
-    allowed = {'state','job_id','seed','output','drive_id','error','prompt','usage','reference','config_json','prompt_id'}
+    allowed = {'state','job_id','seed','output','drive_id','error','prompt','usage','reference','config_json','prompt_id','planned_variants'}
     if not values.keys() <= allowed: raise ValueError('invalid column')
     with db:
         db.execute('UPDATE jobs SET '+', '.join(k+'=?' for k in values)+' WHERE tab_id=?', (*values.values(),tab_id))
@@ -257,8 +258,8 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
         if not call_api('/api/config').get('features',{}).get('explicit_duration'):
             raise RuntimeError('Aggiornamento Kura Studio necessario prima del render')
         record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='running',model=model)
-        update(db,job_key,state='submitting',prompt=prompt,usage=json.dumps(usage),reference=reference,config_json=json.dumps(config))
         count=param.get('variants',1) if param is not None else 1
+        update(db,job_key,state='submitting',prompt=prompt,usage=json.dumps(usage),reference=reference,config_json=json.dumps(config),planned_variants=count)
         total_render=0.0
         for variant in range(1,count+1):
             variant_config=json.loads(json.dumps(config))
@@ -276,19 +277,26 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
                 db.execute("UPDATE render_variants SET state='rendering',config_json=?,seed=?,job_id=?,prompt_id=? WHERE request_id=? AND variant=?",
                     (json.dumps(variant_config),response['seed'],job,response.get('prompt_id'),job_key,variant))
             update(db,job_key,state='rendering',job_id=job,seed=response['seed'],prompt_id=response.get('prompt_id'),config_json=json.dumps(variant_config))
-            try: tracked=bool(render_stop and count==1 and render_stop.record(tab_id,job,response.get('prompt_id')))
-            except Exception as error:
-                tracked=False;print('Stop non disponibile:',type(error).__name__,flush=True)
-            next_stop_poll=0
+            tracked=False
+            can_track=count==1 and bool(response.get('prompt_id'))
+            unsupported_published=False
             notify_status(f'✅ Generazione partita: variante {variant}/{count}.')
             while True:
-                state=call_api('/api/events/'+urllib.parse.quote(job)+'?since=0')
-                if tracked and time.monotonic()>=next_stop_poll:
-                    next_stop_poll=time.monotonic()+10
+                if render_stop:
                     try:
-                        if render_stop.poll(tab_id)=='confirmed': raise RenderStopped()
+                        if can_track and not tracked:
+                            mapping=render_stop.record(tab_id,job,response.get('prompt_id'))
+                            tracked=mapping is True
+                            if mapping is False:
+                                can_track=False
+                        if not can_track and not unsupported_published:
+                            render_stop.unsupported(tab_id)
+                            unsupported_published=True
+                        if tracked and render_stop.poll(tab_id)=='confirmed':
+                            raise RenderStopped()
                     except RenderStopped: raise
                     except Exception as error: print('Verifica stop sospesa:',type(error).__name__,flush=True)
+                state=call_api('/api/events/'+urllib.parse.quote(job)+'?since=0')
                 if state.get('done'):
                     result=state.get('result')
                     if tracked:

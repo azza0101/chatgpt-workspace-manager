@@ -79,9 +79,14 @@ def _valid_sources():
 class StackGuard:
     def __init__(self):
         self.baseline = None
+
+    def valid(self):
+        # The watcher can start before either listener. Each check authenticates
+        # the running stack from scratch; StopIntegration pins its identity per job.
+        self.baseline = None
         try:
             if not _valid_sources():
-                return
+                return False
             processes = _processes()
             for path in FILES:
                 port = 7860 if path == BRIDGE else 8188
@@ -89,19 +94,14 @@ class StackGuard:
                 stamp=re.sub(r'(\.\d{6})\d+',r'\1',processes[port][1].replace('Z','+00:00'))
                 started = datetime.datetime.fromisoformat(stamp)
                 if path.stat().st_mtime > started.timestamp():
-                    return
+                    return False
             self.baseline = processes
         except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
-            return
-
-    def valid(self):
-        if self.baseline is None:
             return False
-        try:
-            if not _valid_sources() or _processes() != self.baseline:
-                self.baseline = None
-        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
-            self.baseline = None
-        return self.baseline is not None
+        return True
+
+    @property
+    def identity(self):
+        return json.dumps(self.baseline, sort_keys=True, separators=(',', ':')) if self.baseline else None
 
 

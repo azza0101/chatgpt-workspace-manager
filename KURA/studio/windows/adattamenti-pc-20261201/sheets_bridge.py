@@ -388,7 +388,7 @@ def reconcile(db,sheets,drive,worker,render_stop=None,journal=None):
         except Exception as error: print('Riconciliazione da riprendere:',type(error).__name__,flush=True)
 
 def _reconcile_one(db,sheets,drive,worker,rid,snapshot,scene,version,key,state,render_stop,journal):
-    job=db.execute('SELECT state,prompt_id,output,job_id FROM jobs WHERE tab_id=?',(key,)).fetchone()
+    job=db.execute('SELECT state,prompt_id,output,job_id,planned_variants,brief FROM jobs WHERE tab_id=?',(key,)).fetchone()
     if not job: return
     if job[0]=='done':
         if journal and journal._entry(rid): replay_publications(db,sheets,journal)
@@ -405,20 +405,32 @@ def _reconcile_one(db,sheets,drive,worker,rid,snapshot,scene,version,key,state,r
     delivery=journal._entry(rid) if journal else None
     already_verified=bool(delivery and delivery[5] in ('verified','pending','published') and output)
     tracked=False
-    if render_stop and prompt_id and job[3]:
-        tracked=render_stop.record(rid,job[3],prompt_id)
-        try: decision=render_stop.poll(rid) if tracked else 'none'
-        except Exception:
-            if not already_verified: raise
-            decision='none'
+    if render_stop and prompt_id and job[3] and not already_verified:
+        variants=job[4]
+        if variants is None:
+            # v10 rows have no stored count. Reconstruct it from the same frozen
+            # inputs/process logic that submitted this request, never the live sheet.
+            saved=json.loads(snapshot)
+            text,options=worker.unpack(job[5])
+            params=worker.classify(text) if saved.get('Versione di partenza') else None
+            if params is not None:
+                params.update({k:v for k,v in (options or {}).items() if k!='action'})
+            variants=params.get('variants',1) if params is not None else 1
+        mapping=render_stop.record(rid,job[3],prompt_id) if variants==1 else False
+        if mapping is False:
+            render_stop.unsupported(rid)
+        tracked=mapping is True
+        decision=render_stop.poll(rid) if tracked else 'none'
         if decision=='confirmed':
             commit_interrupted(db,rid,key)
             if journal: replay_publications(db,sheets,journal)
             return
-    try: outcome=render_stop.terminal(rid) if render_stop and prompt_id else 'untracked'
-    except Exception:
-        if not already_verified: raise
+    if already_verified:
+        # The Drive ID, bytes and checksum were already verified and persisted.
+        # Publication must also resume after ComfyUI has pruned its history.
         outcome='uncertain'
+    else:
+        outcome=render_stop.terminal(rid) if render_stop and prompt_id else 'untracked'
     if outcome!='untracked':
         if outcome=='confirmed':
             commit_interrupted(db,rid,key)

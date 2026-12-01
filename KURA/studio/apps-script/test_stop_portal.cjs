@@ -33,6 +33,7 @@ function fixture() {
     const matrix = fn => Array.from({length:h}, (_,i) =>
       Array.from({length:w}, (_,j) => fn(rows[r + i - 1]?.[c + j - 1] ?? '')));
     return {
+      canEdit: () => true,
       getDisplayValues: () => matrix(String),
       getDisplayValue: () => String(rows[r-1]?.[c-1] ?? ''),
       setValue: v => { (rows[r-1] ??= [])[c-1] = v; },
@@ -40,6 +41,13 @@ function fixture() {
       createTextFinder(value) {
         const finder = {
           useRegularExpression: () => finder, matchEntireCell: () => finder, matchCase: () => finder,
+          replaceAllWith(replacement) {
+            assert.equal(h, 1);
+            assert.equal(w, 1);
+            if (rows[r-1]?.[c-1] !== value) return 0;
+            rows[r-1][c-1] = replacement;
+            return 1;
+          },
           findAll() {
             const cells = [];
             for (let i = 0; i < h; i++) if (rows[r+i-1]?.[c-1] === value) cells.push({getRow: () => r+i});
@@ -113,4 +121,60 @@ test('Terminal evidence, reordered events and completion racing ahead of an appe
   logs.push(['v1|'+B+'|chiuso']);
   assert.equal(job(B).renderStop, 'Non eseguito');
   assert.notEqual(job(B).status, 'Interrotta');
+});
+
+test('Ritiro tardivo, richiesta prima dell’offerta e conferma selettiva', async () => {
+  const {app, rows, k, logs, job} = fixture();
+  app.inizializzaRegistroStop_();
+  rows[1][k] = 'Da elaborare';
+  // The form is open while the worker claims A. Its response must refresh the card
+  // without substituting a stop intent for the original withdrawal request.
+  const view = [job(A), job(B)];
+  rows[1][k] = 'In lavorazione';
+  const notices = [], calls = [], timers = [];
+  let afterRefresh = 0;
+  const rpc = {
+    withSuccessHandler(ok) { this.ok = ok; return this; },
+    withFailureHandler() { return this; },
+    cancelStudio(id, structured) { calls.push('withdraw'); this.ok(app.cancelStudio(id, structured)); },
+    stopRenderStudio(id) { calls.push('stop'); this.ok(app.stopRenderStudio(id)); }
+  };
+  const ui = vm.createContext({
+    ready:true, dispatchGrace:null, pendingJobActions:new Set(), confirmation:{id:A,kind:'withdraw'},
+    jobs:view, sending:false, loading:null, google:{script:{run:rpc}}, document:{hidden:false},
+    actionNotice: (msg, error) => notices.push({msg, error}), renderLists: () => {},
+    refresh: async () => { view[0]=job(A); afterRefresh++; },
+    setTimeout: (fn, ms) => timers.push({fn, ms})
+  });
+  const html = fs.readFileSync(path.join(__dirname, 'Studio.html'), 'utf8');
+  const functions = html.slice(html.indexOf('function renderIsActive('), html.indexOf('const controlLabels ='));
+  vm.runInContext(functions, ui);
+  await ui.changeJob(view[0], 'withdraw');
+  assert.deepEqual(calls, ['withdraw']);
+  assert.equal(logs.length, 1);
+  assert.equal(afterRefresh, 1);
+  assert.equal(view[0].renderStop, 'Richiedibile');
+  assert.ok(notices.every(n => !n.error));
+  ui.confirmation = {id:A,kind:'stop'};
+  await ui.changeJob(view[0], 'stop');
+  assert.deepEqual(calls, ['withdraw','stop']);
+  assert.equal(timers.length, 1);
+  assert.ok(notices.some(n => /Invio della richiesta/.test(n.msg)));
+  assert.equal(view[0].status, 'In lavorazione');
+  assert.equal(view[0].renderStop, 'Richiesto');
+  assert.equal(app.stopRenderStudio(A).renderStop, 'Richiesto');
+  assert.equal(logs.filter(([v]) => v.endsWith('|intento')).length, 1);
+  assert.equal(logs.filter(([v]) => v.endsWith('|richiesto')).length, 0);
+  assert.equal(job(B).renderStop, 'Richiedibile');
+  logs.push(['v1|'+B+'|non_supportato']);
+  assert.equal(job(B).renderStop, 'Non supportato');
+  assert.throws(() => app.stopRenderStudio(B), /non è disponibile/);
+  logs.push(['v1|'+A+'|offerto']);
+  assert.equal(job(A).status, 'Render in corso');
+  assert.equal(logs.filter(([v]) => v === 'v1|'+A+'|richiesto').length, 1);
+  logs.push(['v1|'+A+'|interrotto']);
+  assert.equal(job(A).status, 'Interrotta');
+  assert.equal(job(A).renderStop, 'Confermato');
+  assert.equal(rows[2][k], 'Render in corso');
+  await require('./check_controls_preferences.cjs')(app, html, assert);
 });
