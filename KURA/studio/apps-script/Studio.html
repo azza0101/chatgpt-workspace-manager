@@ -19,7 +19,8 @@ button,summary {cursor:pointer}
 button:disabled {opacity:.55;cursor:default}
 :focus-visible {outline:3px solid var(--green);outline-offset:3px}
 [hidden] {display:none!important}
-header {border-bottom:1px solid var(--line);background:var(--sheet)}
+html {scroll-padding-top:8rem}
+header {position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:var(--sheet)}
 .header-inner,main {width:min(100%,1320px);margin-inline:auto;padding-inline:clamp(16px,4.1vw,64px)}
 .header-inner {display:flex;align-items:center;gap:clamp(15px,4vw,56px);min-height:76px}
 .brand {display:flex;align-items:center;gap:15px;color:var(--green)}
@@ -32,6 +33,11 @@ nav button:hover,.textbutton:hover,.links :is(a,button):hover {color:#092f13}
 .connections {margin-left:auto;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px 16px}
 .indicator,.comfy-health {font-size:12px;white-space:nowrap}
 .indicator {color:var(--muted)}
+.peer-presence {display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:650}
+.peer-presence::before {content:"";width:8px;height:8px;flex:none;border-radius:50%;background:#73796e}
+.peer-presence[data-state=online] {color:var(--green)}
+.peer-presence[data-state=online]::before {background:#267135}
+.peer-presence[data-state=unknown]::before {background:transparent;border:1px solid currentColor}
 .comfy-health {display:inline-flex;align-items:center;gap:8px;background:#ebeae1;border:1px solid #d9d8ce;border-radius:2em;padding:6px 11px;font-weight:650;color:#535a50}
 .comfy-health::before,.stat::before {content:"";width:8px;height:8px;flex:none;border-radius:50%;background:#73796e}
 .comfy-health[data-state=online] {background:#e6efdf;color:var(--green);border-color:#c6d8bb}
@@ -184,6 +190,7 @@ details.version-row {margin-bottom:0}
   <div class="connections">
     <span class="indicator" id="connection">Connessione al foglio…</span>
     <span class="comfy-health" id="comfyHealth" data-state="unknown" role="status" aria-live="polite" aria-atomic="true" title="In attesa di un controllo dal PC">ComfyUI · stato sconosciuto</span>
+    <span class="peer-presence" id="peerPresence" role="status" aria-atomic="true" hidden></span>
   </div>
  </div>
 </header>
@@ -267,6 +274,31 @@ let durationIsManual = false;
 let comfySample = null;
 let comfyExpiry;
 let receipt = null;
+let peerPresence = null;
+let peerPresenceTimer;
+
+function renderPeerPresence() {
+  clearTimeout(peerPresenceTimer);
+  const label = byId('peerPresence');
+  label.hidden = !peerPresence;
+  if (!peerPresence) return;
+  const {name, online, expiresAt} = peerPresence;
+  const remaining = expiresAt - Date.now();
+  let state = 'unknown';
+  let text = name + ' · presenza da verificare';
+  if (online === false) {
+    state = 'offline';
+    text = name + ' offline';
+  } else if (online === true && remaining > 0) {
+    state = 'online';
+    text = name + ' online';
+    peerPresenceTimer = setTimeout(renderPeerPresence, remaining);
+  }
+  label.dataset.state = state;
+  if (label.textContent !== text) label.textContent = text;
+  label.title = state === 'unknown' ? 'In attesa di un aggiornamento della presenza.'
+    : 'Online se la sua scheda KURA Studio è stata attiva negli ultimi 90 secondi.';
+}
 
 function renderComfyHealth() {
   clearTimeout(comfyExpiry);
@@ -292,7 +324,10 @@ function renderComfyHealth() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) renderComfyHealth();
+  if (!document.hidden) {
+    renderComfyHealth();
+    renderPeerPresence();
+  }
 });
 
 function estimateSrt(text) {
@@ -881,11 +916,19 @@ async function readJobs(){
     }
     byId('connection').textContent='Collegato al foglio';
     comfySample=data.comfy || null;renderComfyHealth();
+    const peer = data.presence;
+    peerPresence = peer && typeof peer.name === 'string' ? {
+      name:peer.name, online:peer.online,
+      expiresAt:lastListRead + Math.min(90000, Math.max(0, Number(peer.remainingMs) || 0))
+    } : null;
+    renderPeerPresence();
     byId('sideError').textContent='';byId('archiveError').textContent='';syncMode();renderLists();
   }catch(err){
     const text=err&&err.message?err.message:'Impossibile leggere il foglio.';
     ready=false;canRelay=false;jobs=[];syncMode();renderLists();
     byId('connection').textContent='Foglio scollegato';
+    if(peerPresence) peerPresence.online = null;
+    renderPeerPresence();
     comfySample={state:'unknown',checkedAt:comfySample?.checkedAt,detail:'Impossibile aggiornare lo stato dal foglio.'};renderComfyHealth();
     byId('sideError').textContent=text;byId('archiveError').textContent=text;
   }

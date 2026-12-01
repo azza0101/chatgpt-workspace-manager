@@ -243,6 +243,36 @@ function setStudioViewPreference(id, kind, enabled) {
   return enabled;
 }
 
+// Match the two participating accounts on the server. Only the colleague's first name reaches the page.
+const KURA_PRESENCE_USERS_ = [
+  {name: 'Giacomo', account: '9lhpbjSWRtQTDoERo6FDS7nvASjCSQLG_zUCPjYnEKo='},
+  {name: 'Kiwi', account: '6hOtaS79VvI_MTuX_x316hYJV09bKfijkmOUZx88kkk='}
+];
+const KURA_PRESENCE_SECONDS_ = 90;
+
+function kuraTeamPresence_() {
+  let peer;
+  try {
+    const email = Session.getActiveUser().getEmail().trim().toLowerCase();
+    const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, email);
+    const account = Utilities.base64EncodeWebSafe(digest);
+    const self = KURA_PRESENCE_USERS_.find(person => person.account === account);
+    if (!self) return null;
+    peer = KURA_PRESENCE_USERS_.find(person => person !== self);
+    const cache = CacheService.getScriptCache();
+    const now = Date.now();
+    const ttlMs = KURA_PRESENCE_SECONDS_ * 1000;
+    const prefix = 'studio.presence.v1.';
+    cache.put(prefix + self.name, String(now + ttlMs), KURA_PRESENCE_SECONDS_);
+    const expiresAt = Number(cache.get(prefix + peer.name));
+    const remainingMs = Math.max(0, Math.min(ttlMs, expiresAt - now)) || 0;
+    return {name: peer.name, online: remainingMs > 0, remainingMs};
+  } catch (_) {
+    // A temporary problem with presence must not interrupt the job list.
+    return peer ? {name: peer.name, online: null, remainingMs: 0} : null;
+  }
+}
+
 function loadStudio(includeViewPreferences) {
   const {sheet, index, width} = kuraTable_(kuraSheetForUser_());
   const journal = readKuraStopLog_(sheet.getParent());
@@ -298,7 +328,7 @@ function loadStudio(includeViewPreferences) {
     catch (_) { viewPreferences = null; }
   }
   return {jobs: jobs.reverse(), viewPreferences: viewPreferences || null, formats: KURA_FORMATS_, promptReady: index.prompt >= 0,
-    comfy: kuraComfyStatus_(sheet.getParent())};
+    comfy: kuraComfyStatus_(sheet.getParent()), presence: kuraTeamPresence_()};
 }
 
 function findKuraRow_(sheet, col, value, unique = false) {
