@@ -51,7 +51,7 @@ function doGet() {
       action + '<small>Codice ' + kuraEscapeHtml_(error.kuraCode + '/' + error.kuraStage) + '</small></main>';
     return HtmlService.createHtmlOutput(html).setTitle(title).addMetaTag('viewport', 'width=device-width, initial-scale=1');
   }
-  return HtmlService.createHtmlOutputFromFile('Studio')
+  return HtmlService.createTemplateFromFile('Studio').evaluate()
     .setTitle('KURA Studio')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
