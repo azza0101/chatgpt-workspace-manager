@@ -1,0 +1,12 @@
+KURA Studio — collegamento al foglio esistente
+
+Destinazione: foglio Google «KURA Studio — Produzione video», scheda Richieste.
+Il pacchetto aggiunge una finestra HTML al foglio. Il programma Windows continua a leggere la coda esistente.
+
+1. Dal browser desktop del proprietario apri il foglio, quindi Estensioni → Apps Script. Usa il progetto di script associato al foglio.
+2. Aggiungi il contenuto di Code.gs in un file script. Aggiungi un file HTML chiamato esattamente Studio e inserisci Studio.html. Preserva tutti i file esistenti. Se il progetto ha già un onOpen, mantienilo e integraci la sola registrazione del menu KURA Studio. Verifica che i nuovi nomi di funzione siano univoci.
+3. Salva e ricarica il foglio sul desktop. Dal menu KURA Studio apri la finestra. Se Google chiede il consenso, verifica con quale account stai operando e i permessi richiesti. Eventuali blocchi dell'amministratore richiedono il suo intervento.
+4. Controlla l'apertura e la lettura dello stato senza inviare lavori di prova. La prima richiesta di produzione con stato «Da elaborare» può avviare il programma già attivo sul PC.
+5. Alla montatrice serve il ruolo Editor sul foglio. Per aprire i video deve anche avere accesso alla cartella privata su Drive. Conserva la condivisione nominativa esistente.
+
+Studio.html si può aprire da solo per un'anteprima grafica. Per leggere o scrivere dati reali va usato dal menu del foglio dopo l'installazione. Il pacchetto non richiede Gemini, una nuova web app pubblicata, un server web o un progetto Google Cloud aggiuntivo.

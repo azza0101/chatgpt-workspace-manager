@@ -1,6 +1,10 @@
 # KURA VIAGGI — Production hub
 Aggiornamento: 29 novembre 2026. Documentazione interna Rambla Studio. Font e materiali cliente non redistribuibili. Drive resta la fonte autorevole; verificare permessi, versioni e stato pubblicazione. Non pubblicare questi link in kura-studio (repo pubblica).
 
+## Produzione video
+
+[Portale KURA Studio · codice, stato e storico tecnico](studio/README.md). Qui si trovano anche i collegamenti al foglio di produzione, ai video su Drive e al server ComfyUI locale.
+
 ## Risorse ufficiali
 - [Drive KURA](https://drive.google.com/drive/folders/1ZRjjG-C9DyF3KXKuinRxNUIc4MCbWVww)
 - [Identità visiva](https://drive.google.com/drive/folders/1cpfwqW6DFjCEhxcpXJ3gQxsZyBexR71l)
