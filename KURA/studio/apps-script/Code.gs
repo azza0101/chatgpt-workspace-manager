@@ -145,9 +145,9 @@ function kuraComfyStatus_(spreadsheet) {
   }
 }
 
-function historicKuraRows_(sheet, index, count, width) {
+function studioSummaryRows_(sheet, index, count, width) {
   const rows = Array.from({length: count}, () => Array(width).fill(''));
-  // Preserve all past version summaries without fetching old prompts, briefs or SRT on each poll.
+  // The lists only need version summaries. Leave creative inputs on the sheet.
   const fields = ['id', 'scene', 'format', 'duration', 'seed', 'parent', 'feedback', 'status',
     'versionId', 'actualSeed', 'video', 'error', 'version', 'retryOf', 'renderStop'];
   const cols = fields.map(key => index[key]).filter(col => col >= 0).sort((a, b) => a - b);
@@ -202,15 +202,24 @@ function kuraRoots_(jobs, byId, predecessor) {
   return roots;
 }
 
+function studioFailureCode_(raw) {
+  const message = String(raw || '').slice(0, 8000);
+  if (/formato (?:video )?non valido|invalid (?:aspect ratio|video format)/i.test(message)) return 'KURA-FORMATO';
+  if (/cuda(?: error:)? out of memory|cuda\.OutOfMemoryError|torch\.OutOfMemoryError/i.test(message)) return 'KURA-VRAM';
+  const unavailable = /connection refused|ECONNREFUSED|WinError 10061|offline|non raggiungibile/i.test(message);
+  if (unavailable && /ComfyUI|(?:localhost|127\.0\.0\.1):8188\b/i.test(message)) return 'KURA-COMFY';
+  if (unavailable && /Kura Studio|(?:localhost|127\.0\.0\.1):7860\b/i.test(message)) return 'KURA-STUDIO';
+  if (/(?:drive.{0,35}(?:upload|caricamento)|(?:upload|caricamento).{0,35}drive)/i.test(message) &&
+      /errore|fallit|impossibile|failed|forbidden|denied|quota|insufficient/i.test(message)) return 'KURA-DRIVE';
+  return 'KURA-LAVORO';
+}
+
 function loadStudio() {
   const {sheet, index, width} = kuraTable_(kuraSheetForUser_());
   const count = Math.max(0, sheet.getLastRow() - 1);
   const jobs = [];
   if (count) {
-    const recent = Math.min(count, 60);
-    const old = count - recent;
-    const history = old ? historicKuraRows_(sheet, index, old, width) : [];
-    const rows = history.concat(sheet.getRange(2 + old, 1, recent, width).getDisplayValues());
+    const rows = studioSummaryRows_(sheet, index, count, width);
     const links = sheet.getRange(2, index.video + 1, count, 1);
     const rich = links.getRichTextValues();
     const formulas = links.getFormulas();
@@ -218,6 +227,9 @@ function loadStudio() {
       const job = {submissionOrder: n + 2};
       Object.keys(index).forEach(key => { job[key] = index[key] >= 0 ? row[index[key]] : ''; });
       if (!job.scene || /^test completato\b/i.test(job.status)) return;
+      if (job.status === 'Errore') job.errorCode = studioFailureCode_(job.error);
+      // Worker messages may contain absolute paths, payloads and credentials.
+      delete job.error;
       job.video = kuraVideoLink_(job.video, rich[n][0], formulas[n][0]);
       const number = /^V?\s*([1-9]\d*)$/i.exec(job.version.trim());
       job.versionNumber = number && Number.isSafeInteger(Number(number[1])) ? Number(number[1]) : null;

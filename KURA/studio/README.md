@@ -1,6 +1,6 @@
 # KURA Studio · Portale video
 
-Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio documenta la distribuzione Google Apps Script **v7** del **1 dicembre 2026**. Le modifiche su Google o sul PC entrano nello storico Git quando qualcuno le registra con un nuovo commit.
+Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio documenta la distribuzione Google Apps Script **v9** del **1 dicembre 2026**. Le modifiche su Google o sul PC entrano nello storico Git quando qualcuno le registra con un nuovo commit.
 
 | Per aprire | Collegamento |
 | --- | --- |
@@ -40,6 +40,7 @@ Da **Lavori** o **Ultimi lavori**, scegli **Crea revisione** accanto a un video 
 | 1 dic 2026 | v5 | Pubblicata sullo stesso `/exec` la spiegazione dello stato di coda prima dell’invio, nella ricevuta e negli elenchi. La GUI indica quando ComfyUI è offline sul PC di produzione e quando manca un segnale recente dal PC. In produzione sono stati osservati il foglio collegato e ComfyUI online. Una prova locale simulata ha verificato i messaggi con ComfyUI offline, online e con segnale scaduto, oltre agli invii di revisione parametrica e creativa. |
 | 1 dic 2026 | v6 | Il portale scrive il rapporto d’aspetto nella colonna **Formato** in formato testo. Prima di passare da **Bozza** a **Da elaborare** rilegge il valore della cella e verifica che corrisponda esattamente alla stringa ricevuta. |
 | 1 dic 2026 | v7 | Sul link di produzione sono stati verificati Brief creativo all’apertura e al ritorno da Lavori, una scheda Test Mela con V2 sopra V1, i link distinti e il primo tentativo fallito sotto V1. |
+| 1 dic 2026 | v8–v9 | Distribuite le schede errore. Nella v9 Copia debug apre sempre il report selezionato. Sull’errore di formato di Giulia a nuoto il rapporto è stato copiato con Ctrl+C e incollato in una bozza vuota, poi ripulita. Verificati il codice KURA-FORMATO e l’ID del tentativo. |
 
 Sul foglio di produzione le due celle delle scene **Test Mela** e **Giulia a nuoto** mostravano `9:16` come orario. Le celle `F3:F4` sono state riscritte e rilette come stringhe `9:16`. La colonna `F2:F` è stata predisposta come testo, conservando il menu dei formati. La durata delle due scene è rimasta di 6 secondi e le righe conservano lo stato di errore del primo tentativo. Il confronto locale con il foglio simulato ha verificato il comportamento della v5 e della v6. La v6 è stata distribuita sullo stesso `/exec`. Il primo render successivo alla correzione, **Test Mela**, è arrivato su Drive.
 
@@ -56,6 +57,12 @@ La colonna **Stop render** consente al watcher di segnalare quando può interrom
 Il 1 dicembre 2026 è stato rilanciato soltanto **Test Mela**. [V1 su Drive](https://drive.google.com/file/d/1CyMUwfRYaSbGWpsJYl4fv8ba75HKgjj0/view?usp=drivesdk) è un MP4 da 576 × 1024, 24 fps, 6,58 s per una durata richiesta di 6 s. La revisione inviata dall’utente è la [V2 su Drive](https://drive.google.com/file/d/1eKS-on3EVE5IyoZokfag4ezwS5l_F5I8/view?usp=drivesdk). Entrambe risultano **Pronto**.
 
 Il [bridge Kura Studio nel ramo v2](https://github.com/azza0101/kura-studio/blob/v2/app/server.py) invia il workflow direttamente a ComfyUI tramite HTTP. Il modello video gira sul PC. Il passaggio creativo GPT, se richiesto, precede la consegna del workflow.
+
+### Errori e Copia debug
+
+Nei lavori in errore la scheda mostra una spiegazione e un’azione suggerita. **Copia debug** prepara un testo che la montatrice può incollare al supporto. La finestra mostra sempre il rapporto già selezionato. Con Ctrl+C, ⌘C o Copia sul telefono lo si può incollare nella conversazione scelta. Il registro originale resta disponibile al proprietario per la diagnosi usando l’ID richiesta.
+
+Per attivare l’arresto dal portale, il MCP locale deve collegare il watcher che è realmente in esecuzione su Windows al modulo in questa cartella. La colonna **Stato** ammette **Interrotta**, da usare con **Stop render** impostato a **Confermato** dopo il riscontro sul PC. Il modulo aggiornato usa l’operazione ComfyUI per annullare un singolo job. [Prompt da incollare al MCP](windows/PROMPT-MCP-STOP.md)
 
 ### Font e illustrazioni della v4
 

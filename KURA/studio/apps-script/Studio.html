@@ -104,6 +104,18 @@ details .field {margin:10px 0 0}
 .attempt-history summary {font-size:12px;font-weight:600}
 .attempt-row {border-left:2px solid var(--line);padding:4px 0 4px 10px;margin-top:6px}
 .attempt-row .version-title {font-size:12px}
+.job-failure {margin:11px 0 8px;padding:12px 13px;background:#fff1e9;border:1px solid #e7bdab;border-left:4px solid #a94c30;border-radius:5px;color:#522e24}
+.job-failure strong {display:block;font-size:14px;line-height:1.4}
+.job-failure .failure-cause {font-size:13px;line-height:1.55;margin:5px 0 9px}
+.debug-controls {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.debug-controls code {font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.025em;color:#734636}
+.debug-copy {padding:5px 9px;background:var(--sheet);border:1px solid #bb8c79;border-radius:4px;color:#673b2c;font-family:inherit;font-size:12px;line-height:1.4;font-weight:650;cursor:pointer}
+.debug-copy:focus-visible,.debug-close:focus-visible {outline:2px solid currentColor;outline-offset:3px}
+.debug-dialog {width:min(440px,calc(100% - 32px));box-sizing:border-box;border:1px solid var(--line);border-radius:7px;padding:22px;background:var(--sheet);color:var(--ink)}
+.debug-dialog::backdrop {background:#19372575}
+.debug-dialog h2 {margin:0;font-size:19px}.debug-dialog p {font-size:14px;line-height:1.5}
+.debug-dialog textarea {display:block;box-sizing:border-box;width:100%;min-height:165px;font:13px/1.55 ui-monospace,monospace;color:var(--ink);padding:10px;resize:vertical}
+.debug-dialog .debug-close {margin-top:12px}
 
 .item-top {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
 .stat {gap:6px;flex-shrink:0;color:var(--muted)}
@@ -194,6 +206,12 @@ details .field {margin:10px 0 0}
     <div><strong id="dispatchTitle" role="status"></strong><p>Hai 8 secondi per annullare. Chiudendo la pagina prima dell’invio annulli la richiesta.</p></div>
     <button id="cancelDispatch" type="button" class="refresh">Annulla invio</button>
   </aside>
+  <dialog id="debugDialog" class="debug-dialog" aria-labelledby="debugTitle" aria-describedby="debugHelp">
+    <h2 id="debugTitle">Copia il debug</h2>
+    <p id="debugHelp">Copia il testo selezionato con Ctrl+C su Windows o ⌘C su Mac. Da telefono, tieni premuto e scegli Copia.</p>
+    <textarea id="debugText" readonly aria-label="Debug del lavoro da copiare" spellcheck="false"></textarea>
+    <button id="closeDebug" type="button" class="refresh debug-close">Chiudi</button>
+  </dialog>
 </main>
 <script>
 'use strict';
@@ -511,6 +529,68 @@ function renderControl(job, kind, section, links, busy) {
     links.append(button);
   }
 }
+const failureDescriptions = new Map([
+  ['KURA-FORMATO', ['Formato non valido', 'Controlla il formato della richiesta. Sono disponibili 9:16, 16:9 e 1:1.']],
+  ['KURA-VRAM', ['Memoria video esaurita', 'La GPU ha esaurito la memoria. Invia il debug a chi gestisce il PC prima di riprovare.']],
+  ['KURA-COMFY', ['ComfyUI irraggiungibile', 'Il PC ha segnalato un problema di connessione a ComfyUI. Controlla l’indicatore prima di riprovare.']],
+  ['KURA-STUDIO', ['Kura Studio irraggiungibile', 'Chiedi a chi gestisce il PC di verificare che Kura Studio sia in esecuzione.']],
+  ['KURA-DRIVE', ['Caricamento su Drive fallito', 'Il video potrebbe essere già sul PC. Invia il debug per verificare il file prima di rilanciare il render.']],
+  ['KURA-LAVORO', ['Il lavoro si è fermato', 'Invia il debug a chi gestisce KURA per verificare questo tentativo nel registro del PC.']]
+]);
+
+function studioDebugText(job, code) {
+  const lines = ['KURA Studio · Debug lavoro', 'Codice: ' + code, 'Stato: Errore'];
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (typeof job.id === 'string' && uuid.test(job.id)) lines.push('ID richiesta: ' + job.id);
+  else if (Number.isSafeInteger(job.submissionOrder) && job.submissionOrder >= 2)
+    lines.push('Riga del registro al controllo: ' + job.submissionOrder);
+  if (typeof job.versionId === 'string' && uuid.test(job.versionId)) lines.push('ID versione: ' + job.versionId);
+  if (Number.isSafeInteger(job.versionNumber) && job.versionNumber > 0) lines.push('Versione: V' + job.versionNumber);
+  if (['9:16','16:9','1:1'].includes(job.format)) lines.push('Formato: ' + job.format);
+  const duration = String(job.duration || '').trim();
+  if (/^\d{1,5}([.,]\d{1,4})?$/.test(duration) && Number(duration.replace(',','.')) > 0)
+    lines.push('Durata richiesta (s): ' + duration);
+  return lines.join('\n');
+}
+
+function selectDebugText(text) {
+  const dialog = byId('debugDialog');
+  const area = byId('debugText');
+  area.value = text;
+  if (!dialog.open) dialog.showModal();
+  area.focus();
+  area.select();
+}
+byId('closeDebug').onclick = () => byId('debugDialog').close();
+byId('debugText').oncopy = event => {
+  // Use the user's native copy gesture and put only this report on the clipboard.
+  if (!event.clipboardData) return;
+  event.clipboardData.setData('text/plain', byId('debugText').value);
+  event.preventDefault();
+};
+
+async function copyJobDebug(text) {
+  selectDebugText(text);
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+  } catch (_) { /* The selected report stays available when the frame blocks clipboard access. */ }
+}
+
+function failureCard(job) {
+  // A previous server may still return free text. Only accept its known format error.
+  const code = failureDescriptions.has(job.errorCode) ? job.errorCode :
+    (job.error === 'Formato non valido' ? 'KURA-FORMATO' : 'KURA-LAVORO');
+  const [title, help] = failureDescriptions.get(code);
+  const card = element('div','job-failure');
+  card.append(element('strong','',title), element('p','failure-cause',help));
+  const controls = element('div','debug-controls');
+  const button = jobButton('Copia debug', () => copyJobDebug(studioDebugText(job,code)));
+  button.className = 'debug-copy';
+  controls.append(element('code','',code),button);
+  card.append(controls);
+  return card;
+}
+
 function jobItem(job,title,attempt=false){
   const section=element('section',attempt?'attempt-row':'version-row');
   const top=element('div','item-top');
@@ -527,7 +607,7 @@ function jobItem(job,title,attempt=false){
   const meta=[job.format||'',job.duration?job.duration+' s':''].filter(Boolean).join('  ·  ');
   if(meta)section.append(element('p','meta',meta));
   if(job.feedback)section.append(element('p','version-feedback',job.feedback));
-  if(job.error)section.append(element('p','error-detail',job.error));
+  if(status==='Errore')section.append(failureCard(job));
   const links=element('div','links');const url=safeDrive(job.video);
   if(url&&status==='Pronto'){
     const a=element('a','','Apri su Drive ↗');
@@ -551,7 +631,9 @@ function jobItem(job,title,attempt=false){
   if (hasId && status === 'Da elaborare') renderControl(job,'withdraw',section,links,busy);
   if (job.renderStop === 'Confermato') {
     section.append(element('p','job-control-note','Arresto confermato dal PC.'));
-  } else if (job.renderStop === 'Richiesto') {
+  } else if (job.renderStop === 'Non eseguito') {
+    section.append(element('p','job-control-note','Il lavoro è terminato prima dello stop.'));
+  } else if (job.renderStop === 'Richiesto' && renderIsActive(job)) {
     section.append(element('p','job-control-note','Stop richiesto · in attesa di conferma dal PC.'));
   } else if (hasId && renderIsActive(job) && job.renderStop === 'Disponibile') {
     renderControl(job,'stop',section,links,busy);
