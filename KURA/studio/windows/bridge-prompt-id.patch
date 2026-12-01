@@ -1,0 +1,12 @@
+diff --git a/app/server.py b/app/server.py
+--- a/app/server.py
++++ b/app/server.py
+@@ -347,7 +347,7 @@
+     JOBS[job_id] = {"prompt_id": data["prompt_id"], "events": [], "done": False, "result": None, "seed": seed, "started_at": started_at}
+     asyncio.create_task(watch(job_id, data["prompt_id"]))
+     asyncio.create_task(watch_history(job_id, data["prompt_id"]))
+-    return web.json_response({"job": job_id, "seed": seed})
++    return web.json_response({"job": job_id, "seed": seed, "prompt_id": data["prompt_id"]})
+ 
+ 
+ async def watch_history(job_id, prompt_id):
