@@ -197,6 +197,11 @@ details.version-row {margin-bottom:0}
 .generation-field summary {cursor:pointer;font-weight:650}
 .generation-field pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;font:inherit;font-size:13px;margin:8px 0;padding:10px;border:1px solid #ded9cf;border-radius:6px;user-select:text}
 .generation-dialog .links {flex-wrap:wrap}
+
+.update-control {display:flex;align-items:center;gap:6px;max-width:100%;font-size:12px}
+.update-control button,.update-control a {background:var(--sheet);color:var(--green);border:1px solid var(--line);border-radius:5px;padding:5px 9px;font:inherit;font-weight:650;text-decoration:none;white-space:nowrap}
+.update-control[data-state=available] button {background:var(--green);color:var(--cream)}
+.update-control span {max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -205,6 +210,7 @@ details.version-row {margin-bottom:0}
   <div class="brand"><span class="brand-logo" role="img" aria-label="KURA Viaggi"></span><span class="brand-name">Studio</span></div>
   <nav aria-label="Area di lavoro"><button type="button" id="navCompose" aria-current="page">Componi</button><button type="button" id="navJobs">Lavori</button><button type="button" id="navInstructions">Stile e istruzioni</button></nav>
   <div class="connections">
+    <div id="updateControl" class="update-control" data-state="offline"><span id="updateStatus" role="status" aria-live="polite">Aggiornamenti…</span><button type="button" id="updateButton" hidden>Aggiorna</button><button type="button" id="updateCheck">Controlla</button><a id="updateReload" target="_top" rel="noopener" hidden>Ricarica</a></div>
     <span class="indicator" id="connection">Connessione al foglio…</span>
     <span class="comfy-health" id="comfyHealth" data-state="unknown" role="status" aria-live="polite" aria-atomic="true" title="In attesa di un controllo dal PC">ComfyUI · stato sconosciuto</span>
     <span class="peer-presence" id="peerPresence" role="status" aria-atomic="true" hidden></span>
@@ -1391,6 +1397,44 @@ byId('jobForm').onsubmit=async event=>{
   }
   finally{sending=false;byId('jobForm').inert=false;syncMode();renderLists();}
 };
+// Poll only a small status record. Never replace a draft by forcing a browser reload.
+let updateBusy=false, updateFirstVersion=null, updateSeen=null;
+async function refreshKuraUpdates() {
+  if(!live||updateBusy)return;
+  updateBusy=true;
+  const status=byId('updateStatus'),button=byId('updateButton'),reload=byId('updateReload');
+  byId('updateCheck').disabled=true;
+  try {
+    const d=await instructionCall('getKuraUpdateStatus');
+    updateSeen=d;
+    if(updateFirstVersion===null&&d.installed)updateFirstVersion=d.installed;
+    const pending=d.requested&&d.requested===d.available;
+    const state=!d.recent?'offline':pending&&d.state==='available'?'requested':d.state;
+    const labels={idle:'Aggiornato',available:'Aggiornamento '+d.available,requested:'In attesa del PC',installing:'Installazione…',installed:'Aggiornato',blocked:'Aggiornamento sospeso',offline:'Installatore offline'};
+    status.textContent=labels[state]||'Aggiornamenti';
+    status.title=d.note||status.textContent;
+    byId('updateControl').dataset.state=state;
+    button.hidden=!(state==='available'&&d.canRequest&&!pending);
+    button.disabled=false;
+    reload.hidden=!(d.reloadUrl&&d.installed&&((updateFirstVersion!==null&&d.installed!==updateFirstVersion)||state==='installed'));
+    if(!reload.hidden)reload.href=d.reloadUrl;
+  }catch(_){status.textContent='Aggiornamenti non disponibili';button.hidden=true;reload.hidden=true;}
+  finally{updateBusy=false;byId('updateCheck').disabled=false;}
+}
+byId('updateCheck').onclick=refreshKuraUpdates;
+byId('updateButton').onclick=async()=>{
+  if(updateBusy||!updateSeen?.canRequest)return;
+  updateBusy=true;
+  byId('updateButton').disabled=true;
+  try {
+    await instructionCall('requestKuraUpdate',updateSeen.available);
+    byId('updateStatus').textContent='Richiesta inviata al PC';
+    byId('updateButton').hidden=true;
+  }catch(_){byId('updateStatus').textContent='Richiesta non confermata';}
+  finally{updateBusy=false;await refreshKuraUpdates();}
+};
+if(live){refreshKuraUpdates();setInterval(()=>{if(!document.hidden)refreshKuraUpdates();},60000);}
+
 renderLists();refresh();
 refreshInstructionSets();
 if(live)setInterval(()=>{
