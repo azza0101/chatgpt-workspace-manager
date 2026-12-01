@@ -110,7 +110,7 @@ function verifyPreferences(app, html, assert) {
       return panels.get(id);
     }
     const view = vm.createContext({
-      byId, element: () => ({empty:true}), familyCard: group => group.id, ready: true,
+      byId, document: {activeElement:null}, element: () => ({empty:true}), familyCard: group => group.id, ready: true,
       jobs: app.loadStudio().jobs, workFilter: 'visible', viewPreferences: {}
     });
     vm.runInContext(between(html,'function groupFamilies(', 'function familyPreferenceButton('), view);

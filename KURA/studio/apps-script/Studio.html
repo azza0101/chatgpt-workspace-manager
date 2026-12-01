@@ -96,12 +96,8 @@ details .field {margin:10px 0 0}
 .refresh:hover {background:#eff1e5}
 .notice,.error-detail {font-size:13px;margin:0 0 9px;overflow-wrap:anywhere}
 .notice:empty {display:none}
-.dispatch-panel {position:fixed;z-index:5;bottom:12px;left:50%;transform:translateX(-50%);width:min(620px,calc(100% - 24px));display:flex;align-items:center;gap:12px;justify-content:space-between;border:1px solid var(--green);border-radius:6px;padding:14px 16px;background:var(--sheet);box-shadow:0 6px 24px #102d2930}
-.dispatch-panel strong {display:block;font-size:15px;overflow-wrap:anywhere;color:var(--green)}
-.dispatch-panel p,.job-control-note {font-size:13px;margin:3px 0}
-.dispatch-panel button {flex:none}
+.job-control-note {font-size:13px;margin:3px 0}
 .links .withdraw {color:var(--error)}
-@media(max-width:440px){.dispatch-panel{align-items:stretch;flex-direction:column;gap:6px}}
 .queue-help {margin:0 0 12px;border-left:3px solid var(--terra);padding:8px 12px;background:#faf0e2;color:#714028;font-size:14px}
 .stat[data-queued-status] {flex-shrink:1;overflow-wrap:anywhere}
 .stat.waiting::before {background:#a87016}
@@ -118,6 +114,14 @@ details .field {margin:10px 0 0}
 .job-filters button[aria-pressed=true] {background:var(--green);border-color:var(--green);color:var(--sheet)}
 @media(pointer:coarse){.family-actions button{min-width:44px;min-height:44px}}
 .version-row {padding:10px 12px;margin-top:7px;border:1px solid var(--line);border-radius:5px}
+details.version-row {margin-bottom:0}
+.version-disclosure {display:flex;align-items:center;gap:8px;min-height:40px;margin:-9px -8px;padding:6px 8px;list-style:none;border-radius:4px}
+.version-disclosure::-webkit-details-marker {display:none}
+.version-disclosure::before {content:"";width:7px;height:7px;flex:none;border-right:2px solid var(--green);border-bottom:2px solid var(--green);transform:rotate(-45deg)}
+.version-row[open]>.version-disclosure::before {transform:rotate(45deg)}
+.version-row[open]>.version-disclosure {margin-bottom:2px}
+.version-disclosure .stat {margin-inline-start:auto}
+.version-disclosure:hover {background:#f2f1e6}
 .version-title {font-size:14px;margin:0;color:var(--ink)}
 .version-feedback {font-size:13px;margin:5px 0;white-space:pre-line;overflow-wrap:anywhere}
 .attempt-history {margin:8px 0 0;padding:4px 0 0}
@@ -230,10 +234,6 @@ details .field {margin:10px 0 0}
     <aside class="card side"><div class="cardhead"><h2>Ultimi lavori</h2><button type="button" class="refresh" id="refreshSide">Aggiorna</button></div><p id="sideError" class="notice error" role="status"></p><p id="sideAction" class="notice" role="status"></p><div id="sideList"></div><button class="textbutton more" id="allJobs" type="button" hidden>Tutti i lavori</button></aside>
   </div>
   <section id="archive" class="card archive" hidden><div class="cardhead"><h2>Versioni recenti</h2><button type="button" class="refresh" id="refreshJobs">Aggiorna</button></div><div class="job-filters" role="group" aria-label="Filtra i lavori"><button type="button" data-work-filter="visible" aria-pressed="true">Tutti</button><button type="button" data-work-filter="favorite" aria-pressed="false">Preferiti</button><button type="button" data-work-filter="hidden" aria-pressed="false">Nascosti</button></div><p id="archiveError" class="notice error" role="status"></p><p id="archiveAction" class="notice" role="status"></p><div id="jobList"></div></section>
-  <aside id="dispatchPanel" class="dispatch-panel" aria-label="Annulla prima dell’invio" hidden>
-    <div><strong id="dispatchTitle" role="status"></strong><p>Hai 8 secondi per annullare. Chiudendo la pagina prima dell’invio annulli la richiesta.</p></div>
-    <button id="cancelDispatch" type="button" class="refresh">Annulla invio</button>
-  </aside>
   <dialog id="debugDialog" class="debug-dialog" aria-labelledby="debugTitle" aria-describedby="debugHelp">
     <h2 id="debugTitle">Copia il debug</h2>
     <p id="debugHelp">Copia il testo selezionato con Ctrl+C su Windows o ⌘C su Mac. Da telefono, tieni premuto e scegli Copia.</p>
@@ -251,9 +251,9 @@ let ready = false;
 let canRelay = false;
 let sending = false;
 let loading = null;
-let dispatchGrace = null;
 let confirmation = {};
 const openAttempts = new Set();
+const openVersions = new Set();
 let workFilter = 'visible';
 let viewPreferencesReady = false;
 const viewPreferences = {favorite:new Set(), hidden:new Set()};
@@ -433,29 +433,6 @@ function serverSend(data){
   if(!live) return Promise.reject(new Error(openAppMessage));
   return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).submitStudio(data));
 }
-function waitBeforeDispatch(scene) {
-  if (dispatchGrace) return Promise.resolve(false);
-  return new Promise(resolve => {
-    dispatchGrace = {resolve, timer: setTimeout(() => finishDispatch(true), 8000)};
-    byId('dispatchTitle').textContent = 'Invio in attesa · ' + scene;
-    byId('dispatchPanel').hidden = false;
-    syncMode();
-    renderLists();
-    byId('cancelDispatch').focus({preventScroll:true});
-  });
-}
-function finishDispatch(proceed) {
-  if (!dispatchGrace) return;
-  const {resolve, timer} = dispatchGrace;
-  clearTimeout(timer);
-  dispatchGrace = null;
-  byId('dispatchPanel').hidden = true;
-  syncMode();
-  renderLists();
-  resolve(proceed);
-}
-byId('cancelDispatch').onclick = () => finishDispatch(false);
-window.addEventListener('pagehide', () => finishDispatch(false));
 function setView(view){
   activeView=view;
   const archive=view==='archive';
@@ -473,7 +450,7 @@ function syncMode(){
   byId('modeBadge').textContent=revision?'Revisione':mode==='relay'?'Zero GPT':'Usa GPT';
   byId('formTitle').textContent=revision?'Parametri della versione':'Dettagli scena';
   byId('submitJob').textContent=sending?'Invio…':revision?'Invia revisione':'Invia alla coda';
-  byId('submitJob').disabled=sending||Boolean(dispatchGrace)||!ready||(!revision&&mode==='relay'&&!canRelay);
+  byId('submitJob').disabled=sending||!ready||(!revision&&mode==='relay'&&!canRelay);
 }
 function queueNote() {
   const signal = byId('comfyHealth').dataset.signal;
@@ -540,7 +517,6 @@ function jobButton(label, handler, disabled=false) {
   return button;
 }
 function confirmJobAction(job, kind='') {
-  if (dispatchGrace) return;
   confirmation = {id:job.id, kind};
   renderLists();
   const list = byId(activeView === 'archive' ? 'jobList' : 'sideList');
@@ -556,20 +532,14 @@ function canRunAction(job, kind) {
   return kind === 'stop' && renderIsActive(job) && ['Richiedibile', 'Disponibile'].includes(job.renderStop);
 }
 async function changeJob(job, kind) {
-  if (!ready || dispatchGrace || pendingJobActions.has(job.id)) return;
+  if (!ready || pendingJobActions.has(job.id)) return;
   const current = jobs.find(item => item.id === job.id);
   if (!current || !canRunAction(current,kind)) return;
   pendingJobActions.add(job.id);
   confirmation = {};
   actionNotice(kind === 'stop' ? 'Invio della richiesta di stop per «' + job.scene + '»…' : '');
   renderLists();
-  let contactedServer = false;
   try {
-    if (kind === 'retry' && !await waitBeforeDispatch(job.scene)) {
-      actionNotice('Nuovo tentativo annullato per «' + job.scene + '».');
-      return;
-    }
-    contactedServer = true;
     const result = await new Promise((ok,fail) => {
       const server = google.script.run.withSuccessHandler(ok).withFailureHandler(fail);
       if (kind === 'retry') server.retryStudio(job.id);
@@ -602,10 +572,8 @@ async function changeJob(job, kind) {
     actionNotice(err?.message || 'Operazione interrotta. Aggiorna per verificare lo stato.',true);
   } finally {
     // A read started before the write can still contain the old status.
-    if (contactedServer) {
-      if (loading) await loading;
-      await refresh();
-    }
+    if (loading) await loading;
+    await refresh();
     pendingJobActions.delete(job.id);
     renderLists();
   }
@@ -690,10 +658,20 @@ function failureCard(job) {
   return card;
 }
 
-function jobItem(job,title,attempt=false){
-  const section=element('section',attempt?'attempt-row':'version-row');
-  const top=element('div','item-top');
-  top.append(element(attempt?'strong':'h4','version-title',title));
+function jobItem(job,title,attempt=false,foldKey=null){
+  const foldable = foldKey !== null;
+  const section = element(foldable ? 'details' : 'section', attempt ? 'attempt-row' : 'version-row');
+  const top = element(foldable ? 'summary' : 'div', foldable ? 'version-disclosure' : 'item-top');
+  if (foldable) {
+    top.dataset.versionKey = foldKey;
+    section.open = openVersions.has(foldKey);
+    section.ontoggle = () => {
+      if (!section.isConnected) return;
+      if (section.open) openVersions.add(foldKey);
+      else openVersions.delete(foldKey);
+    };
+  }
+  top.append(element(foldable || attempt ? 'strong' : 'h4','version-title',title));
   const status=String(job.status||'Bozza');
   const cls=status==='Pronto'?'done':status==='Errore'?'bad':renderIsActive(job)||/lavorazione|Caricamento/i.test(status)?'run':'';
   const note = queueNote();
@@ -722,7 +700,7 @@ function jobItem(job,title,attempt=false){
   const id = job.id;
   const hasId = typeof id === 'string' && id.length > 0 && id.length <= 200 && id === id.trim()
     && !/[\x00-\x1f\x7f]/.test(id);
-  const busy = pendingJobActions.has(id) || Boolean(dispatchGrace);
+  const busy = pendingJobActions.has(id);
   if (hasId && status === 'Errore') {
     if (job.retriedBy) section.append(element('p','meta','È già stato creato un nuovo tentativo.'));
     else links.append(jobButton('Riprova', () => changeJob(job,'retry'),busy || sending));
@@ -833,17 +811,16 @@ function familyCard(family,listId) {
   const versions = [...family.versions.values()];
   const weight = v => v.number ?? (v.revision ? Number.MAX_SAFE_INTEGER : 0);
   versions.sort((a,b)=>weight(b)-weight(a)||b.order-a.order);
-  versions.forEach(version => {
+  versions.forEach((version, index) => {
     const rows = version.entries.sort((a,b)=>b.order-a.order).map(e=>e.job);
     // An incomplete retry draft is recoverable from its source error.
     const head = rows.find(job=>job.status!=='Bozza') || rows[0];
     const title = version.number ? 'V'+version.number : head.version || (version.revision?'Revisione':'Richiesta');
-    const section = jobItem(head,title);
+    const stateKey = JSON.stringify([listId, family.id, version.id].map(String));
+    const section = jobItem(head,title,false,index === 0 ? null : stateKey);
     const past = rows.filter(job=>job!==head);
     if (past.length) {
       const history = element('details','attempt-history');
-      const key = [listId, family.id, version.id].map(String);
-      const stateKey = JSON.stringify(key);
       history.open = openAttempts.has(stateKey);
       history.ontoggle = () => {
         if (!history.isConnected) return;
@@ -859,6 +836,7 @@ function familyCard(family,listId) {
   return card;
 }
 function renderLists(){
+  const focusedKey = document.activeElement?.dataset?.versionKey;
   const families=groupFamilies(jobs);
   const visible=families.filter(family=>!viewPreferences.hidden.has(family.id));
   const archive=workFilter==='hidden' ? families.filter(family=>viewPreferences.hidden.has(family.id))
@@ -875,10 +853,14 @@ function renderLists(){
       panel.append(element('p','empty',text));
     }
   }
+  if (focusedKey) {
+    const header = Array.from(document.querySelectorAll('summary[data-version-key]'))
+      .find(summary => summary.dataset.versionKey === focusedKey);
+    header?.focus({preventScroll:true});
+  }
   byId('allJobs').hidden=visible.length<=4 && !viewPreferences.hidden.size && !viewPreferences.favorite.size;
 }
 function refresh(){
-  if(dispatchGrace) return Promise.resolve();
   if(!loading) loading=readJobs().finally(()=>{loading=null;});
   return loading;
 }
@@ -926,7 +908,7 @@ byId('refreshSide').onclick=byId('refreshJobs').onclick=refresh;
 byId('modeRelay').onclick=()=>{if(canRelay&&!revision){mode='relay';syncMode();}};byId('modeBrief').onclick=()=>{mode='brief';syncMode();};
 byId('resetRevision').onclick=()=>{if(!sending){resetForm();message('');}};
 byId('jobForm').onsubmit=async event=>{
-  event.preventDefault();if(!ready||sending||dispatchGrace)return;
+  event.preventDefault();if(!ready||sending)return;
   const val=id=>byId(id).value.trim();
   if(!val('scene')||(!revision&&!val(mode==='relay'?'prompt':'brief'))){message('Completa il nome e il contenuto della scena.',true);return;}
   if(!revision&&val('reference')&&!safeDrive(val('reference'))){message('Usa un link HTTPS a un file su Google Drive.',true);return;}
@@ -934,17 +916,12 @@ byId('jobForm').onsubmit=async event=>{
   const data={id:requestId,scene:val('scene'),format:val('format'),duration:val('duration'),seed:val('seed'),parent:revision?revision.versionId:'',feedback:revision?val('feedback'):'',brief:!revision&&mode==='brief'?val('brief'):'',prompt:!revision&&mode==='relay'?val('prompt'):'',srt:revision?'':val('srt'),reference:revision?'':val('reference')};
   sending=true;byId('jobForm').inert=true;syncMode();message('');
   try{
-    if (!await waitBeforeDispatch(data.scene)) {
-      const text = 'Invio annullato. I dati della scena sono ancora nel modulo.';
-      message(text);
-      actionNotice(text);
-      return;
-    }
     const result=await serverSend(data);
     resetForm(activeView);message('');
     receipt = {id: result.id || data.id, status: result.status || 'Da elaborare'};
     renderQueueFeedback();
     if(activeView==='archive') actionNotice('Richiesta ricevuta per «' + data.scene + '».');
+    if(loading) await loading;
     await refresh();
   }catch(err){
     const text=err&&err.message?err.message:'Invio interrotto. Riprova con gli stessi dati.';
@@ -954,7 +931,7 @@ byId('jobForm').onsubmit=async event=>{
 };
 renderLists();refresh();
 if(live)setInterval(()=>{
-  if(document.hidden || sending || loading || dispatchGrace) return;
+  if(document.hidden || sending || loading) return;
   const waiting = jobs.some(job => job.status === 'Da elaborare' || renderIsActive(job));
   if(Date.now() - lastListRead >= (waiting ? 5000 : 30000)) refresh();
 }, 2500);
