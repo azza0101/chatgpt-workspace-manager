@@ -71,18 +71,30 @@ function verifyControls(app, html, assert) {
 }
 
 function verifyPreferences(app, html, assert) {
-  let account = 'montatrice';
-  const accounts = new Map();
-  app.PropertiesService = {getUserProperties() {
-    if (!accounts.has(account)) accounts.set(account, new Map());
-    const properties = accounts.get(account);
+  let account = 'montatrice', locked = false;
+  const accounts = new Map(), shared = new Map();
+  const previousLock = app.LockService;
+  app.LockService = {getScriptLock: () => ({
+    waitLock() { assert.equal(locked,false); locked=true; },
+    releaseLock() { assert.equal(locked,true); locked=false; }
+  })};
+  function properties(map) {
     return {
-      getProperties: () => Object.fromEntries(properties),
-      setProperty: (key, value) => properties.set(key, value),
-      deleteProperty: key => properties.delete(key)
+      getProperties: () => Object.fromEntries(map),
+      getProperty: key => map.get(key) ?? null,
+      setProperty(key,value) { assert.equal(locked,true,'Scrittura non protetta dal lock'); map.set(key,value); },
+      setProperties(values, destructive) {
+        assert.equal(locked,true);
+        assert.equal(destructive,false);
+        for (const [key,value] of Object.entries(values)) map.set(key,value);
+      }
     };
-  }};
-
+  }
+  function userMap(name) {
+    if (!accounts.has(name)) accounts.set(name,new Map());
+    return accounts.get(name);
+  }
+  app.PropertiesService = {getUserProperties:() => properties(userMap(account)),getScriptProperties:() => properties(shared)};
   const {sheet, index, width} = app.kuraTable_(app.kuraSheetForUser_());
   const original = sheet.getRange(1, 1, sheet.getLastRow(), width);
   const ids = original.getDisplayValues().slice(1, 3).map(row => row[index.id]);
@@ -93,13 +105,25 @@ function verifyPreferences(app, html, assert) {
   link.setValue(existingVideo);
   try {
     const snapshot = original.getDisplayValues();
-    const read = () => JSON.parse(JSON.stringify(app.loadStudio(true).viewPreferences));
-    const empty = {favorite:[], hidden:[]};
-    assert.deepEqual(read(), empty);
-    app.setStudioViewPreference(familyA, 'favorite', true);
+    const read = (initial = true) => {
+      const result = JSON.parse(JSON.stringify(app.loadStudio(initial ? true : 'shared').viewPreferences));
+      result.favorite.sort();
+      result.hidden.sort();
+      return result;
+    };
+    const old = 'studio.view.v1.', team = 'studio.team.view.v1.';
+    userMap('montatrice').set(old+'favorite.'+familyA,'1');
+    userMap('proprietario').set(old+'favorite.'+familyA,'1');
+    userMap('proprietario').set(old+'favorite.'+familyB,'1');
+    userMap('proprietario').set(old+'hidden.'+familyB,'1');
+    userMap('proprietario').set(old+'hidden.'+familyB+'.bad','1');
+    shared.set('another.setting','preserved');
+    assert.deepEqual(read(), {favorite:[familyA],hidden:[]});
+    assert.equal(userMap('montatrice').get(old+'favorite.'+familyA),'1');
+    assert.equal(shared.get('another.setting'),'preserved');
     app.setStudioViewPreference(familyA, 'hidden', true);
     app.setStudioViewPreference(familyA, 'hidden', true);
-    assert.deepEqual(read(), {favorite:[familyA], hidden:[familyA]});
+    assert.deepEqual(read(false), {favorite:[familyA], hidden:[familyA]});
 
     const panels = new Map();
     function byId(id) {
@@ -128,27 +152,65 @@ function verifyPreferences(app, html, assert) {
     assertLists('hidden', [familyB], [familyA]);
     assertLists('favorite', [familyB], []);
 
+    // A later first visit imports old choices only where the team has never taken a decision.
+    app.setStudioViewPreference(familyA,'favorite',false);
+    assert.equal(shared.get(team+'favorite.'+familyA),'0');
     account = 'proprietario';
-    assert.deepEqual(read(), empty);
-    assertLists('visible', ids, ids);
-    app.setStudioViewPreference(familyB, 'favorite', true);
-    assertLists('favorite', ids, [familyB]);
+    assert.deepEqual(read(), {favorite:[familyB],hidden:[familyA,familyB].sort()});
+    assert.ok(!shared.has(team+'hidden.'+familyB+'.bad'));
+    assertLists('visible', [], []);
+    app.setStudioViewPreference(familyA,'hidden',false);
+    app.setStudioViewPreference(familyB,'hidden',false);
+    assertLists('visible',ids,ids);
+    assertLists('favorite',ids,[familyB]);
     account = 'montatrice';
-    app.setStudioViewPreference(familyA, 'hidden', false);
-    assertLists('visible', ids, ids);
-    assertLists('favorite', ids, [familyA]);
-    app.setStudioViewPreference(familyA, 'favorite', false);
-    assert.deepEqual(read(), empty);
+    assert.deepEqual(read(false),{favorite:[familyB],hidden:[]});
+    app.setStudioViewPreference(familyB,'favorite',false);
     account = 'proprietario';
-    assert.deepEqual(read(), {favorite:[familyB], hidden:[]});
+    assert.deepEqual(read(false),{favorite:[],hidden:[]});
+    assert.deepEqual(read(),{favorite:[],hidden:[]});
+    assert.equal(userMap(account).get(old+'favorite.'+familyB),'1');
+    assert.throws(() => app.setStudioViewPreference('invalid','favorite',true),/non valida/);
+    assert.throws(() => app.setStudioViewPreference('00000000-0000-4000-8000-000000000300','hidden',true),/non trovata/i);
+    assert.equal(shared.get('another.setting'),'preserved');
     assert.deepEqual(original.getDisplayValues(), snapshot);
     assert.equal(link.getDisplayValue(), existingVideo);
   } finally {
     link.setValue(oldLink);
+    app.LockService = previousLock;
   }
 }
 
-module.exports = function verify(app, html, assert) {
+async function verifySharedRefresh(html, assert) {
+  let returnRead, returnWrite;
+  const payload = preferences => ({jobs:[],formats:[],promptReady:true,viewPreferences:preferences});
+  const ui = vm.createContext({
+    ready:true, savingPreferences:new Set(), viewPreferences:{favorite:new Set(),hidden:new Set()},
+    viewPreferencesReady:true,viewPreferencesGeneration:0,activeView:'compose',lastListRead:0,
+    workFilter:'visible', mode:'brief',jobs:[],canRelay:true,revision:null,comfySample:null,peerPresence:null,
+    serverLoad:() => new Promise(ok => {returnRead=ok;}),
+    google:{script:{run:{withSuccessHandler(fn) {returnWrite=fn;return this;},withFailureHandler(){return this;},setStudioViewPreference(){}}}},
+    byId:() => ({}),syncMode(){},actionNotice(){},renderLists(){},renderPeerPresence(){},renderComfyHealth(){},
+    document:{activeElement:{},body:{}}
+  });
+  vm.runInContext(between(html,'async function changeFamilyPreference(', 'function familyCard('),ui);
+  vm.runInContext(between(html,'async function readJobs()', "document.querySelectorAll('[data-work-filter]"),ui);
+  const first = ui.readJobs(), click = ui.changeFamilyPreference({id:'a',name:'A'},'favorite');
+  returnWrite();
+  await click;
+  returnRead(payload({favorite:[],hidden:[]}));
+  await first;
+  assert.deepEqual([...ui.viewPreferences.favorite],['a']);
+  const next=ui.readJobs();
+  returnRead(payload({favorite:['b'],hidden:['a']}));
+  await next;
+  assert.deepEqual([...ui.viewPreferences.favorite],['b']);
+  assert.deepEqual([...ui.viewPreferences.hidden],['a']);
+  assert.match(html,/loadStudio\(viewPreferencesReady \? 'shared' : true\)/);
+}
+
+module.exports = async function verify(app, html, assert) {
   verifyControls(app, html, assert);
   verifyPreferences(app, html, assert);
+  await verifySharedRefresh(html, assert);
 };

@@ -1,0 +1,20 @@
+{
+  "interface": {
+    "capabilities": [],
+    "category": "Productivity",
+    "defaultPrompt": "Leggi questi SRT e il contesto, prepara il piano generale e sviluppa una scena alla volta in tre versioni copiabili, ciascuna preceduta da una breve descrizione pratica. Completata e verificata la prima, passa alla seconda e cos\u00ec via. Mantieni Giulia protagonista e il cast coerente nelle ricomparse: ",
+    "developerName": "Giacomo Spaconi",
+    "displayName": "KURA - Micro Scene OMNI v2",
+    "longDescription": "Pianifica SRT KURA anche multipli e sviluppa una scena alla volta in tre varianti copiabili, con Giulia protagonista e cast coerente.",
+    "shortDescription": "Da KURA a FastH3 OmniRef"
+  },
+  "name": "kura-micro-scene-omni-v2",
+  "version": "2.5.7",
+  "description": "Pianifica SRT KURA anche multipli e sviluppa una scena alla volta in tre varianti copiabili, con Giulia protagonista e cast coerente.",
+  "author": {
+    "name": "Giacomo Spaconi",
+    "email": "g.spaconi@gmail.com"
+  },
+  "keywords": [],
+  "skills": "./skills"
+}

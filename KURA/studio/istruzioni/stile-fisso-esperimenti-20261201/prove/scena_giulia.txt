@@ -1,0 +1,5 @@
+GLOBAL
+<Picture 1> is the character reference for Giulia. Giulia is <Subject 1>; preserve her illustrated face, long dark curly hair, octagonal glasses, clothes and colours from <Picture 1>. A coastal path, turquoise sea and a few green palm shapes create the scene.
+
+EVENT 0.00-2.50 | SHOT 1, medium-wide view. Flat paper pieces slide into place to assemble the seaside path, sea and palms. Giulia steps onto the path holding a folded map. SFX: paper rustle and gentle waves.
+EVENT 2.50-5.00 | INSTANT HARD CUT to SHOT 2, close-up. Giulia looks up from the map, smiles warmly and gives a small wave toward the camera. SFX: soft paper rustle and waves.

@@ -12,6 +12,7 @@ import requests
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
 
+import instruction_sets as sets
 from sheets_queue import HEADERS,accept_rows,derive_revision,effective_inputs,ensure_schema,rows_from_values,validate_relay
 from studio_form import take_submission
 from delivery import DeliveryJournal
@@ -117,8 +118,20 @@ class StudioGateway:
             valueInputOption='RAW',insertDataOption='OVERWRITE',body={'values':[values]}).execute()
 
 def read_rows(sheets):
-    result=sheets.spreadsheets().values().get(spreadsheetId=SPREADSHEET,range="'Richieste'!A2:Q1000",valueRenderOption='UNFORMATTED_VALUE').execute()
-    return rows_from_values(result.get('values',[]))
+    result=sheets.spreadsheets().values().get(spreadsheetId=SPREADSHEET,range="'Richieste'",valueRenderOption='UNFORMATTED_VALUE').execute()
+    data=result.get('values',[])
+    if not data:
+        raise ValueError('Intestazioni Richieste non disponibili')
+    return rows_from_values(data[1:], data[0])
+
+def catalog_rows(sheets, revision_id):
+    source=sheets.spreadsheets().values()
+    # Read in one response so a sheet sort cannot pair metadata from one row
+    # with instruction chunks from another. Only called when accepting a new ID.
+    rows=source.get(spreadsheetId=SPREADSHEET,range="'Istruzioni'",valueRenderOption='UNFORMATTED_VALUE').execute().get('values',[])
+    if not rows or rows[0][:5] != sets.CATALOG_HEADER:
+        raise sets.InstructionError(sets.ERR_SNAPSHOT)
+    return [row for row in rows[1:] if row and row[0] == revision_id]
 
 def write_cells(sheets,row_number,start,values):
     end=chr(ord(start)+len(values)-1)
@@ -136,7 +149,9 @@ def metadata_row(sheets,metadata_id):
     found=sheets.spreadsheets().values().batchGetByDataFilter(spreadsheetId=SPREADSHEET,body=body).execute().get('valueRanges',[])
     if len(found)!=1: raise RuntimeError('Riga della richiesta non disponibile')
     values=found[0].get('valueRange',{}).get('values',[])
-    return rows_from_values(values or [[]])[0][1]
+    header=sheets.spreadsheets().values().get(spreadsheetId=SPREADSHEET,range="'Richieste'!1:1",
+        valueRenderOption='UNFORMATTED_VALUE').execute().get('values',[])
+    return rows_from_values(values or [[]], header[0] if header else [])[0][1]
 
 def metadata_for_row(sheets,n,rid,expected):
     body={'dataFilters':[{'developerMetadataLookup':{'metadataKey':METADATA_KEY,'metadataValue':rid,'visibility':'DOCUMENT'}}]}
@@ -304,13 +319,54 @@ def first_options(snapshot):
         else: raise ValueError('Seed non valido')
     return changes
 
+def claim_selected_queue(sheets, rid):
+    # Use the UUID embedded by the portal in K. A sort cannot change which
+    # request wins against the portal's exact-cell withdrawal.
+    queued=sets.queued(rid)
+    marker='In lavorazione · '+rid
+    rows=[row for _,row in read_rows(sheets)]
+    target=[row for row in rows if row['ID richiesta']==rid]
+    if len(target)!=1 or any(row['Stato'] in (queued,marker) and row['ID richiesta']!=rid for row in rows):
+        return 'defer'
+    status=target[0]['Stato']
+    if status=='Ritirata': return 'withdrawn'
+    if status==marker: return 'claimed'
+    if status!=queued: return 'defer'
+    request={'findReplace':{'find':queued,'replacement':marker,'matchCase':True,
+             'matchEntireCell':True,'searchByRegex':False,
+             'range':{'sheetId':SHEET_ID,'startColumnIndex':10,'endColumnIndex':11}}}
+    reply=sheets.spreadsheets().batchUpdate(spreadsheetId=SPREADSHEET,body={'requests':[request]}).execute()
+    changed=reply['replies'][0]['findReplace'].get('occurrencesChanged',0)
+    actual=find_row(sheets,rid)[1]['Stato']
+    if actual=='Ritirata': return 'withdrawn'
+    return 'claimed' if changed==1 and actual==marker else 'defer'
+
+
 def execute_request(db,sheets,drive,worker,rid,render_stop=None,journal=None):
     record=db.execute('SELECT parent_id,input_json,scene,version,job_key,state FROM sheet_requests WHERE request_id=?',(rid,)).fetchone()
     if not record or record[5]!='pending': return
     parent,snap_json,scene,version,key,_=record
     snap=json.loads(snap_json)
     prior=None
+    if sets.COLUMN in snap:
+        reserved=db.execute("SELECT 1 FROM jobs WHERE tab_id=? AND state='pending'",(key,)).fetchone()
+        claim=claim_selected_queue(sheets,rid)
+        if claim=='defer' and reserved and find_row(sheets,rid)[1]['Stato']=='In lavorazione':
+            claim='claimed'
+        if claim=='withdrawn':
+            with db:
+                db.execute("UPDATE sheet_requests SET state='withdrawn' WHERE request_id=? AND state='pending'",(rid,))
+        if claim!='claimed': return
     try:
+        selected=sets.read_snapshot(db,rid)
+        if sets.COLUMN in snap and not selected:
+            raise sets.InstructionError(sets.ERR_SNAPSHOT)
+        if selected and selected.mode == 'creative' and selected.meta['format'] != 'relay':
+            raise sets.InstructionError(sets.ERR_FORMAT)
+        if selected and selected.mode == 'creative':
+            if re.search(r'(?mi)^\s*EVENT\b', selected.style):
+                raise sets.InstructionError(sets.ERR_STYLE)
+            worker.selected_planner.check_preparer(worker.HERE/'kura_prompt.py')
         if parent:
             previous=db.execute('SELECT input_json,job_key FROM sheet_requests WHERE version_id=? AND state=\'done\'',(parent,)).fetchone()
             if not previous: raise ValueError('Versione di partenza non disponibile')
@@ -320,38 +376,58 @@ def execute_request(db,sheets,drive,worker,rid,render_stop=None,journal=None):
             if not job or not job[0] or not job[2]: raise ValueError('Prompt o parametri precedenti non disponibili')
             prior={'prompt':job[0],'seed':job[1],'config':json.loads(job[2])}
             kind,changes=derive_revision(previous_input,current_input)
-            brief='rigenera con gli stessi parametri' if kind=='parametric' else (snap['Feedback'] or current_input['Brief'])
-            if kind=='creative' and current_input['Brief']!=previous_input['Brief'] and snap['Feedback']:
-                brief+='\nBRIEF AGGIORNATO:\n'+current_input['Brief']
-            if kind=='creative' and current_input['SRT']!=previous_input['SRT']:
-                brief+='\nSRT AGGIORNATO:\n'+current_input['SRT']
+            if selected:
+                if selected.mode == 'inherited' and kind != 'parametric':
+                    raise sets.InstructionError(sets.ERR_MODE)
+                if selected.mode == 'creative':
+                    kind='creative'
+                previous_scene=db.execute('SELECT scene_prompt FROM kura_request_instructions_v1 WHERE request_id=?',
+                                          (parent,)).fetchone()
+                if previous_scene and previous_scene[0]:
+                    prior['scene_prompt']=previous_scene[0]
+            if selected and selected.mode=='creative':
+                brief=('BRIEF DELLA SCENA:\n'+current_input['Brief']+'\nSRT DELLA SCENA:\n'+current_input['SRT']+
+                       '\nMODIFICHE RICHIESTE:\n'+(snap['Feedback'] or 'Rigenera con le istruzioni selezionate.'))
+            else:
+                brief='rigenera con gli stessi parametri' if kind=='parametric' else (snap['Feedback'] or current_input['Brief'])
+                if kind=='creative' and current_input['Brief']!=previous_input['Brief'] and snap['Feedback']:
+                    brief+='\nBRIEF AGGIORNATO:\n'+current_input['Brief']
+                if kind=='creative' and current_input['SRT']!=previous_input['SRT']:
+                    brief+='\nSRT AGGIORNATO:\n'+current_input['SRT']
         else:
             kind='generation';changes=first_options(snap)
             brief=snap['Brief']+('\n\nSRT:\n'+snap['SRT'] if snap['SRT'].strip() else '')
-        ready_prompt=snap.get('Prompt già pronto','').strip()
-        if not ready_prompt and not parent and re.match(r'^GLOBAL(?:\s|:|\||$)',snap['Brief'].lstrip(),re.I):
+        if selected and selected.mode == 'inherited':
+            sets.validate_relay_scene(prior['prompt'],validate_relay)
+        supplied=snap.get('Prompt già pronto','')
+        ready_prompt=supplied if selected and selected.mode=='provided' else supplied.strip()
+        if not selected and not ready_prompt and not parent and re.match(r'^GLOBAL(?:\s|:|\||$)',snap['Brief'].lstrip(),re.I):
             ready_prompt=snap['Brief'].strip()
         if ready_prompt:
-            relay_duration=validate_relay(ready_prompt)
+            relay_duration=sets.validate_relay_scene(ready_prompt, validate_relay) if selected else validate_relay(ready_prompt)
             if not changes.get('duration_seconds') and not parent: changes['duration_seconds']=relay_duration
             brief=ready_prompt
             if parent: kind='creative'
+            if selected: kind='provided'
         else: ready_prompt=None
         metadata={'action':'modify' if parent else 'generate',**changes}
         request=brief+'\n[KURA-OPZIONI] '+json.dumps(metadata,ensure_ascii=False)
         with db:
+            claimed=db.execute("UPDATE sheet_requests SET state='running',kind=? WHERE request_id=? AND state='pending'",(kind,rid))
+            if not claimed.rowcount: return
             db.execute("INSERT OR IGNORE INTO jobs(tab_id,title,brief,state) VALUES(?,?,?,'pending')",(key,scene,request))
-            db.execute("UPDATE sheet_requests SET state='running',kind=? WHERE request_id=?",(kind,rid))
         sync_status(db,sheets,rid,'In lavorazione')
-        if snap['Reference Drive'].strip() and (not parent or kind=='creative' and snap['Reference Drive']!=previous_input['Reference Drive']):
+        if snap['Reference Drive'].strip() and (not parent or kind in ('creative','provided') and snap['Reference Drive']!=previous_input['Reference Drive']):
             worker.ensure_studio()
-        reference=image_reference(drive,worker.API,snap['Reference Drive']) if snap['Reference Drive'].strip() and (not parent or kind=='creative' and snap['Reference Drive']!=previous_input['Reference Drive']) else None
+        reference=image_reference(drive,worker.API,snap['Reference Drive']) if snap['Reference Drive'].strip() and (not parent or kind in ('creative','provided') and snap['Reference Drive']!=previous_input['Reference Drive']) else None
         def notify(text,link=None):
-            if link: sync_status(db,sheets,rid,'Pronto')
+            if text.startswith('ISTRUZIONI_'):
+                sync_status(db,sheets,rid,'Errore',text[:160])
+            elif link: sync_status(db,sheets,rid,'Pronto')
             elif 'Caricamento' in text: sync_status(db,sheets,rid,'Caricamento su Drive')
             elif 'Generazione partita' in text: sync_status(db,sheets,rid,'Render in corso')
             elif 'interrotta' in text: sync_status(db,sheets,rid,'Errore','Verifica necessaria')
-        parsed=worker.classify(brief) if prior else None
+        parsed=worker.classify(brief) if prior and not selected else None
         single_variant=not parsed or parsed.get('variants',1)==1
         def uploader(result,variant,brief_,version_):
             name=worker.filename(scene,brief_,version_)
@@ -365,13 +441,24 @@ def execute_request(db,sheets,drive,worker,rid,render_stop=None,journal=None):
         worker.process(db,None,drive,rid,scene,request,job_key=key,prior=prior,version=version,scene_name=scene,
                        status_callback=notify,upload_callback=uploader,reference_override=reference,ready_prompt=ready_prompt,
                        render_stop=render_stop,finish_callback=finish if journal and single_variant else None,interrupt_callback=interrupted,
-                       final_output_callback=final_video_from_history)
-        job=db.execute('SELECT state,output FROM jobs WHERE tab_id=?',(key,)).fetchone()
+                       final_output_callback=final_video_from_history, **({'selected':selected} if selected else {}))
+        job=db.execute('SELECT state,output,error FROM jobs WHERE tab_id=?',(key,)).fetchone()
         state=('done' if job[0]=='done' else 'interrupted' if job[0]=='interrupted' else
                'running' if job[0]=='rendering' else 'upload_retry' if job[1] else 'needs_review')
         with db: db.execute('UPDATE sheet_requests SET state=? WHERE request_id=?',(state,rid))
         if state=='done' and (not journal or not journal._entry(rid)): sync_status(db,sheets,rid,'Pronto')
+        if state=='needs_review' and (job[2] or '').startswith('ISTRUZIONI_'):
+            raise sets.InstructionError(job[2])
     except Exception as e:
+        if isinstance(e,sets.InstructionError):
+            with db:
+                db.execute("UPDATE sheet_requests SET state='needs_review' WHERE request_id=?",(rid,))
+                db.execute("INSERT OR IGNORE INTO kura_terminal_publications_v1(request_id,status,error,phase) VALUES(?,'Errore',?,'pending')",
+                           (rid,str(e)[:160]))
+            if publish_by_uuid(db,sheets,rid,'Errore','',str(e)[:160]):
+                with db:
+                    db.execute("UPDATE kura_terminal_publications_v1 SET phase='published' WHERE request_id=?",(rid,))
+            return
         with db: db.execute("UPDATE sheet_requests SET state='needs_review' WHERE request_id=?",(rid,))
         safe_error=str(e)[:160] if isinstance(e,ValueError) else 'Operazione interrotta; verifica necessaria'
         try: sync_status(db,sheets,rid,'Errore',safe_error)
@@ -390,6 +477,18 @@ def reconcile(db,sheets,drive,worker,render_stop=None,journal=None):
 def _reconcile_one(db,sheets,drive,worker,rid,snapshot,scene,version,key,state,render_stop,journal):
     job=db.execute('SELECT state,prompt_id,output,job_id,planned_variants,brief FROM jobs WHERE tab_id=?',(key,)).fetchone()
     if not job: return
+    if sets.COLUMN in json.loads(snapshot) and not job[1] and not job[2] and job[0] in ('pending','planning','submitting'):
+        # Only the pending state precedes all external work. An ambiguous
+        # planner or render submission must never be repeated automatically.
+        if job[0]=='pending':
+            with db: db.execute("UPDATE sheet_requests SET state='pending' WHERE request_id=?",(rid,))
+            return
+        detail='Preparazione o invio interrotto: esito da verificare prima di riprovare.'
+        with db:
+            db.execute("UPDATE sheet_requests SET state='needs_review' WHERE request_id=?",(rid,))
+            db.execute("UPDATE jobs SET state='needs_review',error=? WHERE tab_id=?",(detail,key))
+            db.execute("INSERT OR IGNORE INTO kura_terminal_publications_v1(request_id,status,error,phase) VALUES(?,'Errore',?,'pending')",(rid,detail))
+        return
     if job[0]=='done':
         if journal and journal._entry(rid): replay_publications(db,sheets,journal)
         else:
@@ -499,14 +598,21 @@ def poll(db,sheets,drive,worker,render_stop=None,journal=None):
     ids=[r['ID richiesta'] for _,r in rows if r['ID richiesta']]
     if len(ids)!=len(set(ids)): raise RuntimeError('ID richiesta duplicato; controllare il foglio')
     for n,row in rows:
-        try: accept_rows(db,[row])
+        candidate=row
+        if row.get('ID richiesta') and row['Stato']=='In lavorazione · '+row['ID richiesta']:
+            candidate=dict(row,Stato=sets.queued(row['ID richiesta']))
+        try: accept_rows(db,[candidate],lambda rev: catalog_rows(sheets,rev))
         except ValueError as error:
-            if dict(read_rows(sheets)).get(n)==row:
-                rid=row['ID richiesta']
-                if rid:
-                    meta=metadata_for_row(sheets,n,rid,row)
-                    write_by_metadata(sheets,meta,'K',['Errore'])
-                    write_by_metadata(sheets,meta,'O',[str(error)[:160]])
+            rid=row['ID richiesta']
+            if not rid: continue
+            if candidate['Stato']==sets.queued(rid) and not db.execute('SELECT 1 FROM sheet_requests WHERE request_id=?',(rid,)).fetchone():
+                if claim_selected_queue(sheets,rid)!='claimed': continue
+                n,current=find_row(sheets,rid)
+            elif dict(read_rows(sheets)).get(n)==row:
+                current=row
+            else: continue
+            meta=metadata_for_row(sheets,n,rid,current)
+            write_by_metadata(sheets,meta,'K',['Errore',None,None,None,str(error)[:160]])
     reconcile(db,sheets,drive,worker,render_stop,journal)
     pending=db.execute("SELECT request_id FROM sheet_requests WHERE state='pending' ORDER BY rowid LIMIT 1").fetchone()
     if pending: execute_request(db,sheets,drive,worker,pending[0],render_stop,journal)

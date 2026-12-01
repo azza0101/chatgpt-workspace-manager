@@ -1,0 +1,194 @@
+// Immutable instruction revisions live in the project's existing spreadsheet.
+const KURA_SET_TAB_ = 'Istruzioni';
+const KURA_SET_HEADER_ = ['ID revisione','ID set','Versione','SHA-256','Dati 1'];
+const KURA_SET_COLUMN_ = 'Selezione istruzioni';
+const KURA_SET_SOURCE_ = '31c48f20421f15a9e013f0581a5126f025a83591';
+
+function kuraSetDigest_(bytes) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)
+    .map(n => (n & 255).toString(16).padStart(2, '0')).join('');
+}
+
+function kuraSetTab_(queue) {
+  const tab = queue.getParent().getSheetByName(KURA_SET_TAB_);
+  if (!tab || tab.getRange(1,1,1,5).getDisplayValues()[0].join('|') !== KURA_SET_HEADER_.join('|'))
+    throw new Error('Il catalogo Istruzioni richiede la configurazione iniziale del proprietario.');
+  return tab;
+}
+
+function kuraSetIndex_(tab) {
+  const count = tab.getLastRow() - 1;
+  const index = new Map();
+  if (count <= 0) return index;
+  tab.getRange(2,1,count,4).getDisplayValues().forEach((row,i) => {
+    const [id,setId,v,hash] = row;
+    if (row.every(s => s === '')) return;
+    if (!/^[a-z0-9-]+@[1-9]\d*$/.test(id) || id !== setId + '@' + v ||
+        !/^[a-f0-9]{64}$/.test(hash) || index.has(id) || !Number.isSafeInteger(Number(v)))
+      throw new Error('Indice delle istruzioni duplicato o danneggiato. Invio sospeso.');
+    index.set(id, {row:i+2,setId,version:Number(v),hash});
+  });
+  return index;
+}
+
+function kuraSetRevision_(tab, index, id) {
+  const entry = index.get(id);
+  if (!entry) throw new Error('La revisione scelta è assente dal catalogo. Aggiorna le istruzioni.');
+  const cells = tab.getRange(entry.row,1,1,tab.getLastColumn()).getDisplayValues()[0];
+  if (cells[0] !== id || cells[3] !== entry.hash)
+    throw new Error('Il catalogo è stato riordinato. Riprova con la stessa revisione.');
+  const chunks = cells.slice(4);
+  while (chunks.length && chunks[chunks.length-1] === '') chunks.pop();
+  if (!chunks.length || chunks.some(chunk => chunk[0] !== '~'))
+    throw new Error('La copia della revisione è incompleta.');
+  const bytes = Utilities.base64Decode(chunks.map(chunk=>chunk.slice(1)).join(''));
+  if (kuraSetDigest_(bytes) !== entry.hash) throw new Error('Il contenuto salvato delle istruzioni è cambiato.');
+  const raw = Utilities.newBlob(bytes).getDataAsString('UTF-8');
+  const record = JSON.parse(raw);
+  if (record.schema !== 1 || record.revisionId !== id || record.setId !== entry.setId ||
+      record.version !== entry.version || !['relay','omni'].includes(record.format) ||
+      typeof record.creativeText !== 'string' || typeof record.styleText !== 'string' || !record.name)
+    throw new Error('La scheda delle istruzioni è incoerente.');
+  return {record,raw,hash:entry.hash};
+}
+
+function kuraSetMeta_(r) {
+  return {setId:r.setId,revisionId:r.revisionId,name:r.name,version:r.version,
+    format:r.format,description:r.description || '',locked:r.locked};
+}
+
+function listInstructionSets() {
+  const tab = kuraSetTab_(kuraSheetForUser_());
+  const index = kuraSetIndex_(tab), latest = new Map();
+  for (const [id,entry] of index) {
+    const prev = latest.get(entry.setId);
+    if (!prev || entry.version > prev.version) latest.set(entry.setId,{id,version:entry.version});
+  }
+  return Array.from(latest.values(), entry=>kuraSetMeta_(kuraSetRevision_(tab,index,entry.id).record));
+}
+
+function getInstructionSet(revisionId) {
+  const tab = kuraSetTab_(kuraSheetForUser_());
+  const {record} = kuraSetRevision_(tab,kuraSetIndex_(tab),revisionId);
+  return {...kuraSetMeta_(record),creativeText:record.creativeText,styleText:record.styleText};
+}
+
+// JSON is deliberately exported verbatim, including the original bundle when present.
+function exportInstructionSet(revisionId) {
+  const tab = kuraSetTab_(kuraSheetForUser_());
+  return kuraSetRevision_(tab,kuraSetIndex_(tab),revisionId).raw;
+}
+
+function kuraAppendSet_(tab, record) {
+  const bytes = Utilities.newBlob(JSON.stringify(record)).getBytes();
+  const encoded = Utilities.base64Encode(bytes);
+  const chunks = encoded.match(/.{1,24000}/g).map(part=>'~'+part);
+  const row = [record.revisionId,record.setId,record.version,kuraSetDigest_(bytes),...chunks];
+  if (row.length > tab.getMaxColumns()) tab.insertColumnsAfter(tab.getMaxColumns(),row.length-tab.getMaxColumns());
+  const next = tab.getLastRow()+1;
+  if (next > tab.getMaxRows()) tab.insertRowsAfter(tab.getMaxRows(),next-tab.getMaxRows());
+  tab.getRange(next,1,1,row.length).setValues([row]);
+  SpreadsheetApp.flush();
+  return kuraSetMeta_(record);
+}
+
+function saveInstructionSet(input) {
+  return withKuraQueue_(({sheet}) => {
+    if (!input || typeof input !== 'object') throw new Error('Set mancante.');
+    const tab = kuraSetTab_(sheet), index = kuraSetIndex_(tab);
+    if (typeof input.name !== 'string' || !input.name.trim() || input.name.trim().length > 120 ||
+        !['relay','omni'].includes(input.format) || typeof input.creativeText !== 'string' ||
+        typeof input.styleText !== 'string' || !(input.creativeText.trim() || input.styleText.trim()) ||
+        (input.description != null && typeof input.description !== 'string'))
+      throw new Error('Inserisci un nome, un formato e almeno uno dei due testi.');
+    if (input.setId && input.duplicateOf) throw new Error('Scegli se modificare o duplicare il set.');
+    const operationId = input.operationId;
+    if (typeof operationId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(operationId))
+      throw new Error('Identificativo di salvataggio mancante o errato. Riapri il set.');
+    let setId = operationId, version = 1, origin;
+    if (input.setId) {
+      const prev = kuraSetRevision_(tab,index,input.baseRevisionId).record;
+      if (prev.setId !== input.setId)
+        throw new Error('Esiste già una revisione più recente. Aggiorna il catalogo.');
+      if (prev.locked || prev.setId === 'omni-originale') throw new Error('Duplica OMNI originale per modificarlo.');
+      setId = prev.setId; version = prev.version + 1; origin = prev.origin;
+    } else {
+      if (input.duplicateOf) origin = kuraSetRevision_(tab,index,input.duplicateOf).record.revisionId;
+    }
+    const record = {schema:1,setId,revisionId:setId+'@'+version,version,operationId,
+      name:input.name.trim(),description:input.description || '',format:input.format,
+      creativeText:input.creativeText,styleText:input.styleText,locked:false,...(origin ? {origin} : {})};
+    if (index.has(record.revisionId)) {
+      const existing = kuraSetRevision_(tab,index,record.revisionId);
+      if (existing.raw === JSON.stringify(record)) return kuraSetMeta_(existing.record);
+      throw new Error('È già stata salvata una revisione diversa. Aggiorna il catalogo.');
+    }
+    if (Array.from(index.values()).some(entry=>entry.setId===setId && entry.version>=version))
+      throw new Error('Esiste già una revisione più recente. Aggiorna il catalogo.');
+    return kuraAppendSet_(tab,record);
+  });
+}
+
+function kuraBuiltinSets_() {
+  const files = KURA_OMNI_FILES_;
+  const text = file => Utilities.newBlob(Utilities.base64Decode(file.base64)).getDataAsString('UTF-8');
+  const skill = files.find(f=>f.path.endsWith('/SKILL.md'));
+  const references = files.filter(f=>f.path.includes('/references/'));
+  const originalText = text(skill) + references.map(f=>'\n\n'+ f.path +'\n'+ text(f)).join('');
+  const sceneRules = 'Descrivi soltanto personaggi, oggetti e azioni richiesti dal brief e dagli SRT. '
+    + 'Usa indicazioni visive positive. Per ciascuna scritta richiesta indica le parole esatte tra virgolette e su quale elemento della scena compaiono. '
+    + 'Se manca il testo esatto o il supporto, segnala il dettaglio da chiarire. '
+    + 'Mantieni per ogni reference il ruolo assegnato a quella scena. Usa Giulia come identità quando è la protagonista e come riferimento di stile quando è indicata per la direzione artistica.';
+  const defs = [
+    ['omni-originale','OMNI originale','Archivio del plugin Omni 2.5.7. Copia originale bloccata e duplicabile.','omni',originalText,'',true],
+    ['omni-short','OMNI short','Variante breve modificabile, in formato Omni nativo.','omni',
+      sceneRules + ' Prepara una scena nel formato Omni: GLOBAL KURA STYLE & RULES e le sezioni subject_definitions, summary, retention_analysis, detailed_description, overall_soundscape e non_diegetic_music.','',false],
+    ['stile-fisso-kura','Stile fisso KURA','Scena Relay con lo stile 05 delle prove KURA del 1 dicembre.','relay',
+      sceneRules + ' Prepara una scena Relay con GLOBAL e blocchi EVENT temporizzati. Nel GLOBAL descrivi il contesto specifico della scena; il portale applica lo stile fisso separatamente.',KURA_TESTED_STYLE_,false]
+  ];
+  return defs.map(([setId,name,description,format,creativeText,styleText,locked])=>({
+    schema:1,setId,revisionId:setId+'@1',version:1,name,description,format,creativeText,styleText,locked,
+    ...(locked ? {origin:KURA_SET_SOURCE_,sourceFiles:files} : {})
+  }));
+}
+
+// Owner setup on rollout, never runs on a page load. Idempotent after interruptions.
+function inizializzaIstruzioni_() {
+  return withKuraQueue_(({sheet})=>{
+    const book=sheet.getParent();
+    const tab=book.getSheetByName(KURA_SET_TAB_) || book.insertSheet(KURA_SET_TAB_);
+    if (!tab.getLastRow()) tab.getRange(1,1,1,KURA_SET_HEADER_.length).setValues([KURA_SET_HEADER_]);
+    kuraSetTab_(sheet);
+    const index=kuraSetIndex_(tab);
+    for (const record of kuraBuiltinSets_()) {
+      if (!index.has(record.revisionId)) kuraAppendSet_(tab,record);
+      else if (record.locked && kuraSetRevision_(tab,index,record.revisionId).raw !== JSON.stringify(record))
+        throw new Error('L’archivio OMNI originale presente nel foglio ha contenuto diverso.');
+    }
+    const width=sheet.getLastColumn(), headers=sheet.getRange(1,1,1,width).getDisplayValues()[0];
+    if (headers.indexOf(KURA_SET_COLUMN_) !== headers.lastIndexOf(KURA_SET_COLUMN_))
+      throw new Error('Intestazione Selezione istruzioni duplicata.');
+    if (!headers.includes(KURA_SET_COLUMN_)) {
+      if (width === sheet.getMaxColumns()) sheet.insertColumnsAfter(width,1);
+      sheet.getRange(1,width+1).setValues([[KURA_SET_COLUMN_]]);
+    }
+    SpreadsheetApp.flush();
+  });
+}
+
+function kuraSelectionForJob_(sheet, input, parentText, hasParent) {
+  if (!input || !['creative','provided','inherited'].includes(input.mode))
+    throw new Error('Seleziona come applicare le istruzioni.');
+  if (input.mode === 'inherited') {
+    if (!hasParent) throw new Error('Seleziona la versione da cui ereditare il prompt.');
+    const parent = parentText ? JSON.parse(parentText) : {schema:1,revisionId:null};
+    if (input.revisionId && parent.revisionId !== input.revisionId)
+      throw new Error('Per cambiare set scegli una revisione creativa.');
+    return {...parent,mode:'inherited'};
+  }
+  const tab = kuraSetTab_(sheet);
+  const {record,hash} = kuraSetRevision_(tab,kuraSetIndex_(tab),input.revisionId);
+  if (input.mode === 'creative' && record.format === 'omni')
+    throw new Error('Formato Omni nativo: il parser di produzione deve ancora essere verificato. Nessun lavoro inviato.');
+  return {schema:1,mode:input.mode,revisionId:record.revisionId,name:record.name,version:record.version,format:record.format,sha256:hash};
+}
