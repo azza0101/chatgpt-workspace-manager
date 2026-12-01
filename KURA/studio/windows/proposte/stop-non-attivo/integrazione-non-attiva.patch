@@ -1,0 +1,264 @@
+--- a/kura_watcher.py
++++ b/kura_watcher.py
+@@ -33,6 +33,9 @@
+ BASE = Path(os.environ['LOCALAPPDATA']) / 'RamblaAIStudio'
+ HERE = Path(__file__).resolve().parent
+ API = 'http://127.0.0.1:7860'
++
++class RenderStopped(Exception): pass
++class StopUncertain(Exception): pass
+ 
+ def make_comfy_status_publisher(sheets_factory, spreadsheet_id):
+     # Construct and use the client in the monitor thread, never the main thread.
+@@ -156,7 +159,7 @@
+             response.raise_for_status()
+             return response.json()['name']
+ 
+-def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, story_context=None, version=1, scene_brief=None, continuity=None, scene_name=None, status_callback=None, upload_callback=None, reference_override=None, ready_prompt=None):
++def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, story_context=None, version=1, scene_brief=None, continuity=None, scene_name=None, status_callback=None, upload_callback=None, reference_override=None, ready_prompt=None, render_stop=None):
+     # Persist before each external side effect. Never retry ambiguous generation/upload automatically.
+     job_key=job_key or tab_id
+     scene_name=scene_name or title
+@@ -167,6 +170,7 @@
+     latency=None
+     model=None
+     render_seconds=None
++    tracked=False
+     notify_status=(status_callback if status_callback else lambda text,link=None: write_status(docs,tab_id,text,link=link))
+     try:
+         brief,gui=unpack(brief)
+@@ -271,11 +275,28 @@
+                 db.execute("UPDATE render_variants SET state='rendering',config_json=?,seed=?,job_id=?,prompt_id=? WHERE request_id=? AND variant=?",
+                     (json.dumps(variant_config),response['seed'],job,response.get('prompt_id'),job_key,variant))
+             update(db,job_key,state='rendering',job_id=job,seed=response['seed'],prompt_id=response.get('prompt_id'),config_json=json.dumps(variant_config))
++            try: tracked=bool(render_stop and count==1 and render_stop.record(tab_id,job,response.get('prompt_id')))
++            except Exception as error:
++                tracked=False
++                print('Stop non disponibile per questo video:',type(error).__name__,flush=True)
++            next_stop_poll=0
+             notify_status(f'✅ Generazione partita: variante {variant}/{count}.')
+             while True:
+                 state=call_api('/api/events/'+urllib.parse.quote(job)+'?since=0')
++                if tracked and time.monotonic()>=next_stop_poll:
++                    next_stop_poll=time.monotonic()+10
++                    try:
++                        if render_stop.poll(tab_id)=='confirmed': raise RenderStopped()
++                    except RenderStopped: raise
++                    except Exception as error: print('Verifica stop non riuscita:',type(error).__name__,flush=True)
+                 if state.get('done'):
+                     result=state.get('result')
++                    if tracked:
++                        try: outcome=render_stop.terminal(tab_id)
++                        except Exception: outcome='uncertain'
++                        if outcome=='confirmed': raise RenderStopped()
++                        if outcome=='uncertain': raise StopUncertain()
++                        if outcome=='failed': raise RuntimeError('Render fallito: controllare la cronologia ComfyUI')
+                     if not result: raise RuntimeError('Render terminato senza video')
+                     break
+                 time.sleep(3)
+@@ -319,7 +340,24 @@
+             notify_status('Scrivi un feedback oppure "nessuna modifica", poi **.')
+         update(db,job_key,state='done')
+         record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='done',model=model,render_seconds=render_seconds)
++    except RenderStopped:
++        update(db,job_key,state='interrupted',output=None,error=None)
++        with db: db.execute("UPDATE render_variants SET state='interrupted',output=NULL WHERE request_id=? AND state='rendering'",(job_key,))
++        record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='interrupted',model=model,render_seconds=render_seconds)
++    except StopUncertain:
++        update(db,job_key,state='rendering')
++        record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='uncertain',model=model,render_seconds=render_seconds)
++        print('Esito stop incerto; resta in riconciliazione.',flush=True)
+     except Exception as error:
++        if tracked and render_stop:
++            try:
++                _,stop_row=render_stop.row(tab_id)
++                if stop_row.get('Stop render')=='Richiesto':
++                    update(db,job_key,state='rendering',error=type(error).__name__)
++                    record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='uncertain',model=model,render_seconds=render_seconds)
++                    print('Esito stop incerto; resta in riconciliazione.',flush=True)
++                    return
++            except Exception: pass
+         if hasattr(error,'gpt_calls'):
+             calls=error.gpt_calls
+             usage=error.saved_usage
+@@ -429,6 +467,14 @@
+                 stop_form.wait(30)
+         except Exception as error: print('Studio non disponibile:',type(error).__name__,flush=True)
+     threading.Thread(target=studio_loop,name='kura-studio-form',daemon=True).start()
++    render_stop=None
++    try:
++        from stop_stack_guard import StackGuard
++        from stop_integration import StopIntegration
++        render_stop=StopIntegration(BASE/'kura-watcher.sqlite3',StackGuard(),sheets_bridge,sheets)
++        if not render_stop.stopper: print('Stop render disabilitato: stack non verificato.',flush=True)
++    except Exception as error:
++        print('Stop render disabilitato:',type(error).__name__,flush=True)
+     def make_comfy_sheets():
+         import httplib2
+         from google_auth_httplib2 import AuthorizedHttp
+@@ -451,12 +497,13 @@
+                 print('Controllo non riuscito:',type(error).__name__,flush=True)
+             if time.monotonic()>=next_sheet_poll:
+                 next_sheet_poll=time.monotonic()+30
+-                try: sheets_bridge.poll(db,sheets,drive,sys.modules[__name__])
++                try: sheets_bridge.poll(db,sheets,drive,sys.modules[__name__],render_stop)
+                 except Exception as error: print('Controllo foglio non riuscito:',type(error).__name__,flush=True)
+             time.sleep(1)
+     finally:
+         stop_comfy.set()
+         stop_form.set()
++        if render_stop: render_stop.close()
+         db.close()
+         lock.close()
+ 
+--- a/sheets_bridge.py
++++ b/sheets_bridge.py
+@@ -40,11 +40,11 @@
+         if data: self.sheets.spreadsheets().values().batchUpdate(spreadsheetId=SPREADSHEET,body={'valueInputOption':'RAW','data':data}).execute()
+     def append(self,row):
+         values=[row.get(key,'') for key in HEADERS]
+-        self.sheets.spreadsheets().values().append(spreadsheetId=SPREADSHEET,range="'Richieste'!A1:Q1000",
++        self.sheets.spreadsheets().values().append(spreadsheetId=SPREADSHEET,range="'Richieste'!A1:S1000",
+             valueInputOption='RAW',insertDataOption='OVERWRITE',body={'values':[values]}).execute()
+ 
+ def read_rows(sheets):
+-    result=sheets.spreadsheets().values().get(spreadsheetId=SPREADSHEET,range="'Richieste'!A2:Q1000",valueRenderOption='UNFORMATTED_VALUE').execute()
++    result=sheets.spreadsheets().values().get(spreadsheetId=SPREADSHEET,range="'Richieste'!A2:S1000",valueRenderOption='UNFORMATTED_VALUE').execute()
+     return rows_from_values(result.get('values',[]))
+ 
+ def write_cells(sheets,row_number,start,values):
+@@ -187,7 +187,7 @@
+         else: raise ValueError('Seed non valido')
+     return changes
+ 
+-def execute_request(db,sheets,drive,worker,rid):
++def execute_request(db,sheets,drive,worker,rid,render_stop=None):
+     record=db.execute('SELECT parent_id,input_json,scene,version,job_key,state FROM sheet_requests WHERE request_id=?',(rid,)).fetchone()
+     if not record or record[5]!='pending': return
+     parent,snap_json,scene,version,key,_=record
+@@ -238,9 +238,10 @@
+             name=worker.filename(scene,brief_,version_)
+             return upload_video(db,drive,worker.API,rid,result,name)
+         worker.process(db,None,drive,rid,scene,request,job_key=key,prior=prior,version=version,scene_name=scene,
+-                       status_callback=notify,upload_callback=uploader,reference_override=reference,ready_prompt=ready_prompt)
++                       status_callback=notify,upload_callback=uploader,reference_override=reference,ready_prompt=ready_prompt,render_stop=render_stop)
+         job=db.execute('SELECT state,output FROM jobs WHERE tab_id=?',(key,)).fetchone()
+-        state='done' if job[0]=='done' else ('upload_retry' if job[1] else 'needs_review')
++        state=('done' if job[0]=='done' else 'interrupted' if job[0]=='interrupted' else
++               'running' if job[0]=='rendering' else 'upload_retry' if job[1] else 'needs_review')
+         with db: db.execute('UPDATE sheet_requests SET state=? WHERE request_id=?',(state,rid))
+         if state=='done': sync_status(db,sheets,rid,'Pronto')
+     except Exception as e:
+@@ -250,27 +251,67 @@
+         except Exception: pass
+         print('Errore richiesta foglio:',type(e).__name__,flush=True)
+ 
+-def reconcile(db,sheets,drive,worker):
++def reconcile(db,sheets,drive,worker,render_stop=None):
+     pending=db.execute("SELECT request_id,input_json,scene,version,job_key,state FROM sheet_requests WHERE state IN ('running','upload_retry') ORDER BY rowid LIMIT 1").fetchone()
+     if not pending: return
+     rid,snapshot,scene,version,key,state=pending
+-    job=db.execute('SELECT state,prompt_id,output FROM jobs WHERE tab_id=?',(key,)).fetchone()
++    job=db.execute('SELECT state,prompt_id,output,job_id FROM jobs WHERE tab_id=?',(key,)).fetchone()
+     if not job: return
+     if job[0]=='done':
+         with db: db.execute("UPDATE sheet_requests SET state='done' WHERE request_id=?",(rid,))
+         sync_status(db,sheets,rid,'Pronto');return
++    if job[0]=='interrupted':
++        with db: db.execute("UPDATE sheet_requests SET state='interrupted' WHERE request_id=?",(rid,))
++        return
++    if render_stop and job[1] and job[3]:
++        try:
++            _,stop_row=render_stop.row(rid)
++            if stop_row.get('Stop render') in ('Richiesto','Confermato') and not render_stop.guard.valid(): return
++            render_stop.record(rid,job[3],job[1])
++            if stop_row.get('Stato')=='Interrotta' and stop_row.get('Stop render')=='Confermato':
++                from kura_render_stop import _interrupted
++                response=requests.get('http://127.0.0.1:8188/history/'+urllib.parse.quote(job[1]),timeout=10)
++                response.raise_for_status()
++                if not _interrupted(response.json(),job[1]): return
++                with db:
++                    db.execute("UPDATE sheet_requests SET state='interrupted' WHERE request_id=?",(rid,))
++                    db.execute("UPDATE jobs SET state='interrupted',output=NULL,error=NULL WHERE tab_id=?",(key,))
++                    db.execute("UPDATE render_variants SET state='interrupted',output=NULL WHERE request_id=? AND state='rendering'",(key,))
++                    db.execute("UPDATE usage_records SET outcome='interrupted' WHERE request_id=?",(key,))
++                return
++            if render_stop.poll(rid)=='confirmed':
++                with db:
++                    db.execute("UPDATE sheet_requests SET state='interrupted' WHERE request_id=?",(rid,))
++                    db.execute("UPDATE jobs SET state='interrupted',output=NULL,error=NULL WHERE tab_id=?",(key,))
++                    db.execute("UPDATE render_variants SET state='interrupted',output=NULL WHERE request_id=? AND state='rendering'",(key,))
++                    db.execute("UPDATE usage_records SET outcome='interrupted' WHERE request_id=?",(key,))
++                return
++        except Exception as error:
++            print('Riconciliazione stop:',type(error).__name__,flush=True)
++            return
+     output=json.loads(job[2]) if job[2] else None
+     if not output and job[1]:
+         try:
+             r=requests.get('http://127.0.0.1:8188/history/'+urllib.parse.quote(job[1]),timeout=10);r.raise_for_status()
+             history=r.json().get(job[1])
+             if history:
+-                for node in (history.get('outputs') or {}).values():
+-                    if node.get('gifs'):
+-                        item=node['gifs'][-1]
+-                        output={'filename':item['filename'],'subfolder':item.get('subfolder',''),'type':item.get('type','output')}
+-                        break
++                if (history.get('status') or {}).get('completed') is True:
++                    if render_stop and render_stop.terminal(rid)!='done': return
++                    for node in (history.get('outputs') or {}).values():
++                        if node.get('gifs'):
++                            item=node['gifs'][-1]
++                            output={'filename':item['filename'],'subfolder':item.get('subfolder',''),'type':item.get('type','output')}
++                            break
+                 if not output and (history.get('status') or {}).get('status_str')=='error':
++                    if render_stop:
++                        outcome=render_stop.terminal(rid)
++                        if outcome=='uncertain': return
++                        if outcome=='confirmed':
++                            with db:
++                                db.execute("UPDATE sheet_requests SET state='interrupted' WHERE request_id=?",(rid,))
++                                db.execute("UPDATE jobs SET state='interrupted',output=NULL,error=NULL WHERE tab_id=?",(key,))
++                                db.execute("UPDATE usage_records SET outcome='interrupted' WHERE request_id=?",(key,))
++                            return
+                     with db: db.execute("UPDATE sheet_requests SET state='needs_review' WHERE request_id=?",(rid,))
+                     sync_status(db,sheets,rid,'Errore','Render non riuscito; verifica necessaria');return
+             if not output:
+@@ -279,6 +320,7 @@
+                     sync_status(db,sheets,rid,'Render in corso');return
+                 if any(len(x)>1 and x[1]==job[1] for x in queue.get('queue_pending',[])):
+                     sync_status(db,sheets,rid,'In coda al render');return
++                if render_stop and render_stop.row(rid)[1].get('Stop render')=='Richiesto': return
+                 with db: db.execute("UPDATE sheet_requests SET state='needs_review' WHERE request_id=?",(rid,))
+                 sync_status(db,sheets,rid,'Errore','Esito render non verificabile; nessun reinvio automatico');return
+         except requests.RequestException:
+@@ -302,7 +344,7 @@
+         db.execute("UPDATE usage_records SET outcome='done' WHERE request_id=?",(key,))
+     sync_status(db,sheets,rid,'Pronto')
+ 
+-def poll(db,sheets,drive,worker):
++def poll(db,sheets,drive,worker,render_stop=None):
+     ensure_schema(db)
+     rows=read_rows(sheets)
+     assign_missing_ids(sheets,rows)
+@@ -318,6 +360,6 @@
+                     meta=metadata_for_row(sheets,n,rid,row)
+                     write_by_metadata(sheets,meta,'K',['Errore'])
+                     write_by_metadata(sheets,meta,'O',[str(error)[:160]])
+-    reconcile(db,sheets,drive,worker)
++    reconcile(db,sheets,drive,worker,render_stop)
+     pending=db.execute("SELECT request_id FROM sheet_requests WHERE state='pending' ORDER BY rowid LIMIT 1").fetchone()
+-    if pending: execute_request(db,sheets,drive,worker,pending[0])
++    if pending: execute_request(db,sheets,drive,worker,pending[0],render_stop)
+--- a/sheets_queue.py
++++ b/sheets_queue.py
+@@ -4,7 +4,7 @@
+ import uuid
+ 
+ HEADERS=('ID richiesta','Scena','Brief','SRT','Reference Drive','Formato','Durata (s)','Seed',
+-         'Versione di partenza','Feedback','Stato','ID versione','Seed effettivo','Video Drive','Errore','Versione','Prompt già pronto')
++         'Versione di partenza','Feedback','Stato','ID versione','Seed effettivo','Video Drive','Errore','Versione','Prompt già pronto','Riprova di','Stop render')
+ INPUTS=HEADERS[:10]+('Prompt già pronto',)
+ 
+ def validate_relay(text):
+
