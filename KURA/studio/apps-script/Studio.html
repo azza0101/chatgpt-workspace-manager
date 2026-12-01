@@ -157,6 +157,18 @@ details.version-row {margin-bottom:0}
 .links {display:flex;flex-wrap:wrap;gap:6px 15px;margin-top:7px}
 .more {margin-top:14px}
 .archive {margin-top:22px}
+.instruction-choices {border:1px solid var(--line);border-radius:5px;padding:8px 12px 12px;margin:0 0 15px}
+.instruction-choices legend {padding:0 4px;font-weight:650;font-size:14px}
+.instruction-choices label {display:flex;align-items:baseline;gap:8px;margin:5px 0;font-size:14px;overflow-wrap:anywhere;cursor:pointer}
+.instruction-choices small {display:block;color:var(--muted);font-size:12px}
+.instruction-choices input {width:auto;min-height:0;flex:none;accent-color:var(--green)}
+.instruction-pane {margin-top:22px}
+.instruction-menu,.instruction-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.instruction-menu {margin-bottom:16px}
+.instruction-menu select {width:min(100%,380px)}
+.instruction-pane .field {max-width:84ch}
+.instruction-pane textarea {min-height:130px;line-height:1.55}
+.instruction-pane textarea[readonly],.instruction-pane input[readonly] {background:var(--cream)}
 @media(max-width:860px) {
   .header-inner {gap:15px}.connections {gap:6px 9px}
   .columns {gap:14px;grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr)}
@@ -186,7 +198,7 @@ details.version-row {margin-bottom:0}
 <header>
  <div class="header-inner">
   <div class="brand"><span class="brand-logo" role="img" aria-label="KURA Viaggi"></span><span class="brand-name">Studio</span></div>
-  <nav aria-label="Area di lavoro"><button type="button" id="navCompose" aria-current="page">Componi</button><button type="button" id="navJobs">Lavori</button></nav>
+  <nav aria-label="Area di lavoro"><button type="button" id="navCompose" aria-current="page">Componi</button><button type="button" id="navJobs">Lavori</button><button type="button" id="navInstructions">Istruzioni</button></nav>
   <div class="connections">
     <span class="indicator" id="connection">Connessione al foglio…</span>
     <span class="comfy-health" id="comfyHealth" data-state="unknown" role="status" aria-live="polite" aria-atomic="true" title="In attesa di un controllo dal PC">ComfyUI · stato sconosciuto</span>
@@ -205,10 +217,10 @@ details.version-row {margin-bottom:0}
       <form id="jobForm">
         <label class="field"><span>Nome della scena</span><input id="scene" maxlength="200" required placeholder="Es. Baku, arrivo in città"></label>
         <div id="newContent">
-          <div class="modes" aria-label="Tipo di istruzioni"><button id="modeBrief" class="choice" type="button" aria-pressed="true">Brief creativo</button><button id="modeRelay" class="choice" type="button" aria-pressed="false" disabled>Avanzato · Prompt Relay</button></div>
-          <label class="field" id="briefGroup"><span>Cosa succede nella scena?</span><textarea id="brief" required placeholder="Es. Una mela rossa rotola sul tavolo e si ferma davanti a Giulia. Sfondo chiaro, colori piatti e inquadratura fissa."></textarea></label>
-          <label class="field" id="relayGroup" hidden><span>Prompt Relay già pronto</span><textarea id="prompt" placeholder="Incolla il prompt completo con GLOBAL e gli EVENT temporizzati."></textarea></label>
-          <label class="field"><span>Sottotitoli SRT · facoltativi</span><textarea id="srt" class="small" aria-describedby="estimateBox" placeholder="Incolla i sottotitoli per stimare la durata della scena."></textarea></label>
+          <div class="modes" aria-label="Tipo di richiesta"><button id="modeBrief" class="choice" type="button" aria-pressed="true">Brief creativo</button><button id="modeRelay" class="choice" type="button" aria-pressed="false" disabled>Prompt già pronto</button></div>
+          <label class="field" id="briefGroup"><span>Cosa succede nella scena?</span><textarea id="brief" placeholder="Descrivi la scena oppure incolla solo i sottotitoli nel campo SRT."></textarea></label>
+          <label class="field" id="relayGroup" hidden><span>Prompt finale</span><textarea id="prompt" placeholder="Incolla il prompt completo della scena."></textarea></label>
+          <label class="field"><span>Sottotitoli SRT</span><textarea id="srt" class="small" aria-describedby="estimateBox" placeholder="Incolla i sottotitoli per stimare la durata della scena."></textarea></label>
           <div class="estimate" id="estimateBox" hidden>
             <strong aria-live="polite" id="estimateValue"></strong>
             <small id="estimateRange"></small>
@@ -216,6 +228,14 @@ details.version-row {margin-bottom:0}
           </div>
         </div>
         <label class="field" id="feedbackGroup" hidden><span>Feedback creativo · facoltativo</span><textarea class="small" id="feedback" placeholder="Lascia vuoto per cambiare soltanto i parametri."></textarea></label>
+        <fieldset class="instruction-choices" id="instructionChoices">
+          <legend>Istruzioni per questa versione</legend>
+          <div id="creativeRevisionOption" hidden>
+            <label><input type="checkbox" id="regenerateWithSet"><span>Rigenera il prompt con il set scelto</span></label>
+          </div>
+          <div id="instructionRadios"></div>
+          <p id="instructionHint" class="meta" role="status"></p>
+        </fieldset>
         <div class="settings">
           <label class="field"><span>Formato</span><select id="format"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
           <label class="field"><span>Durata (s)</span><select id="duration" required><option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="4">4 s</option><option value="5" selected>5 s</option><option value="6">6 s</option><option value="7">7 s</option><option value="8">8 s</option><option value="9">9 s</option><option value="10">10 s</option></select></label>
@@ -241,6 +261,27 @@ details.version-row {margin-bottom:0}
     <aside class="card side"><div class="cardhead"><h2>Ultimi lavori</h2><button type="button" class="refresh" id="refreshSide">Aggiorna</button></div><p id="sideError" class="notice error" role="status"></p><p id="sideAction" class="notice" role="status"></p><div id="sideList"></div><button class="textbutton more" id="allJobs" type="button" hidden>Tutti i lavori</button></aside>
   </div>
   <section id="archive" class="card archive" hidden><div class="cardhead"><h2>Versioni recenti</h2><button type="button" class="refresh" id="refreshJobs">Aggiorna</button></div><div class="job-filters" role="group" aria-label="Filtra i lavori"><button type="button" data-work-filter="visible" aria-pressed="true">Tutti</button><button type="button" data-work-filter="favorite" aria-pressed="false">Preferiti</button><button type="button" data-work-filter="hidden" aria-pressed="false">Nascosti</button></div><p id="archiveError" class="notice error" role="status"></p><p id="archiveAction" class="notice" role="status"></p><div id="jobList"></div></section>
+  <section id="instructions" class="card instruction-pane" aria-labelledby="setHeading" hidden>
+    <div class="cardhead"><h2 id="setHeading">Set di istruzioni</h2><button class="refresh" type="button" id="newSet">Nuovo set</button></div>
+    <div class="instruction-menu">
+      <label for="editSetChoice">Apri set</label><select id="editSetChoice"></select>
+      <button class="textbutton" type="button" id="refreshSets">Aggiorna elenco</button>
+    </div>
+    <p class="notice" id="setNotice" role="status"></p>
+    <form id="setForm" hidden>
+      <label class="field"><span>Nome del set</span><input id="setName" maxlength="120" required></label>
+      <label class="field"><span>Descrizione</span><input id="setDescription" maxlength="500" placeholder="Quando usare questo set"></label>
+      <label class="field"><span>Formato del prompt</span><select id="setFormat" required aria-describedby="setFormatHelp"></select></label>
+      <p class="meta" id="setFormatHelp">Il percorso video attivo accetta Relay. I set Omni nativi sono disponibili per consultazione e modifica delle copie.</p>
+      <label class="field"><span>Istruzioni creative · per GPT</span><textarea id="setCreative" aria-describedby="creativeHelp"></textarea><small id="creativeHelp">Guidano la trasformazione di brief e SRT in una scena.</small></label>
+      <label class="field"><span>Stile fisso · per ComfyUI</span><textarea id="setStyle" aria-describedby="styleHelp"></textarea><small id="styleHelp">Viene applicato al prompt generato per il video. Un prompt già pronto conserva il proprio stile.</small></label>
+      <div class="instruction-actions">
+        <button class="primary" type="submit" id="saveSet">Salva versione</button>
+        <button class="refresh" type="button" id="duplicateSet">Duplica set</button>
+        <button class="textbutton" type="button" id="exportSet">Esporta JSON</button>
+      </div>
+    </form>
+  </section>
   <dialog id="debugDialog" class="debug-dialog" aria-labelledby="debugTitle" aria-describedby="debugHelp">
     <h2 id="debugTitle">Copia il debug</h2>
     <p id="debugHelp">Copia il testo selezionato con Ctrl+C su Windows o ⌘C su Mac. Da telefono, tieni premuto e scegli Copia.</p>
@@ -462,30 +503,256 @@ function makeId(){
 }
 function serverLoad(){
   if(!live) return Promise.reject(new Error(openAppMessage));
-  return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).loadStudio(!viewPreferencesReady));
+  return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).loadStudio(viewPreferencesReady ? 'shared' : true));
 }
 function serverSend(data){
   if(!live) return Promise.reject(new Error(openAppMessage));
-  return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).submitStudio(data));
+  const selection = instructionSelection();
+  if (!selection.ok) return Promise.reject(new Error(selection.message));
+  return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail)
+    .submitStudio({...data,instructionMode:selection.mode,instructionRevisionId:selection.id}));
 }
+let instructionSets = [];
+let catalogueState = 'loading';
+let catalogueError = '';
+let selectedSetId = '';
+let renderedSelectionMode;
+let editBase = null;
+let editorDirty = false;
+let editorSaving = false;
+let pendingSetSave = null;
+let detailRequest = 0;
+let catalogueRequest = 0;
+let duplicateSource = '';
+
+function instructionCall(method, ...args) {
+  if (!live) return Promise.reject(new Error(openAppMessage));
+  return new Promise((ok,fail) => {
+    const api = google.script.run.withSuccessHandler(ok).withFailureHandler(fail);
+    api[method](...args);
+  });
+}
+function instructionLabel(set) {
+  return set.name + ' · v' + set.version;
+}
+function instructionSelection() {
+  const modeForJob = revision
+    ? (byId('feedback').value.trim() || byId('regenerateWithSet').checked ? 'creative' : 'inherited')
+    : (mode === 'relay' ? 'provided' : 'creative');
+  const parent = revision?.instruction;
+  if (modeForJob === 'inherited') return {ok:true, mode:modeForJob, id:parent?.revisionId || ''};
+  const item = parent && selectedSetId === parent.revisionId
+    ? parent : instructionSets.find(set => set.revisionId === selectedSetId);
+  if (!item) {
+    const message = catalogueState === 'failed' ? catalogueError : 'Seleziona un set di istruzioni.';
+    return {ok:false,mode:modeForJob,message};
+  }
+  if (modeForJob === 'creative' && item.format !== 'relay')
+    return {ok:false,mode:modeForJob,message:'Il render supporta il formato Relay. Seleziona un set Relay per questa scena.'};
+  return {ok:true,mode:modeForJob,id:item.revisionId};
+}
+function updateInstructionForm(rebuild=false) {
+  const parent = revision?.instruction;
+  const selection = instructionSelection();
+  byId('creativeRevisionOption').hidden = !revision || Boolean(byId('feedback').value.trim());
+  const group = byId('instructionRadios');
+  group.hidden = selection.mode === 'inherited';
+  if (rebuild || renderedSelectionMode !== selection.mode) {
+    renderedSelectionMode = selection.mode;
+    const rows = [];
+    const add = (set, keep) => {
+      const label = element('label');
+      const radio = document.createElement('input');
+      radio.type='radio';radio.name='instructionChoice';radio.value=set.revisionId;
+      radio.checked = selectedSetId === set.revisionId;
+      radio.disabled = selection.mode === 'creative' && set.format !== 'relay';
+      radio.onchange = () => {selectedSetId=radio.value;syncMode();};
+      const status = radio.disabled ? ' · formato non supportato per il render' : '';
+      const text = (keep ? 'Mantieni ' : '') + instructionLabel(set) + ' · ' +
+        (set.format === 'omni' ? 'Omni nativo' : 'Relay') + status;
+      const details=element('span','',text);
+      if (set.description) details.append(element('small','',set.description));
+      label.append(radio,details);
+      rows.push(label);
+    };
+    if (parent?.revisionId) add(parent,true);
+    for (const set of instructionSets) if (set.revisionId !== parent?.revisionId) add(set,false);
+    group.replaceChildren(...rows);
+  }
+  let note;
+  if (selection.mode === 'inherited') {
+    note = parent?.revisionId ? 'Eredita il prompt finale di ' + instructionLabel(parent) + '.'
+      : 'Eredita il prompt della versione storica. Il set di origine non è registrato.';
+    note += ' Con i soli parametri il prompt viene riutilizzato senza chiamare GPT.';
+  } else if (catalogueState === 'loading' && !instructionSets.length) note = 'Caricamento dei set…';
+  else if (catalogueState === 'failed') note = catalogueError;
+  else if (!instructionSets.length && !parent) note = 'Il catalogo è vuoto. Crea un set nella sezione Istruzioni.';
+  else if (selection.mode === 'provided') note = 'Incolla un prompt completo in formato Relay. Il set viene registrato per tracciabilità. Il prompt conserva il proprio stile, senza usare GPT.';
+  else if (revision) note = 'Il prompt viene rigenerato con GPT usando il set selezionato.';
+  else note = 'La versione scelta fissa sia le istruzioni per GPT sia lo stile applicato al prompt finale.';
+  if (byId('instructionHint').textContent !== note) byId('instructionHint').textContent = note;
+  return selection.ok;
+}
+function setEditorNotice(text, error=false) {
+  const node=byId('setNotice');node.textContent=text;node.classList.toggle('error',error);
+}
+function confirmDiscardSet() {
+  return !editorDirty || window.confirm('Scartare le modifiche al set ancora da salvare?');
+}
+function fillSetEditor(base, copy=false) {
+  pendingSetSave = null;
+  editBase = base;
+  duplicateSource = copy && base ? base.revisionId : '';
+  const current = instructionSets.find(set => set.setId === base?.setId);
+  const historic = Boolean(base && current && base.revisionId !== current.revisionId);
+  const locked = Boolean(base && !copy && (base.locked || historic));
+  byId('setName').value = copy ? 'Copia di ' + base.name : base?.name || '';
+  byId('setDescription').value = base?.description || '';
+  byId('setCreative').value = base?.creativeText || '';
+  byId('setStyle').value = base?.styleText || '';
+  byId('setFormat').value = base?.format || 'relay';
+  for (const id of ['setName','setDescription','setCreative','setStyle']) byId(id).readOnly = locked;
+  byId('setFormat').disabled = locked;
+  byId('saveSet').hidden = locked;
+  byId('saveSet').textContent = base && !copy ? 'Salva nuova versione' : 'Crea set';
+  byId('duplicateSet').hidden = !base || copy;
+  byId('exportSet').hidden = !base || copy;
+  byId('setForm').hidden = false;
+  byId('editSetChoice').value = base && !copy ? base.revisionId : '';
+  editorDirty = false;
+  if (copy) setEditorNotice('Copia modificabile di ' + instructionLabel(base) + '.');
+  else if (historic) setEditorNotice('Versione storica ' + instructionLabel(base) + '. Puoi duplicarla.');
+  else if (base?.locked) setEditorNotice('Copia originale protetta. Duplicala per creare una variante.');
+  else if (base) setEditorNotice('Versione aperta: ' + instructionLabel(base) + '.');
+  else setEditorNotice('');
+}
+async function openSetRevision(revisionId) {
+  if (!revisionId || editorSaving) return;
+  const ticket = ++detailRequest;
+  byId('setForm').hidden=true;setEditorNotice('Caricamento del set…');
+  try {
+    const detail=await instructionCall('getInstructionSet',revisionId);
+    if (ticket !== detailRequest) return;
+    if (!detail || detail.revisionId !== revisionId) throw new Error('Versione del set non disponibile.');
+    fillSetEditor(detail);
+  } catch (error) {
+    if(ticket===detailRequest) setEditorNotice(error.message || 'Impossibile aprire il set.',true);
+  }
+}
+async function refreshInstructionSets() {
+  const ticket=++catalogueRequest;
+  try {
+    const rows = await instructionCall('listInstructionSets');
+    if(ticket!==catalogueRequest) return;
+    if (!Array.isArray(rows)) throw new Error('Il catalogo delle istruzioni non è disponibile.');
+    const firstLoad = !instructionSets.length;
+    instructionSets=rows;catalogueState='ready';catalogueError='';
+    const menu=byId('editSetChoice');
+    const options=rows.map(set=>new Option(instructionLabel(set),set.revisionId));
+    menu.replaceChildren(new Option('Scegli un set…',''),...options);
+    menu.value = duplicateSource ? '' : editBase?.revisionId || '';
+    if (selectedSetId && !rows.some(set=>set.revisionId===selectedSetId) && selectedSetId!==revision?.instruction?.revisionId)
+      selectedSetId='';
+    if (firstLoad && !selectedSetId && !revision)
+      selectedSetId=rows.find(set=>set.setId==='stile-fisso-kura' && set.format==='relay')?.revisionId || '';
+    if (activeView==='instructions' && !editBase && byId('setForm').hidden)
+      setEditorNotice(rows.length ? 'Scegli un set da aprire oppure creane uno.' : 'Nessun set disponibile.');
+  } catch (err) {
+    if(ticket!==catalogueRequest) return;
+    catalogueState='failed';catalogueError=err.message || 'Catalogo non disponibile. Aggiorna l’elenco dalla sezione Istruzioni.';
+    if(activeView==='instructions')setEditorNotice(catalogueError,true);
+  }
+  updateInstructionForm(true);syncMode();
+}
+function downloadSavedSet(text, name) {
+  if (typeof text !== 'string') throw new Error('L’esportazione ricevuta non contiene il JSON atteso.');
+  JSON.parse(text);
+  const url=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;
+  link.download=(name.replace(/[^\p{L}\p{N}._-]+/gu,'-').slice(0,72) || 'istruzioni')+'.json';
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+byId('setFormat').replaceChildren(new Option('Relay','relay'),new Option('Omni nativo','omni'));
+byId('setForm').oninput=()=>{editorDirty=true;};
+byId('editSetChoice').onchange=event=>{
+  if (!confirmDiscardSet() || !event.target.value) {event.target.value=editBase?.revisionId || '';return;}
+  editorDirty=false;openSetRevision(event.target.value);
+};
+byId('newSet').onclick=()=>{
+  if(editorSaving || !confirmDiscardSet()) return;
+  ++detailRequest;fillSetEditor(null);byId('setName').focus();
+};
+byId('duplicateSet').onclick=()=>{
+  if (!editBase || editorSaving || !confirmDiscardSet()) return;
+  fillSetEditor(editBase,true);byId('setName').focus();
+};
+byId('refreshSets').onclick=()=>refreshInstructionSets();
+byId('exportSet').onclick=async()=>{
+  const base=editBase;
+  if (!base) return;
+  try {
+    const text=await instructionCall('exportInstructionSet',base.revisionId);
+    downloadSavedSet(text,base.name+'-v'+base.version);
+    setEditorNotice('Esportata la versione salvata ' + instructionLabel(base) + '.');
+  } catch(error) {setEditorNotice(error.message || 'Esportazione non riuscita.',true);}
+};
+byId('setForm').onsubmit=async event=>{
+  event.preventDefault();
+  if(editorSaving || byId('saveSet').hidden) return;
+  const base=editBase;
+  const exactText=(id,key)=>{
+    const text=byId(id).value, original=base?.[key];
+    return typeof original==='string' && original.replace(/\r\n?/g,'\n')===text ? original : text;
+  };
+  const payload={
+    name:byId('setName').value.trim(),description:byId('setDescription').value.trim(),
+    creativeText:exactText('setCreative','creativeText'),styleText:exactText('setStyle','styleText'),format:byId('setFormat').value
+  };
+  if (!payload.name || !(payload.creativeText.trim() || payload.styleText.trim())) {
+    setEditorNotice('Inserisci il nome e almeno un testo creativo o di stile.',true);return;
+  }
+  if (duplicateSource) payload.duplicateOf=duplicateSource;
+  else if (base) {payload.setId=base.setId;payload.baseRevisionId=base.revisionId;}
+  const fingerprint=JSON.stringify(payload);
+  if (pendingSetSave?.fingerprint !== fingerprint)
+    pendingSetSave={fingerprint,operationId:makeId()};
+  payload.operationId=pendingSetSave.operationId;
+  editorSaving=true;byId('setForm').inert=true;byId('editSetChoice').disabled=true;
+  byId('newSet').disabled=true;setEditorNotice('Salvataggio…');
+  try {
+    const saved=await instructionCall('saveInstructionSet',payload);
+    if (!saved?.revisionId) throw new Error('Salvataggio non confermato. Aggiorna l’elenco prima di riprovare.');
+    editorDirty=false;
+    await refreshInstructionSets();
+    fillSetEditor({...payload,...saved});
+    setEditorNotice('Salvato ' + instructionLabel(saved) + '.');
+  } catch(error) {setEditorNotice(error.message || 'Salvataggio non riuscito. I testi rimangono nel modulo.',true);}
+  finally {editorSaving=false;byId('setForm').inert=false;byId('editSetChoice').disabled=false;byId('newSet').disabled=false;}
+};
+byId('feedback').addEventListener('input',()=>syncMode());
+byId('regenerateWithSet').onchange=()=>syncMode();
 function setView(view){
   activeView=view;
   const archive=view==='archive';
-  byId('compose').hidden=archive;byId('archive').hidden=!archive;
-  byId('navCompose').setAttribute('aria-current',archive?'false':'page');byId('navJobs').setAttribute('aria-current',archive?'page':'false');
-  byId('pageTitle').textContent=archive?'Lavori':revision?'Nuova versione':'Nuova scena';
-  byId('subtitle').textContent=archive?'Apri i video su Drive o scegli una scena da rivedere.':revision?'Crea una nuova versione della scena selezionata.':'Descrivi la scena che vuoi realizzare.';
+  const instructions=view==='instructions';
+  byId('compose').hidden=view!=='compose';byId('archive').hidden=!archive;byId('instructions').hidden=!instructions;
+  for(const [id,tab] of [['navCompose','compose'],['navJobs','archive'],['navInstructions','instructions']])
+    byId(id).setAttribute('aria-current',view===tab?'page':'false');
+  byId('pageTitle').textContent=instructions?'Istruzioni':archive?'Lavori':revision?'Nuova versione':'Nuova scena';
+  byId('subtitle').textContent=instructions?'Gestisci le regole creative e lo stile delle scene.':archive?'Apri i video su Drive o scegli una scena da rivedere.':revision?'Crea una nuova versione della scena selezionata.':'Descrivi la scena che vuoi realizzare.';
 }
 function syncMode(){
   byId('newContent').hidden=!!revision;byId('feedbackGroup').hidden=!revision;byId('parentBadge').hidden=!revision;
   byId('extra').hidden=!!revision;byId('modeRelay').disabled=!canRelay||!!revision;
   byId('modeRelay').setAttribute('aria-pressed',String(mode==='relay'));byId('modeBrief').setAttribute('aria-pressed',String(mode==='brief'));
   byId('relayGroup').hidden=mode!=='relay';byId('briefGroup').hidden=mode!=='brief';
-  byId('prompt').required=!revision&&mode==='relay';byId('brief').required=!revision&&mode==='brief';
+  byId('prompt').required=!revision&&mode==='relay';
   byId('modeBadge').textContent=revision?'Revisione':mode==='relay'?'Zero GPT':'Usa GPT';
   byId('formTitle').textContent=revision?'Parametri della versione':'Dettagli scena';
   byId('submitJob').textContent=sending?'Invio…':revision?'Invia revisione':'Invia alla coda';
-  byId('submitJob').disabled=sending||!ready||(!revision&&mode==='relay'&&!canRelay);
+  const validSelection=updateInstructionForm();
+  byId('submitJob').disabled=sending||!ready||!validSelection||(!revision&&mode==='relay'&&!canRelay);
 }
 function queueNote() {
   const signal = byId('comfyHealth').dataset.signal;
@@ -523,7 +790,8 @@ function resetForm(view='compose'){
   byId('duration').querySelector('option[data-inherited]')?.remove();
   byId('duration').required=true;
   durationIsManual=false;updateEstimate();updateSeedControls();
-  mode='brief';syncMode();setView(view);
+  mode='brief';selectedSetId=instructionSets.find(set=>set.setId==='stile-fisso-kura' && set.format==='relay')?.revisionId || '';
+  updateInstructionForm(true);syncMode();setView(view);
 }
 function editRevision(job){
   if(sending) return;
@@ -533,7 +801,8 @@ function editRevision(job){
   byId('seed').value=job.actualSeed !== '' && job.actualSeed != null ? job.actualSeed : (job.seed ?? '');
   updateSeedControls();
   byId('parentLabel').textContent='Da '+(job.scene||'Scena')+' · '+job.versionId;
-  message('');syncMode();setView('compose');byId('feedback').focus();
+  selectedSetId = job.instruction?.format === 'relay' ? job.instruction.revisionId : '';
+  updateInstructionForm(true);message('');syncMode();setView('compose');byId('feedback').focus();
 }
 function element(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 function safeDrive(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&['drive.google.com','docs.google.com'].includes(u.hostname)?u.href:null;}catch{return null;}}
@@ -632,6 +901,12 @@ function renderControl(job, kind, section, links, busy) {
   }
 }
 const failureDescriptions = new Map([
+  ['ISTRUZIONI_SNAPSHOT', ['Copia delle istruzioni non disponibile', 'Il testo registrato manca oppure non corrisponde alla versione scelta. Invia il debug a chi gestisce il registro.']],
+  ['ISTRUZIONI_FORMATO', ['Formato Omni nativo non supportato', 'Il percorso video attivo accetta Relay. Seleziona un set Relay oppure fornisci un prompt Relay completo.']],
+  ['ISTRUZIONI_MODALITA', ['Tipo di revisione da verificare', 'La scelta delle istruzioni e il tipo di revisione non corrispondono. Controlla il feedback e il set di questa versione.']],
+  ['ISTRUZIONI_STILE', ['Stile duplicato o incompatibile', 'Il prompt contiene già uno stile in conflitto con il set. Apri le istruzioni e controlla quale stile applicare.']],
+  ['ISTRUZIONI_PREPARATORE', ['Preparatore del PC da aggiornare', 'Il PC non ha confermato la preparazione del prompt con il set selezionato. Invia il debug a chi gestisce KURA Studio.']],
+  ['ISTRUZIONI_RELAY', ['Prompt Relay non valido', 'Verifica la sezione GLOBAL e gli intervalli degli EVENT del prompt.']],
   ['KURA-FORMATO', ['Formato non valido', 'Controlla il formato della richiesta. Sono disponibili 9:16, 16:9 e 1:1.']],
   ['KURA-VRAM', ['Memoria video esaurita', 'La GPU ha esaurito la memoria. Invia il debug a chi gestisce il PC prima di riprovare.']],
   ['KURA-COMFY', ['ComfyUI irraggiungibile', 'Il PC ha segnalato un problema di connessione a ComfyUI. Controlla l’indicatore prima di riprovare.']],
@@ -718,6 +993,22 @@ function jobItem(job,title,attempt=false,foldKey=null){
   top.append(badge);section.append(top);
   const meta=[job.format||'',job.duration?job.duration+' s':''].filter(Boolean).join('  ·  ');
   if(meta)section.append(element('p','meta',meta));
+  const instructions = job.instruction;
+  if (!instructions?.revisionId || !instructions.name) {
+    const hint = instructions?.source === 'inherited' ? 'Prompt ereditato da una versione storica senza set registrato.'
+      : instructions?.source === 'unreadable' ? 'Il set registrato non è leggibile.'
+      : 'Set di istruzioni non registrato.';
+    section.append(element('p','meta',hint));
+  }
+  else {
+    const setLabel = instructions.name + ' · v' + instructions.version;
+    let usage = 'Istruzioni creative e stile fisso: ' + setLabel;
+    if (instructions.source === 'provided')
+      usage = 'Prompt fornito con il suo stile. Set registrato: ' + setLabel;
+    if (instructions.source === 'inherited')
+      usage = 'Prompt e stile ereditati. Set di origine: ' + setLabel;
+    section.append(element('p','meta',usage));
+  }
   if(job.feedback)section.append(element('p','version-feedback',job.feedback));
   if(status==='Errore')section.append(failureCard(job));
   const links=element('div','links');const url=safeDrive(job.video);
@@ -726,6 +1017,12 @@ function jobItem(job,title,attempt=false,foldKey=null){
     a.href=url;a.target='_blank';a.rel='noopener noreferrer';
     a.setAttribute('aria-label','Apri su Drive · '+job.scene+' · '+title);
     links.append(a);
+  }
+  if (instructions?.revisionId) {
+    links.append(jobButton('Apri istruzioni',()=>{
+      if(editorSaving || !confirmDiscardSet()) return;
+      editorDirty=false;setView('instructions');openSetRevision(instructions.revisionId);
+    }));
   }
   if(job.versionId&&status==='Pronto'){
     const button=jobButton('Crea revisione',()=>editRevision(job),sending);
@@ -792,8 +1089,8 @@ function familyPreferenceButton(family, kind) {
   const id = family.id;
   const on = viewPreferences[kind].has(id);
   const isStar = kind === 'favorite';
-  const label = isStar ? (on ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti')
-                       : (on ? 'Mostra di nuovo' : 'Nascondi dalla tua vista');
+  const label = isStar ? (on ? 'Rimuovi dai preferiti condivisi' : 'Aggiungi ai preferiti condivisi')
+                       : (on ? 'Mostra di nuovo per tutti' : 'Nascondi per tutti');
   const button = jobButton(isStar ? (on ? '★' : '☆') : (on ? 'Mostra' : '×'),
     () => changeFamilyPreference(family,kind), !viewPreferencesReady || savingPreferences.has(kind + id));
   button.title = label;
@@ -808,6 +1105,7 @@ async function changeFamilyPreference(family, kind) {
   const id = family.id, key = kind + id, selections = viewPreferences[kind];
   if (!viewPreferencesReady || savingPreferences.has(key)) return;
   const enable = !selections.has(id);
+  viewPreferencesGeneration++;
   savingPreferences.add(key);
   if (enable) selections.add(id); else selections.delete(id);
   renderLists();
@@ -815,13 +1113,14 @@ async function changeFamilyPreference(family, kind) {
     await new Promise((ok,fail) => google.script.run.withSuccessHandler(ok).withFailureHandler(fail)
       .setStudioViewPreference(id,kind,enable));
     if (kind === 'hidden') actionNotice(enable
-      ? '«' + family.name + '» nascosto. Puoi ripristinarlo da Lavori → Nascosti.'
-      : '«' + family.name + '» è di nuovo visibile.');
+      ? '«' + family.name + '» nascosto per tutti. Puoi ripristinarlo da Lavori → Nascosti.'
+      : '«' + family.name + '» è di nuovo visibile per tutti.');
   } catch (error) {
     if (enable) selections.delete(id); else selections.add(id);
     viewPreferencesReady = false;
     actionNotice('Salvataggio della preferenza non confermato. Aggiorna i lavori.',true);
   } finally {
+    viewPreferencesGeneration++;
     savingPreferences.delete(key);
     renderLists();
     if (document.activeElement === document.body) {
@@ -884,7 +1183,7 @@ function renderLists(){
       if(!ready) text=byId('sideError').textContent?'Elenco non disponibile.':'Caricamento dei lavori…';
       else if(name==='jobList' && workFilter==='hidden') text='Nessun lavoro nascosto.';
       else if(name==='jobList' && workFilter==='favorite') text='Nessun preferito visibile. Seleziona la stella su un lavoro.';
-      else if(families.length) text='I tuoi lavori sono nella sezione Nascosti.';
+      else if(families.length) text='I lavori sono nella sezione Nascosti.';
       panel.append(element('p','empty',text));
     }
   }
@@ -900,12 +1199,14 @@ function refresh(){
   return loading;
 }
 let lastListRead = 0;
+let viewPreferencesGeneration = 0;
 async function readJobs(){
   lastListRead = Date.now();
   try{
+    const preferencesAtRequest=viewPreferencesGeneration;
     const data=await serverLoad();const first=!ready;
     jobs=Array.isArray(data.jobs)?data.jobs:[];canRelay=Boolean(data.promptReady);ready=true;
-    if(!viewPreferencesReady && !savingPreferences.size && data.viewPreferences){
+    if(preferencesAtRequest === viewPreferencesGeneration && !savingPreferences.size && data.viewPreferences){
       for(const kind of ['favorite','hidden']) viewPreferences[kind]=new Set(data.viewPreferences[kind] || []);
       viewPreferencesReady=true;
     }
@@ -947,16 +1248,24 @@ byId('navCompose').onclick=()=>{
   setView('compose');
 };
 byId('navJobs').onclick=byId('allJobs').onclick=()=>{setView('archive');refresh();};
+byId('navInstructions').onclick=()=>{
+  setView('instructions');
+  if(catalogueState==='failed') setEditorNotice(catalogueError,true);
+  else if(!editBase && byId('setForm').hidden)
+    setEditorNotice(catalogueState==='loading'?'Caricamento dei set…':'Scegli un set da aprire oppure creane uno.');
+};
 byId('refreshSide').onclick=byId('refreshJobs').onclick=refresh;
 byId('modeRelay').onclick=()=>{if(canRelay&&!revision){mode='relay';syncMode();}};byId('modeBrief').onclick=()=>{mode='brief';syncMode();};
 byId('resetRevision').onclick=()=>{if(!sending){resetForm();message('');}};
 byId('jobForm').onsubmit=async event=>{
   event.preventDefault();if(!ready||sending)return;
   const val=id=>byId(id).value.trim();
-  if(!val('scene')||(!revision&&!val(mode==='relay'?'prompt':'brief'))){message('Completa il nome e il contenuto della scena.',true);return;}
+  if(!val('scene')){message('Inserisci il nome della scena.',true);return;}
+  if(!revision && mode==='brief' && !val('brief') && !val('srt')){message('Descrivi la scena o incolla i sottotitoli SRT.',true);return;}
+  if(!revision && mode==='relay' && !val('prompt')){message('Inserisci il prompt Relay completo.',true);return;}
   if(!revision&&val('reference')&&!safeDrive(val('reference'))){message('Usa un link HTTPS a un file su Google Drive.',true);return;}
   if(!requestId)requestId=makeId();
-  const data={id:requestId,scene:val('scene'),format:val('format'),duration:val('duration'),seed:val('seed'),parent:revision?revision.versionId:'',feedback:revision?val('feedback'):'',brief:!revision&&mode==='brief'?val('brief'):'',prompt:!revision&&mode==='relay'?val('prompt'):'',srt:revision?'':val('srt'),reference:revision?'':val('reference')};
+  const data={id:requestId,scene:val('scene'),format:val('format'),duration:val('duration'),seed:val('seed'),parent:revision?revision.versionId:'',feedback:revision?val('feedback'):'',brief:!revision&&mode==='brief'?val('brief'):'',prompt:!revision&&mode==='relay'?byId('prompt').value:'',srt:revision?'':val('srt'),reference:revision?'':val('reference')};
   sending=true;byId('jobForm').inert=true;syncMode();message('');
   try{
     const result=await serverSend(data);
@@ -973,6 +1282,7 @@ byId('jobForm').onsubmit=async event=>{
   finally{sending=false;byId('jobForm').inert=false;syncMode();renderLists();}
 };
 renderLists();refresh();
+refreshInstructionSets();
 if(live)setInterval(()=>{
   if(document.hidden || sending || loading) return;
   const waiting = jobs.some(job => job.status === 'Da elaborare' || renderIsActive(job));

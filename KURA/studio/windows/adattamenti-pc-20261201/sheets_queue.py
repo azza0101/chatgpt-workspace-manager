@@ -3,6 +3,8 @@ import json
 import re
 import uuid
 
+import instruction_sets as sets
+
 HEADERS=('ID richiesta','Scena','Brief','SRT','Reference Drive','Formato','Durata (s)','Seed',
          'Versione di partenza','Feedback','Stato','ID versione','Seed effettivo','Video Drive','Errore','Versione','Prompt già pronto')
 INPUTS=HEADERS[:10]+('Prompt già pronto',)
@@ -38,13 +40,19 @@ def ensure_schema(db):
       request_id TEXT PRIMARY KEY, file_id TEXT NOT NULL, name TEXT NOT NULL, folder_id TEXT)''')
     if 'folder_id' not in {r[1] for r in db.execute('PRAGMA table_info(sheet_uploads)')}:
         db.execute('ALTER TABLE sheet_uploads ADD COLUMN folder_id TEXT')
+    sets.create_tables(db)
     db.commit()
 
-def accept_rows(db, rows):
+def accept_rows(db, rows, catalog_reader=None):
     accepted=[]
     for row in rows:
-        if str(row.get('Stato','')).strip().casefold()!='da elaborare': continue
         rid=str(row.get('ID richiesta','')).strip()
+        status=str(row.get('Stato',''))
+        marked=status.startswith(sets.QUEUED) or bool(row.get(sets.COLUMN,''))
+        if marked:
+            # A selected row is executable only under its own exact UUID marker.
+            if not rid or status != sets.queued(rid): continue
+        elif status.strip().casefold()!='da elaborare': continue
         try: valid=str(uuid.UUID(rid))
         except (ValueError,TypeError,AttributeError): raise ValueError('ID richiesta stabile mancante o non valido') from None
         if rid.lower()!=valid: raise ValueError('ID richiesta non valido')
@@ -58,14 +66,24 @@ def accept_rows(db, rows):
             version=max(record[0],maximum or 0)+1
         snapshot={k:str(row.get(k,'') if row.get(k,'') is not None else '') for k in INPUTS}
         if not snapshot['Scena'].strip(): raise ValueError('Inserire il nome della scena')
+        selected=sets.resolve(db,row,parent,catalog_reader)
+        if selected:
+            snapshot[sets.COLUMN]=row[sets.COLUMN]
+            if selected.mode == 'provided' and not snapshot['Prompt già pronto'].strip():
+                raise sets.InstructionError(sets.ERR_MODE)
+            if selected.mode != 'provided' and snapshot['Prompt già pronto'].strip():
+                raise sets.InstructionError(sets.ERR_MODE)
         ready=snapshot['Prompt già pronto'].strip()
         legacy=snapshot['Brief'].strip()
-        if ready: validate_relay(ready)
-        elif re.match(r'^GLOBAL(?:\s|:|\||$)',legacy,re.I): validate_relay(legacy)
-        if not parent and not legacy and not ready: raise ValueError('Inserire il brief o il prompt già pronto')
+        if not selected and ready: validate_relay(ready)
+        elif not selected and re.match(r'^GLOBAL(?:\s|:|\||$)',legacy,re.I): validate_relay(legacy)
+        if not parent and not legacy and not ready and not (selected and selected.mode == 'creative' and snapshot['SRT'].strip()):
+            raise ValueError('Inserire un brief, un SRT o un prompt già pronto')
         with db:
             cur=db.execute('''INSERT OR IGNORE INTO sheet_requests(request_id,version_id,parent_id,input_json,scene,version,state,job_key)
                VALUES(?,?,?,?,?,?,'pending',?)''',(rid,rid,parent or None,json.dumps(snapshot,ensure_ascii=False),snapshot['Scena'],version,'sheet:'+rid))
+            if cur.rowcount and selected:
+                sets.save_snapshot(db,rid,selected)
         if cur.rowcount: accepted.append(rid)
     return accepted
 
@@ -101,9 +119,18 @@ def effective_inputs(db,version_id):
             if not str(result.get(field,'')).strip(): result[field]=previous.get(field,'')
     return result
 
-def rows_from_values(values):
+def rows_from_values(values, headers=HEADERS):
+    if tuple(headers[:len(HEADERS)]) != HEADERS:
+        raise ValueError('Le intestazioni storiche del foglio Richieste non corrispondono')
+    positions = [i for i,name in enumerate(headers) if name == sets.COLUMN]
+    if len(positions) > 1 or positions and positions[0] < 19:
+        raise ValueError('Intestazione Selezione istruzioni duplicata o in posizione non valida')
     rows=[]
     for pos,values_row in enumerate(values,start=2):
-        rows.append((pos,{name:str(values_row[i]) if i<len(values_row) else '' for i,name in enumerate(HEADERS)}))
+        row={name:str(values_row[i]) if i<len(values_row) else '' for i,name in enumerate(HEADERS)}
+        if positions:
+            i=positions[0]
+            row[sets.COLUMN]=str(values_row[i]) if i < len(values_row) else ''
+        rows.append((pos,row))
     return rows
 

@@ -6,7 +6,7 @@ const KURA_FIELDS_ = {
   seed: 'Seed', parent: 'Versione di partenza', feedback: 'Feedback',
   status: 'Stato', versionId: 'ID versione', actualSeed: 'Seed effettivo',
   video: 'Video Drive', error: 'Errore', version: 'Versione', prompt: 'Prompt già pronto',
-  retryOf: 'Riprova di'
+  retryOf: 'Riprova di', selection: 'Selezione istruzioni'
 };
 const KURA_STOP_TAB_ = 'Registro stop';
 const KURA_STOP_HEADER_ = 'Evento stop v1';
@@ -105,7 +105,7 @@ function kuraTable_(sheet) {
     const col = labels.indexOf(label);
     if (col >= 0 && labels.lastIndexOf(label) !== col)
       throw new Error('Intestazione duplicata nel foglio: ' + label);
-    if (col < 0 && !['prompt', 'retryOf'].includes(key))
+    if (col < 0 && !['prompt', 'retryOf', 'selection'].includes(key))
       throw new Error('Colonna mancante nel foglio: ' + label);
     index[key] = col;
   }
@@ -152,7 +152,7 @@ function studioSummaryRows_(sheet, index, count, width) {
   const rows = Array.from({length: count}, () => Array(width).fill(''));
   // The lists only need version summaries. Leave creative inputs on the sheet.
   const fields = ['id', 'scene', 'format', 'duration', 'seed', 'parent', 'feedback', 'status',
-    'versionId', 'actualSeed', 'video', 'error', 'version', 'retryOf'];
+    'versionId', 'actualSeed', 'video', 'error', 'version', 'retryOf', 'selection'];
   const cols = fields.map(key => index[key]).filter(col => col >= 0).sort((a, b) => a - b);
   for (let offset = 0; offset < cols.length;) {
     const first = cols[offset++];
@@ -207,6 +207,8 @@ function kuraRoots_(jobs, byId, predecessor) {
 
 function studioFailureCode_(raw) {
   const message = String(raw || '').slice(0, 8000);
+  const instructionCode = message.match(/\bISTRUZIONI_(?:SNAPSHOT|FORMATO|MODALITA|STILE|PREPARATORE|RELAY)\b/);
+  if (instructionCode) return instructionCode[0];
   if (/formato (?:video )?non valido|invalid (?:aspect ratio|video format)/i.test(message)) return 'KURA-FORMATO';
   if (/cuda(?: error:)? out of memory|cuda\.OutOfMemoryError|torch\.OutOfMemoryError/i.test(message)) return 'KURA-VRAM';
   const unavailable = /connection refused|ECONNREFUSED|WinError 10061|offline|non raggiungibile/i.test(message);
@@ -218,15 +220,44 @@ function studioFailureCode_(raw) {
 }
 
 const KURA_VIEW_PREFIX_ = 'studio.view.v1.';
+const KURA_TEAM_VIEW_PREFIX_ = 'studio.team.view.v1.';
+const KURA_VIEW_MIGRATED_ = 'studio.team.migrated.v1';
 
-function kuraViewPreferences_() {
+function kuraViewEntry_(key, prefix) {
+  if (!key.startsWith(prefix)) return null;
+  const parts = key.slice(prefix.length).split('.');
+  if (parts.length !== 2 || !['hidden','favorite'].includes(parts[0]) || !KURA_REQUEST_UUID_.test(parts[1])) return null;
+  return parts;
+}
+
+function kuraMigrateView_(shared) {
+  const personal = PropertiesService.getUserProperties();
+  if (personal.getProperty(KURA_VIEW_MIGRATED_) === '1') return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (personal.getProperty(KURA_VIEW_MIGRATED_) === '1') return;
+    const team = shared.getProperties(), old = personal.getProperties(), additions = {};
+    for (const [key,value] of Object.entries(old)) {
+      const parsed = kuraViewEntry_(key, KURA_VIEW_PREFIX_);
+      if (value !== '1' || !parsed) continue;
+      const target = KURA_TEAM_VIEW_PREFIX_ + parsed.join('.');
+      if (!Object.prototype.hasOwnProperty.call(team,target)) additions[target] = '1';
+    }
+    if (Object.keys(additions).length) shared.setProperties(additions,false);
+    personal.setProperty(KURA_VIEW_MIGRATED_,'1');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function kuraViewPreferences_(firstRead) {
+  const shared = PropertiesService.getScriptProperties();
+  if (firstRead) kuraMigrateView_(shared);
   const result = {favorite: [], hidden: []};
-  const properties = PropertiesService.getUserProperties().getProperties();
-  for (const key of Object.keys(properties)) {
-    if (!key.startsWith(KURA_VIEW_PREFIX_)) continue;
-    const [kind, id] = key.slice(KURA_VIEW_PREFIX_.length).split('.');
-    if ((kind === 'favorite' || kind === 'hidden') && KURA_REQUEST_UUID_.test(id))
-      result[kind].push(id);
+  for (const [key,value] of Object.entries(shared.getProperties())) {
+    const parsed = kuraViewEntry_(key, KURA_TEAM_VIEW_PREFIX_);
+    if (value === '1' && parsed) result[parsed[0]].push(parsed[1]);
   }
   return result;
 }
@@ -235,14 +266,12 @@ function setStudioViewPreference(id, kind, enabled) {
   if (typeof id !== 'string' || !KURA_REQUEST_UUID_.test(id) ||
       !['favorite','hidden'].includes(kind) || typeof enabled !== 'boolean')
     throw new Error('Preferenza non valida.');
-  const table = kuraTable_(kuraSheetForUser_());
-  kuraActionRow_(table, id);
-  // Each action writes a separate key for this Google account and job family.
-  const properties = PropertiesService.getUserProperties();
-  const key = KURA_VIEW_PREFIX_ + kind + '.' + id;
-  if (enabled) properties.setProperty(key, '1');
-  else properties.deleteProperty(key);
-  return enabled;
+  return withKuraQueue_(table => {
+    kuraActionRow_(table, id);
+    // Explicit removals survive lazy migration from another member's older view.
+    PropertiesService.getScriptProperties().setProperty(KURA_TEAM_VIEW_PREFIX_ + kind + '.' + id, enabled ? '1' : '0');
+    return enabled;
+  });
 }
 
 // Match the two participating accounts on the server. Only the colleague's first name reaches the page.
@@ -275,6 +304,15 @@ function kuraTeamPresence_() {
   }
 }
 
+function kuraQueuedWithInstructions_(id) {
+  return 'Da elaborare · Istruzioni · ' + id;
+}
+function kuraDisplayQueueStatus_(status, id) {
+  if (status === kuraQueuedWithInstructions_(id)) return 'Da elaborare';
+  if (status === 'In lavorazione · ' + id) return 'In lavorazione';
+  return status;
+}
+
 function loadStudio(includeViewPreferences) {
   const {sheet, index, width} = kuraTable_(kuraSheetForUser_());
   const journal = readKuraStopLog_(sheet.getParent());
@@ -292,6 +330,15 @@ function loadStudio(includeViewPreferences) {
       if (job.status === 'Errore') job.errorCode = studioFailureCode_(job.error);
       // Worker messages may contain absolute paths, payloads and credentials.
       delete job.error;
+      if (job.selection) {
+        try {
+          const item = JSON.parse(job.selection);
+          job.instruction = {name:item.name || '',version:item.version || null,source:item.mode,
+            revisionId:item.revisionId || null,format:item.format || null};
+        } catch (_) { job.instruction = {source:'unreadable'}; }
+      }
+      delete job.selection;
+      job.status = kuraDisplayQueueStatus_(job.status,job.id);
       job.video = kuraVideoLink_(job.video, rich[n][0], formulas[n][0]);
       const number = /^V?\s*([1-9]\d*)$/i.exec(job.version.trim());
       job.versionNumber = number && Number.isSafeInteger(Number(number[1])) ? Number(number[1]) : null;
@@ -325,8 +372,8 @@ function loadStudio(includeViewPreferences) {
     }
   });
   let viewPreferences;
-  if (includeViewPreferences === true) {
-    try { viewPreferences = kuraViewPreferences_(); }
+  if (includeViewPreferences === true || includeViewPreferences === 'shared') {
+    try { viewPreferences = kuraViewPreferences_(includeViewPreferences === true); }
     catch (_) { viewPreferences = null; }
   }
   return {jobs: jobs.reverse(), viewPreferences: viewPreferences || null, formats: KURA_FORMATS_, promptReady: index.prompt >= 0,
@@ -367,7 +414,15 @@ function kuraRequest_(input) {
     throw new Error('Inserisci una durata positiva in secondi.');
   if (req.seed && (!/^\d+$/.test(req.seed) || Number(req.seed) > 2 ** 48))
     throw new Error('Il seed deve essere un intero da 0 a 281474976710656.');
+  if (input.instructionMode || input.instructionRevisionId) {
+    req.instruction = {mode:input.instructionMode,revisionId:input.instructionRevisionId || null};
+    if ((req.instruction.mode === 'provided') !== Boolean(req.prompt.trim()) ||
+        (req.instruction.mode === 'inherited' && (!req.parent || req.feedback || req.brief || req.srt || req.reference)))
+      throw new Error('La modalità delle istruzioni non è compatibile con il contenuto della richiesta.');
+  }
   if (req.prompt.trim()) {
+    if (/^GLOBAL KURA STYLE & RULES/i.test(req.prompt.trimStart()) || /^subject_definitions\s*:/im.test(req.prompt))
+      throw new Error('Il formato Omni nativo richiede un parser verificato. Nessun render avviato.');
     const lines = req.prompt.replace(/\r\n?/g, '\n').trim().split('\n');
     if (lines[0].trim() !== 'GLOBAL' || !lines.some(line => /^EVENT\s+/.test(line)))
       throw new Error('Controlla il prompt pronto: servono GLOBAL sulla prima riga e una o più righe EVENT.');
@@ -413,9 +468,9 @@ function writeKuraRequest_(table, req, retry = null) {
     const emptyAllocation = !source && !status && !sheet.getRange(row, index.scene + 1).getDisplayValue();
     if (source !== (retry ? retry.id : '') && !emptyAllocation)
       throw new Error('Questo ID appartiene già a un’altra richiesta.');
-    if (status && status !== 'Bozza') return {id: req.id, status};
+    if (status && status !== 'Bozza') return {id: req.id, status:kuraDisplayQueueStatus_(status,req.id)};
   }
-  const parentRow = req.parent ? findKuraRow_(sheet, index.versionId, req.parent) : null;
+  const parentRow = req.parent ? findKuraRow_(sheet, index.versionId, req.parent, true) : null;
   if (req.parent && !parentRow) throw new Error('La versione di partenza non è presente nel foglio.');
   if (!retry) {
     if (!req.duration && !parentRow) req.duration = '5';
@@ -426,6 +481,23 @@ function writeKuraRequest_(table, req, retry = null) {
         throw new Error('Scegli una durata da 1 a 10 secondi o mantieni la durata originale della versione.');
     }
   }
+  let selection = '';
+  if (index.selection >= 0) {
+    if (retry) {
+      // Carry the accepted revision/hash across retries, including a legacy empty selection.
+      selection = sheet.getRange(retry.row,index.selection+1).getDisplayValue();
+    } else {
+      if (!req.instruction) throw new Error('Ricarica il portale e seleziona un set di istruzioni.');
+      const parentSelection = parentRow ? sheet.getRange(parentRow,index.selection+1).getDisplayValue() : '';
+      selection = JSON.stringify(kuraSelectionForJob_(sheet,req.instruction,parentSelection,Boolean(parentRow)));
+    }
+    if (row) {
+      const frozen = sheet.getRange(row,index.selection+1).getDisplayValue();
+      if (frozen && frozen !== selection) throw new Error('L’ID richiesta ha già una selezione diversa.');
+    }
+  } else if (req.instruction) {
+    throw new Error('Configura la colonna Selezione istruzioni prima di inviare i lavori.');
+  }
   if (!row) {
     row = Math.max(2, sheet.getLastRow() + 1);
     if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 1);
@@ -434,6 +506,7 @@ function writeKuraRequest_(table, req, retry = null) {
   if (retry) writeKuraText_(sheet.getRange(row, index.retryOf + 1), retry.id);
   const statusCell = sheet.getRange(row, index.status + 1);
   statusCell.setValue('Bozza');
+  if (selection) writeKuraText_(sheet.getRange(row,index.selection+1), selection);
   KURA_INPUTS_.forEach(key => {
     if (index[key] < 0) return;
     const cell = sheet.getRange(row, index[key] + 1);
@@ -450,7 +523,7 @@ function writeKuraRequest_(table, req, retry = null) {
   if (retry && (sheet.getRange(retry.row, index.status + 1).getDisplayValue() !== 'Errore' ||
       sheet.getRange(row, index.retryOf + 1).getDisplayValue() !== retry.id))
     throw new Error('Il tentativo originale è cambiato. La nuova richiesta è ancora in bozza.');
-  statusCell.setValue('Da elaborare');
+  statusCell.setValue(selection ? kuraQueuedWithInstructions_(req.id) : 'Da elaborare');
   SpreadsheetApp.flush();
   return {id: req.id, status: 'Da elaborare'};
 }
@@ -486,7 +559,7 @@ function retryStudio(id) {
     if (linked) {
       const status = sheet.getRange(linked, index.status + 1).getDisplayValue();
       if (!childId) throw new Error('Il tentativo precedente è privo di ID. Controlla la coda.');
-      if (status && status !== 'Bozza') return {id: childId, status};
+      if (status && status !== 'Bozza') return {id: childId, status:kuraDisplayQueueStatus_(status,childId)};
     }
     const input = {id: childId};
     KURA_INPUTS_.forEach(key => { input[key] = index[key] >= 0 ? source[index[key]] : ''; });
@@ -502,7 +575,9 @@ function cancelStudio(id, reportTransition) {
     if (!cell.canEdit()) throw new Error('Permesso di modifica mancante sulla richiesta.');
     if (cell.getDisplayValue() === 'Ritirata') return {id, status: 'Ritirata'};
     // Match and replace in the cell itself; never overwrite a status already advanced by the PC.
-    const changed = cell.createTextFinder('Da elaborare').matchEntireCell(true).matchCase(true)
+    const selected = index.selection >= 0 && sheet.getRange(row,index.selection+1).getDisplayValue();
+    const queuedStatus = selected ? kuraQueuedWithInstructions_(id) : 'Da elaborare';
+    const changed = cell.createTextFinder(queuedStatus).matchEntireCell(true).matchCase(true)
       .useRegularExpression(false).replaceAllWith('Ritirata');
     SpreadsheetApp.flush();
     if (changed !== 1 || cell.getDisplayValue() !== 'Ritirata') {

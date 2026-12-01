@@ -43,7 +43,9 @@ class FakeSheets:
     def developerMetadata(self):return self
     def get(self,**kw):
         if kw.get('range')=="'Registro stop'!A:A":return Call(lambda:{'values':list(self.events)})
-        return Call(lambda:{'values':[[r.get(k,'') for k in sheets_queue.HEADERS] for r in self.rows]})
+        headings=list(sheets_queue.HEADERS)
+        if kw.get('range')=="'Richieste'!1:1": return Call(lambda:{'values':[headings]})
+        return Call(lambda:{'values':[headings]+[[r.get(k,'') for k in headings] for r in self.rows]})
     def append(self,**kw):
         def append():
             data=kw['body']['values'];self.events.extend(data)
