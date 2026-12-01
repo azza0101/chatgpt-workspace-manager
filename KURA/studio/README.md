@@ -1,5 +1,7 @@
 # KURA Studio · Portale video
 
+**Ramo di collaudo Windows.** La versione operativa del portale resta la v9 e il watcher di produzione ha ancora lo stop disattivato. In questo ramo il comando viaggia nel registro per UUID. Le prove isolate sui moduli sono passate. Il MCP sul PC deve ancora integrare e provare le funzioni del watcher completo con il suo percorso di consegna. [Esegui il collaudo sul PC](windows/PROMPT-MCP-STOP.md) · [Recupero dopo riavvio](windows/RECUPERO-WINDOWS.md)
+
 Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio documenta la distribuzione Google Apps Script **v9** del **1 dicembre 2026**. Le modifiche su Google o sul PC entrano nello storico Git quando qualcuno le registra con un nuovo commit.
 
 | Per aprire | Collegamento |

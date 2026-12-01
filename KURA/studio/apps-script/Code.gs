@@ -6,8 +6,11 @@ const KURA_FIELDS_ = {
   seed: 'Seed', parent: 'Versione di partenza', feedback: 'Feedback',
   status: 'Stato', versionId: 'ID versione', actualSeed: 'Seed effettivo',
   video: 'Video Drive', error: 'Errore', version: 'Versione', prompt: 'Prompt già pronto',
-  retryOf: 'Riprova di', renderStop: 'Stop render'
+  retryOf: 'Riprova di'
 };
+const KURA_STOP_TAB_ = 'Registro stop';
+const KURA_STOP_HEADER_ = 'Evento stop v1';
+const KURA_REQUEST_UUID_ = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const KURA_INPUTS_ = ['scene', 'brief', 'srt', 'reference', 'format', 'duration', 'seed', 'parent', 'feedback', 'prompt'];
 const KURA_FORMATS_ = ['9:16', '16:9', '1:1'];
 
@@ -102,7 +105,7 @@ function kuraTable_(sheet) {
     const col = labels.indexOf(label);
     if (col >= 0 && labels.lastIndexOf(label) !== col)
       throw new Error('Intestazione duplicata nel foglio: ' + label);
-    if (col < 0 && !['prompt', 'retryOf', 'renderStop'].includes(key))
+    if (col < 0 && !['prompt', 'retryOf'].includes(key))
       throw new Error('Colonna mancante nel foglio: ' + label);
     index[key] = col;
   }
@@ -149,7 +152,7 @@ function studioSummaryRows_(sheet, index, count, width) {
   const rows = Array.from({length: count}, () => Array(width).fill(''));
   // The lists only need version summaries. Leave creative inputs on the sheet.
   const fields = ['id', 'scene', 'format', 'duration', 'seed', 'parent', 'feedback', 'status',
-    'versionId', 'actualSeed', 'video', 'error', 'version', 'retryOf', 'renderStop'];
+    'versionId', 'actualSeed', 'video', 'error', 'version', 'retryOf'];
   const cols = fields.map(key => index[key]).filter(col => col >= 0).sort((a, b) => a - b);
   for (let offset = 0; offset < cols.length;) {
     const first = cols[offset++];
@@ -216,6 +219,7 @@ function studioFailureCode_(raw) {
 
 function loadStudio() {
   const {sheet, index, width} = kuraTable_(kuraSheetForUser_());
+  const journal = readKuraStopLog_(sheet.getParent());
   const count = Math.max(0, sheet.getLastRow() - 1);
   const jobs = [];
   if (count) {
@@ -250,6 +254,8 @@ function loadStudio() {
     job.retriedBy = retried.get(job.id) || '';
     job.familyRoot = families.get(job);
     job.attemptRoot = attempts.get(job);
+    job.renderStop = byId.get(job.id) === job ? kuraStopMarker_(journal.events.get(job.id), job.status) : '';
+    job.status = kuraStopDisplayStatus_(job.status, job.renderStop);
   });
   return {jobs: jobs.reverse(), formats: KURA_FORMATS_, promptReady: index.prompt >= 0,
     comfy: kuraComfyStatus_(sheet.getParent())};
@@ -423,28 +429,79 @@ function cancelStudio(id) {
   });
 }
 
+// Run once in the Apps Script editor when setting up the new worker.
+function inizializzaRegistroStop_() {
+  return withKuraQueue_(({sheet}) => {
+    const book = sheet.getParent();
+    const log = book.getSheetByName(KURA_STOP_TAB_) || book.insertSheet(KURA_STOP_TAB_);
+    if (log.getLastRow() === 0) {
+      log.getRange(1, 1).setValue(KURA_STOP_HEADER_);
+      SpreadsheetApp.flush();
+    }
+    if (log.getRange(1, 1).getDisplayValue() !== KURA_STOP_HEADER_)
+      throw new Error('Registro stop esistente con intestazione diversa.');
+    return log.getName();
+  });
+}
+
+// Each cell is an entire immutable event. Reordering requests or events cannot retarget it.
+function readKuraStopLog_(book) {
+  const events = new Map();
+  const log = book.getSheetByName(KURA_STOP_TAB_);
+  const count = log ? log.getLastRow() : 0;
+  if (!count) return {log: null, events};
+  const rows = log.getRange(1, 1, count, 1).getDisplayValues();
+  if (rows[0][0] !== KURA_STOP_HEADER_) return {log: null, events};
+  for (let i = 1; i < rows.length; i++) {
+    const pieces = rows[i][0].split('|');
+    if (pieces.length !== 3 || pieces[0] !== 'v1') continue;
+    const [, id, event] = pieces;
+    if (!KURA_REQUEST_UUID_.test(id) || !['offerto', 'richiesto', 'interrotto', 'chiuso'].includes(event)) continue;
+    if (!events.has(id)) events.set(id, new Set());
+    events.get(id).add(event);
+  }
+  return {log, events};
+}
+
+function kuraStopMarker_(events, status) {
+  if (!events || !events.has('offerto')) return '';
+  const requested = events.has('richiesto');
+  if (events.has('chiuso') || ['Caricamento su Drive', 'Pronto', 'Errore', 'Ritirata'].includes(status))
+    return requested ? 'Non eseguito' : '';
+  if (events.has('interrotto')) return requested ? 'Confermato' : '';
+  if (!['In lavorazione', 'Render in corso', 'In coda al render'].includes(status)) return '';
+  return requested ? 'Richiesto' : 'Disponibile';
+}
+
+function kuraStopDisplayStatus_(status, marker) {
+  if (marker === 'Confermato') return 'Interrotta';
+  // The blocking worker emits an offer only after verifying this job in queue_running.
+  if (status === 'In lavorazione' && (marker === 'Disponibile' || marker === 'Richiesto'))
+    return 'Render in corso';
+  return status;
+}
+
 function stopRenderStudio(id) {
+  if (typeof id !== 'string' || !KURA_REQUEST_UUID_.test(id))
+    throw new Error('ID richiesta non valido.');
   return withKuraQueue_(table => {
     const {sheet, index} = table;
     const row = kuraActionRow_(table, id);
-    if (index.renderStop < 0) throw new Error('Il PC non ha abilitato lo stop per questa richiesta.');
-    const statusCell = sheet.getRange(row, index.status + 1);
-    const marker = sheet.getRange(row, index.renderStop + 1);
-    const result = () => ({id, status: statusCell.getDisplayValue(), renderStop: marker.getDisplayValue()});
-    const before = result();
-    if (before.renderStop === 'Richiesto' || before.renderStop === 'Confermato') return before;
-    if (!['In coda al render', 'Render in corso'].includes(before.status))
-      throw new Error('La richiesta non è più in attesa di render o in generazione. Aggiorna i lavori.');
-    if (before.renderStop !== 'Disponibile')
-      throw new Error('Il PC non ha abilitato lo stop per questa richiesta.');
-    if (!marker.canEdit()) throw new Error('Permesso di modifica mancante sulla richiesta.');
-    // The worker owns the local prompt ID and the result; the GUI can only post a request.
-    const count = marker.createTextFinder('Disponibile').matchEntireCell(true).matchCase(true)
-      .useRegularExpression(false).replaceAllWith('Richiesto');
+    const firstCol = Math.min(index.id, index.status);
+    const width = Math.abs(index.id - index.status) + 1;
+    // Match ID and state in the same read, even if the sheet was reordered after the lookup.
+    const snapshot = sheet.getRange(row, firstCol + 1, 1, width).getDisplayValues()[0];
+    if (snapshot[index.id - firstCol] !== id)
+      throw new Error('La posizione del lavoro è cambiata. Aggiorna i lavori.');
+    const status = snapshot[index.status - firstCol];
+    const {log, events} = readKuraStopLog_(sheet.getParent());
+    const marker = kuraStopMarker_(events.get(id), status);
+    if (marker === 'Richiesto' || marker === 'Confermato')
+      return {id, status: kuraStopDisplayStatus_(status, marker), renderStop: marker};
+    if (!log || marker !== 'Disponibile')
+      throw new Error('Lo stop per questa richiesta non è disponibile. Aggiorna i lavori.');
+    log.appendRow(['v1|' + id + '|richiesto']);
     SpreadsheetApp.flush();
-    const after = result();
-    if (after.renderStop === 'Richiesto' || after.renderStop === 'Confermato') return after;
-    if (!count) throw new Error('La disponibilità dello stop è cambiata. Aggiorna i lavori.');
-    throw new Error('Il PC ha aggiornato lo stato dello stop. Aggiorna i lavori.');
+    return {id, status: kuraStopDisplayStatus_(status, 'Richiesto'), renderStop: 'Richiesto'};
   });
 }

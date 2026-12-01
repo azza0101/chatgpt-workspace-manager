@@ -132,3 +132,6 @@ class RenderStop:
                     return Decision("uncertain")
                 return Decision("sent" if dispatched else "noop")
         return Decision()
+
+
+
