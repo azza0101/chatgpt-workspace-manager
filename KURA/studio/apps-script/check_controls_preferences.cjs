@@ -111,7 +111,7 @@ function verifyPreferences(app, html, assert) {
       result.hidden.sort();
       return result;
     };
-    const old = 'studio.view.v1.', team = 'studio.team.view.v1.';
+    const old = 'lab.studio.view.v1.', team = 'lab.studio.team.view.v1.';
     userMap('montatrice').set(old+'favorite.'+familyA,'1');
     userMap('proprietario').set(old+'favorite.'+familyA,'1');
     userMap('proprietario').set(old+'favorite.'+familyB,'1');

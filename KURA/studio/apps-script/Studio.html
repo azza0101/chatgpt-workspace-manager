@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KURA Studio · Produzione video</title>
+<title>KURA Studio TEST</title>
 <?!= HtmlService.createHtmlOutputFromFile('Marca').getContent(); ?>
 <style>
 :root {
@@ -191,17 +191,19 @@ details.version-row {margin-bottom:0}
   .settings {grid-template-columns:1fr 1fr}.settings .field:last-child {grid-column:1/-1}
   .card {padding:16px}.primary {width:100%}.mast p {max-width:20ch}
 }
+.lab-badge {font:700 .65rem/1 system-ui;letter-spacing:.05em;color:#763716;background:#ffe1bd;border:1px solid #dbad78;border-radius:3px;padding:3px 5px;vertical-align:middle}
+@media(max-width:445px){.header-inner nav{order:3;flex:1 0 100%;margin:0}.header-inner .connections{order:2;width:auto;flex:1;margin:0;padding:0;gap:2px 8px;border:0}.connections .comfy-health{white-space:normal;font-size:11px;margin-left:auto}.connections #connection{width:100%;text-align:right}}
 @media(prefers-reduced-motion:reduce) {* {scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <header>
  <div class="header-inner">
-  <div class="brand"><span class="brand-logo" role="img" aria-label="KURA Viaggi"></span><span class="brand-name">Studio</span></div>
+  <div class="brand"><span class="brand-logo" role="img" aria-label="KURA Viaggi"></span><span class="brand-name">Studio <strong class="lab-badge">TEST</strong></span></div>
   <nav aria-label="Area di lavoro"><button type="button" id="navCompose" aria-current="page">Componi</button><button type="button" id="navJobs">Lavori</button><button type="button" id="navInstructions">Istruzioni</button></nav>
   <div class="connections">
     <span class="indicator" id="connection">Connessione al foglio…</span>
-    <span class="comfy-health" id="comfyHealth" data-state="unknown" role="status" aria-live="polite" aria-atomic="true" title="In attesa di un controllo dal PC">ComfyUI · stato sconosciuto</span>
+    <span class="comfy-health" id="comfyHealth" data-state="unknown" role="status" aria-live="polite" aria-atomic="true" title="Le richieste si fermano nella coda del foglio di prova.">Ambiente di test · nessun render</span>
     <span class="peer-presence" id="peerPresence" role="status" aria-atomic="true" hidden></span>
   </div>
  </div>
@@ -212,7 +214,7 @@ details.version-row {margin-bottom:0}
   </section>
   <div id="compose" class="columns">
     <section class="card">
-      <div class="cardhead"><h2 id="formTitle">Dettagli scena</h2><span class="pill" id="modeBadge">Usa GPT</span></div>
+      <div class="cardhead"><h2 id="formTitle">Dettagli scena</h2><span class="pill" id="modeBadge">Brief creativo</span></div>
       <div id="parentBadge" class="stage" hidden><strong id="parentLabel"></strong><button id="resetRevision" type="button" class="textbutton">Nuova scena</button></div>
       <form id="jobForm">
         <label class="field"><span>Nome della scena</span><input id="scene" maxlength="200" required placeholder="Es. Baku, arrivo in città"></label>
@@ -255,7 +257,7 @@ details.version-row {margin-bottom:0}
         </details>
         <p id="queueHelp" class="queue-help" hidden></p>
         <p id="message" class="notice" role="status" aria-live="polite"></p>
-        <div class="actions"><button class="primary" id="submitJob" type="submit" disabled>Invia alla coda</button></div>
+        <div class="actions"><button class="primary" id="submitJob" type="submit" disabled>Invia alla coda di test</button></div>
       </form>
     </section>
     <aside class="card side"><div class="cardhead"><h2>Ultimi lavori</h2><button type="button" class="refresh" id="refreshSide">Aggiorna</button></div><p id="sideError" class="notice error" role="status"></p><p id="sideAction" class="notice" role="status"></p><div id="sideList"></div><button class="textbutton more" id="allJobs" type="button" hidden>Tutti i lavori</button></aside>
@@ -293,7 +295,7 @@ details.version-row {margin-bottom:0}
 'use strict';
 const byId = id => document.getElementById(id);
 const live = Boolean(window.google && window.google.script && window.google.script.run);
-const openAppMessage = 'Apri KURA Studio dal link della web app o dal menu del foglio.';
+const openAppMessage = 'Apri KURA Studio TEST dal link della web app privata di collaudo.';
 let jobs = [];
 let ready = false;
 let canRelay = false;
@@ -312,8 +314,6 @@ let mode = 'brief';
 let activeView = 'compose';
 let requestId = '';
 let durationIsManual = false;
-let comfySample = null;
-let comfyExpiry;
 let receipt = null;
 let peerPresence = null;
 let peerPresenceTimer;
@@ -342,26 +342,7 @@ function renderPeerPresence() {
 }
 
 function renderComfyHealth() {
-  clearTimeout(comfyExpiry);
-  const sample = comfySample || {};
-  const checked = Number.isSafeInteger(sample.checkedAt) && sample.checkedAt > 0;
-  const age = checked ? Date.now() - sample.checkedAt : NaN;
-  const fresh = age >= -15000 && age < 240000;
-  const state = fresh && ['online', 'offline'].includes(sample.state) ? sample.state : 'unknown';
-  const labels = {online: 'ComfyUI online', offline: 'ComfyUI offline', unknown: 'ComfyUI · stato sconosciuto'};
-  let reason = sample.detail || 'In attesa di un controllo dal PC.';
-  if (checked && !fresh && sample.state !== 'unknown') {
-    reason = age < 0 ? 'Il controllo riporta un orario futuro.' : 'Il PC non ha inviato un controllo recente.';
-  }
-  const last = checked ? 'Ultimo controllo: ' + new Date(sample.checkedAt).toLocaleString('it-IT') + '. ' : '';
-  const node = byId('comfyHealth');
-  node.dataset.state = state;
-  node.dataset.signal = state === 'unknown' && ready && checked && age >= 240000 ? 'stale' : state;
-  if (node.textContent !== labels[state]) node.textContent = labels[state];
-  node.title = last + reason;
-  node.setAttribute('aria-label', labels[state] + '. ' + node.title);
   renderQueueFeedback();
-  if (state !== 'unknown') comfyExpiry = setTimeout(renderComfyHealth, 240000 - age);
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -740,7 +721,7 @@ function setView(view){
   for(const [id,tab] of [['navCompose','compose'],['navJobs','archive'],['navInstructions','instructions']])
     byId(id).setAttribute('aria-current',view===tab?'page':'false');
   byId('pageTitle').textContent=instructions?'Istruzioni':archive?'Lavori':revision?'Nuova versione':'Nuova scena';
-  byId('subtitle').textContent=instructions?'Gestisci le regole creative e lo stile delle scene.':archive?'Apri i video su Drive o scegli una scena da rivedere.':revision?'Crea una nuova versione della scena selezionata.':'Descrivi la scena che vuoi realizzare.';
+  byId('subtitle').textContent=instructions?'Gestisci le regole creative e lo stile delle scene.':archive?'Consulta le richieste salvate nel foglio di prova.':revision?'Crea una nuova versione della scena selezionata.':'Descrivi la scena che vuoi realizzare.';
 }
 function syncMode(){
   byId('newContent').hidden=!!revision;byId('feedbackGroup').hidden=!revision;byId('parentBadge').hidden=!revision;
@@ -748,21 +729,17 @@ function syncMode(){
   byId('modeRelay').setAttribute('aria-pressed',String(mode==='relay'));byId('modeBrief').setAttribute('aria-pressed',String(mode==='brief'));
   byId('relayGroup').hidden=mode!=='relay';byId('briefGroup').hidden=mode!=='brief';
   byId('prompt').required=!revision&&mode==='relay';
-  byId('modeBadge').textContent=revision?'Revisione':mode==='relay'?'Zero GPT':'Usa GPT';
+  byId('modeBadge').textContent=revision?'Revisione':mode==='relay'?'Prompt già pronto':'Brief creativo';
   byId('formTitle').textContent=revision?'Parametri della versione':'Dettagli scena';
-  byId('submitJob').textContent=sending?'Invio…':revision?'Invia revisione':'Invia alla coda';
+  byId('submitJob').textContent=sending?'Invio…':revision?'Invia revisione':'Invia alla coda di test';
   const validSelection=updateInstructionForm();
   byId('submitJob').disabled=sending||!ready||!validSelection||(!revision&&mode==='relay'&&!canRelay);
 }
 function queueNote() {
-  const signal = byId('comfyHealth').dataset.signal;
-  if (signal === 'offline') return 'ComfyUI è offline sul PC di produzione';
-  if (signal === 'stale') return 'Nessun segnale recente dal PC di produzione';
-  if (signal !== 'online') return 'Stato del PC di produzione non disponibile';
-  return '';
+  return 'nessun render previsto';
 }
 function statusLabel(status, note) {
-  return status === 'Da elaborare' && note ? 'In coda · ' + note : status;
+  return status === 'Da elaborare' && note ? 'In coda di test · ' + note : status;
 }
 function renderQueueFeedback() {
   const note = queueNote();
@@ -772,7 +749,7 @@ function renderQueueFeedback() {
   }
   const help = byId('queueHelp');
   help.hidden = !ready || !note || Boolean(receipt);
-  if (!help.hidden) help.textContent = note + '. Puoi inviare la richiesta alla coda.';
+  if (!help.hidden) help.textContent = 'La richiesta resterà nel foglio di prova.';
   if (receipt) {
     const job = jobs.find(item => item.id === receipt.id);
     if (job && job.status) receipt.status = job.status;
@@ -1215,8 +1192,8 @@ async function readJobs(){
       mode='brief';
       message('Prompt Relay non disponibile. Il testo che hai inserito è conservato nel modulo.',true);
     }
-    byId('connection').textContent='Collegato al foglio';
-    comfySample=data.comfy || null;renderComfyHealth();
+    byId('connection').textContent='Foglio di prova collegato';
+    renderComfyHealth();
     const peer = data.presence;
     peerPresence = peer && typeof peer.name === 'string' ? {
       name:peer.name, online:peer.online,
@@ -1230,7 +1207,7 @@ async function readJobs(){
     byId('connection').textContent='Foglio scollegato';
     if(peerPresence) peerPresence.online = null;
     renderPeerPresence();
-    comfySample={state:'unknown',checkedAt:comfySample?.checkedAt,detail:'Impossibile aggiornare lo stato dal foglio.'};renderComfyHealth();
+    renderComfyHealth();
     byId('sideError').textContent=text;byId('archiveError').textContent=text;
   }
 }
@@ -1285,8 +1262,7 @@ renderLists();refresh();
 refreshInstructionSets();
 if(live)setInterval(()=>{
   if(document.hidden || sending || loading) return;
-  const waiting = jobs.some(job => job.status === 'Da elaborare' || renderIsActive(job));
-  if(Date.now() - lastListRead >= (waiting ? 5000 : 30000)) refresh();
+  if(Date.now() - lastListRead >= 30000) refresh();
 }, 2500);
 </script>
 </body>

@@ -20,6 +20,7 @@ test('Richiesta nativa di consenso e controlli per visitatori e chiamate dirette
   }
   const app = vm.createContext({
     console: {warn() {}},
+    Utilities: {DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(alg,value)=>[...require('node:crypto').createHash(alg).update(value).digest()]},
     ScriptApp: {
       AuthMode: {FULL: 'FULL'}, AuthorizationStatus: {REQUIRED:'REQUIRED', NOT_REQUIRED:'NOT_REQUIRED'},
       requireScopes(mode, required) {
