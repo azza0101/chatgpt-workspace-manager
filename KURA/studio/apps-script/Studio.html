@@ -194,6 +194,12 @@ details.version-row {margin-bottom:0}
 .lab-badge {font:700 .65rem/1 system-ui;letter-spacing:.05em;color:#763716;background:#ffe1bd;border:1px solid #dbad78;border-radius:3px;padding:3px 5px;vertical-align:middle}
 @media(max-width:445px){.header-inner nav{order:3;flex:1 0 100%;margin:0}.header-inner .connections{order:2;width:auto;flex:1;margin:0;padding:0;gap:2px 8px;border:0}.connections .comfy-health{white-space:normal;font-size:11px;margin-left:auto}.connections #connection{width:100%;text-align:right}}
 @media(prefers-reduced-motion:reduce) {* {scroll-behavior:auto!important}}
+
+.generation-dialog {width:min(720px,94vw);max-height:88vh;overflow:auto;padding:20px;border-radius:12px}
+.generation-field {margin:10px 0}
+.generation-field summary {cursor:pointer;font-weight:650}
+.generation-field pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;font:inherit;font-size:13px;margin:8px 0;padding:10px;border:1px solid #ded9cf;border-radius:6px;user-select:text}
+.generation-dialog .links {flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -292,6 +298,13 @@ details.version-row {margin-bottom:0}
     <button id="closeDebug" type="button" class="refresh debug-close">Chiudi</button>
   </dialog>
 </main>
+<dialog id="generationDialog" class="generation-dialog" aria-labelledby="generationTitle">
+  <div class="cardhead"><h2 id="generationTitle">Dettagli generazione</h2><button type="button" class="refresh" id="generationClose">Chiudi</button></div>
+  <div id="generationBody"></div>
+  <p id="generationNotice" class="notice" role="status"></p>
+  <textarea id="generationFallback" class="small" readonly hidden aria-label="Dettagli generazione da copiare"></textarea>
+  <div class="links"><button type="button" id="generationCopy" disabled>Copia tutti i dati</button><button type="button" id="generationReuse" hidden>Riusa prompt e seed</button></div>
+</dialog>
 <script>
 'use strict';
 const byId = id => document.getElementById(id);
@@ -975,6 +988,60 @@ function failureCard(job) {
   return card;
 }
 
+let generationDialogEpoch=0;
+function generationValue(value) {return value===null || value===undefined || value==='' ? 'Non registrato' : String(value);}
+function generationField(label,value,expanded=false) {
+  const d=element('details','generation-field');d.open=expanded;
+  const summary=element('summary','',label);
+  const pre=element('pre','',generationValue(value));
+  d.append(summary,pre);return d;
+}
+function generationDialogContent(data) {
+  const body=byId('generationBody');
+  body.replaceChildren();
+  const metrics=element('p','meta',[data.version,generationValue(data.format),generationValue(data.duration)+' s','Seed effettivo: '+generationValue(data.actualSeed)].filter(Boolean).join(' · '));
+  body.append(metrics,element('p','meta',data.originNote || 'Dati della richiesta registrati nel foglio.'));
+  const parts=[['Brief di questa richiesta',data.brief],['SRT di questa richiesta',data.srt],['Feedback creativo',data.feedback]];
+  if (data.originalBrief!==data.brief) parts.push(['Brief recuperato dalla versione precedente',data.originalBrief]);
+  if (data.originalSrt!==data.srt) parts.push(['SRT recuperato dalla versione precedente',data.originalSrt]);
+  parts.push(['Reference richiesta',data.reference || 'Campo vuoto (reference effettiva da verificare sul PC)'],['Seed richiesto',data.seed]);
+  const s=data.set;
+  body.append(element('p','meta',s ? s.name+' · v'+s.version+' — '+data.setNote : data.setNote));
+  parts.push(['Istruzioni creative del set registrato',s?.creativeText],['Stile fisso del set registrato',s?.styleText],['Prompt Relay fornito',data.prompt],['Prompt effettivo inviato al motore',data.execution?.prompt],['Workflow e parametri effettivi',data.execution?.config ? JSON.stringify(data.execution.config,null,2) : data.executionNote]);
+  for(const [label,value] of parts) body.append(generationField(label,value,label==='Brief di questa richiesta' && Boolean(value)));
+  const report=['KURA Studio — '+data.scene+' · '+data.version,'ID: '+data.id,'Formato: '+generationValue(data.format),'Durata: '+generationValue(data.duration),'Seed effettivo: '+generationValue(data.actualSeed),data.setNote,...parts.map(([k,v])=>k+'\n'+generationValue(v))].join('\n\n');
+  byId('generationCopy').disabled=false;
+  byId('generationCopy').onclick=async()=>{
+    try {if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(report);byId('generationNotice').textContent='Dettagli copiati.';}
+    catch (_) {const area=byId('generationFallback');area.hidden=false;area.value=report;area.focus();area.select();byId('generationNotice').textContent='Testo selezionato: premi Ctrl+C.';}
+  };
+}
+async function openGenerationDetails(job) {
+  const token=++generationDialogEpoch;
+  const dlg=byId('generationDialog'),body=byId('generationBody');
+  byId('generationTitle').textContent=(job.scene||'Scena')+' · '+(job.version||'Versione');
+  body.replaceChildren(element('p','meta','Caricamento dei dati salvati…'));
+  byId('generationNotice').textContent='';
+  byId('generationCopy').disabled=true;
+  const area=byId('generationFallback');area.hidden=true;area.value='';
+  const reuse=byId('generationReuse');
+  reuse.hidden=job.status!=='Pronto'||!job.versionId||job.actualSeed==null||job.actualSeed==='';
+  reuse.onclick=()=>{
+    if(sending)return;
+    dlg.close();editRevision(job);
+    message('Seed e prompt della versione selezionata. Lascia vuoto il feedback per riutilizzarli senza GPT; controlla la compatibilità del workflow attuale.');
+  };
+  if(!dlg.open)dlg.showModal();
+  try {
+    const data=await instructionCall('getGenerationDetails',job.id);
+    if(token===generationDialogEpoch && dlg.open) generationDialogContent(data);
+  } catch (_) {
+    if(token===generationDialogEpoch && dlg.open)body.replaceChildren(element('p','notice error','Dettagli non disponibili. Chiudi e riapri la versione per riprovare.'));
+  }
+}
+byId('generationClose').onclick=()=>byId('generationDialog').close();
+byId('generationDialog').addEventListener('close',()=>{generationDialogEpoch++;byId('generationFallback').value='';});
+
 function jobItem(job,title,attempt=false,foldKey=null){
   const foldable = foldKey !== null;
   const section = element(foldable ? 'details' : 'section', attempt ? 'attempt-row' : 'version-row');
@@ -1040,6 +1107,7 @@ function jobItem(job,title,attempt=false,foldKey=null){
   const hasId = typeof id === 'string' && id.length > 0 && id.length <= 200 && id === id.trim()
     && !/[\x00-\x1f\x7f]/.test(id);
   const busy = pendingJobActions.has(id);
+  if (hasId) links.append(jobButton('Dettagli generazione',()=>openGenerationDetails(job)));
   if (hasId && status === 'Errore') {
     if (job.retriedBy) section.append(element('p','meta','È già stato creato un nuovo tentativo.'));
     else links.append(jobButton('Riprova', () => changeJob(job,'retry'),busy || sending));

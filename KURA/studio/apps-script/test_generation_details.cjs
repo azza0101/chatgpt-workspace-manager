@@ -1,0 +1,20 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),test=require('node:test');
+const code=fs.readFileSync(path.join(__dirname,'Code.gs'),'utf8'),html=fs.readFileSync(path.join(__dirname,'Studio.html'),'utf8');
+test('Dettagli: lettura mirata, origine, seed zero, snapshot verificato, nessun dato inventato',()=>{
+ const keys=['id','scene','brief','srt','feedback','reference','format','duration','seed','actualSeed','version','versionId','parent','prompt','status','retryOf','selection'];
+ const index=Object.fromEntries(keys.map((k,i)=>[k,i]));
+ const make=o=>keys.map(k=>o[k]??'');
+ const selection={revisionId:'stile@1',name:'Stile',version:1,format:'relay',mode:'creative',sha256:'hash'};
+ const rows={2:make({id:'a',scene:'Prima',brief:'brief',srt:'srt',seed:'0',actualSeed:'0',versionId:'v1',status:'Pronto'}),3:make({id:'b',scene:'Seconda',parent:'v1',actualSeed:'0',prompt:'GLOBAL\\nready',selection:JSON.stringify(selection),status:'Pronto'})};
+ const start=code.indexOf('function getGenerationDetails(id)'),end=code.indexOf('function kuraRetryId_',start);
+ const table={sheet:{getRange:n=>({getDisplayValues:()=>[rows[n]]})},index,width:keys.length};
+ const ctx={kuraTable_:()=>table,kuraSheetForUser_:()=>({}),kuraActionRow_:(_,id)=>id==='b'?3:2,findKuraRow_:()=>2,kuraSetTab_:()=>({}),kuraSetIndex_:()=>new Map(),kuraSetRevision_:()=>({record:{name:'Stile',version:1,revisionId:'stile@1',format:'relay',creativeText:'CREATIVE',styleText:'STYLE'},hash:'hash'})};
+ vm.runInNewContext(code.slice(start,end),ctx);
+ const r=ctx.getGenerationDetails('b');assert.equal(r.originalBrief,'brief');assert.equal(r.originalSrt,'srt');assert.equal(r.actualSeed,'0');assert.equal(r.set.styleText,'STYLE');assert.equal(r.execution,null);
+ ctx.kuraSetRevision_=()=>({record:{name:'Stile',version:1,format:'relay'},hash:'changed'});
+ assert.equal(ctx.getGenerationDetails('b').set,null);
+ assert.equal(ctx.getGenerationDetails('a').set,null);
+ assert.throws(()=>ctx.getGenerationDetails('unknown'),/spostata/);
+ assert.match(html,/instructionCall\('getGenerationDetails',job.id\)/);assert.match(html,/Dettagli generazione/);
+});

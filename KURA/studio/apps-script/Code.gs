@@ -544,6 +544,68 @@ function kuraActionRow_(table, id) {
   return row;
 }
 
+// Read only the requested version, never the full prompt history on a list refresh.
+function getGenerationDetails(id) {
+  const table = kuraTable_(kuraSheetForUser_());
+  const {sheet,index,width} = table;
+  const row = kuraActionRow_(table,id);
+  const read = n => sheet.getRange(n,1,1,width).getDisplayValues()[0];
+  const val = (r,k) => index[k] >= 0 ? String(r[index[k]] || '') : '';
+  const current = read(row);
+  if (val(current,'id') !== id) throw new Error('La richiesta è stata spostata. Aggiorna i lavori.');
+  const result = {};
+  ['id','scene','brief','srt','feedback','reference','format','duration','seed','actualSeed','version','versionId','parent','prompt','status'].forEach(k => result[k]=val(current,k));
+  result.originalBrief = result.brief;
+  result.originalSrt = result.srt;
+  result.originNote = '';
+  let previous = current;
+  const seen = new Set([id]);
+  for (let depth=0; depth<100 && (!result.originalBrief || !result.originalSrt); depth++) {
+    const parent = val(previous,'parent'), retry = val(previous,'retryOf');
+    if (!parent && !retry) break;
+    const source = findKuraRow_(sheet,retry ? index.id : index.versionId,retry || parent,true);
+    if (!source) break;
+    previous=read(source);
+    const key=val(previous,'id');
+    if (!key || seen.has(key) || (retry ? key !== retry : val(previous,'versionId') !== parent)) break;
+    seen.add(key);
+    if (!result.originalBrief && val(previous,'brief')) {
+      result.originalBrief=val(previous,'brief');
+      result.originNote='Include contenuti recuperati dalle richieste precedenti; non è lo snapshot SQLite.';
+    }
+    if (!result.originalSrt && val(previous,'srt')) {
+      result.originalSrt=val(previous,'srt');
+      result.originNote='Include contenuti recuperati dalle richieste precedenti; non è lo snapshot SQLite.';
+    }
+  }
+  result.set=null;
+  result.setNote='Set non registrato per questa richiesta.';
+  const selected=val(current,'selection');
+  if (selected) {
+    try {
+      const item=JSON.parse(selected);
+      if (item.revisionId) {
+        const tab=kuraSetTab_(sheet);
+        const {record,hash}=kuraSetRevision_(tab,kuraSetIndex_(tab),item.revisionId);
+        if (hash!==item.sha256 || record.name!==item.name || record.version!==item.version || record.format!==item.format)
+          throw new Error('Impronta della selezione diversa.');
+        result.set={name:record.name,version:record.version,revisionId:record.revisionId,format:record.format,mode:item.mode,sha256:hash,
+          creativeText:record.creativeText,styleText:record.styleText};
+        result.setNote=item.mode==='provided'
+          ? 'Set registrato per tracciabilità; il Relay fornito conserva il proprio stile.'
+          : item.mode==='inherited'
+          ? 'Set di origine registrato; prompt e stile ereditati.'
+          : 'Revisione selezionata al momento dell’invio; non costituisce conferma del prompt effettivamente ricevuto dal motore.';
+      }
+    } catch (_) {result.set=null;result.setNote='Revisione non leggibile o impronta non corrispondente; nessuna sostituzione con il set attuale.';}
+  }
+  // Optional worker publication, kept separate from the queue. No raw logs or secrets.
+  // Until the PC publishes a verified receipt, all effective engine fields remain unavailable.
+  result.execution=null;
+  result.executionNote='Prompt effettivo e configurazione del motore non ancora sincronizzati dal PC.';
+  return result;
+}
+
 function kuraRetryId_(id) {
   // Derive the same child ID even when the browser loses the first response.
   const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
