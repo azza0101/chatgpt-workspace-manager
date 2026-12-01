@@ -28,13 +28,11 @@ const KURA_ACCESS_ = {
   SERVICE: ['Verifica momentaneamente indisponibile', 'Riprova tra poco. Se il problema continua, segnala il codice mostrato al proprietario.']
 };
 
-function kuraAccessError_(code, stage, url) {
+function kuraAccessError_(code, stage) {
   console.warn('KURA access ' + code + '/' + stage);
   const error = new Error(KURA_ACCESS_[code][1] + ' (' + code + '/' + stage + ')');
   error.kuraCode = code;
   error.kuraStage = stage;
-  // The link stays in this execution and is shown only to the same visitor.
-  if (url && /^https:\/\/(accounts|script)\.google\.com\//i.test(url) && !/[\\\x00-\x20\x7f]/.test(url)) error.kuraConsentUrl = url;
   return error;
 }
 
@@ -44,16 +42,16 @@ function kuraEscapeHtml_(value) {
 }
 
 function doGet() {
+  // Let Google deliver the consent prompt before the portal's own error handling.
+  ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, KURA_SCOPES_);
   try {
     kuraSheetForUser_();
   } catch (problem) {
     const error = problem && problem.kuraCode ? problem : kuraAccessError_('SERVICE', 'START');
     const title = KURA_ACCESS_[error.kuraCode][0];
-    const action = error.kuraConsentUrl ? '<p><a target="_top" rel="noreferrer" href="' +
-      kuraEscapeHtml_(error.kuraConsentUrl) + '">Rivedi i permessi su Google</a></p>' : '';
     const html = '<main lang="it" style="max-width:36rem;margin:10vh auto;padding:1.5rem;font:1rem/1.6 system-ui;color:#20302a"><h1>' +
       kuraEscapeHtml_(title) + '</h1><p>' + kuraEscapeHtml_(KURA_ACCESS_[error.kuraCode][1]) + '</p>' +
-      action + '<small>Codice ' + kuraEscapeHtml_(error.kuraCode + '/' + error.kuraStage) + '</small></main>';
+      '<small>Codice ' + kuraEscapeHtml_(error.kuraCode + '/' + error.kuraStage) + '</small></main>';
     return HtmlService.createHtmlOutput(html).setTitle(title).addMetaTag('viewport', 'width=device-width, initial-scale=1');
   }
   return HtmlService.createTemplateFromFile('Studio').evaluate()
@@ -67,7 +65,7 @@ function kuraSheetForUser_() {
     const consent = ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL, KURA_SCOPES_);
     const status = consent.getAuthorizationStatus();
     if (status === ScriptApp.AuthorizationStatus.REQUIRED)
-      throw kuraAccessError_('CONSENT', stage, consent.getAuthorizationUrl());
+      throw kuraAccessError_('CONSENT', stage);
     if (status !== ScriptApp.AuthorizationStatus.NOT_REQUIRED)
       throw kuraAccessError_('SERVICE', stage);
 
