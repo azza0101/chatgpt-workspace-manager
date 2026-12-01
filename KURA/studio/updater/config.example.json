@@ -1,0 +1,17 @@
+{
+  "group": "lab",
+  "targets": [
+    {
+      "channel": "lab",
+      "scriptId": "CONFIGURARE",
+      "deploymentId": "CONFIGURARE",
+      "url": "CONFIGURARE"
+    }
+  ],
+  "sheetId": "CONFIGURARE",
+  "ownerEmail": "CONFIGURARE",
+  "repoDir": "C:\\LOCAL\\REPO",
+  "stateDir": "C:\\LOCAL\\KURA-UPDATER-STATE",
+  "oauthFile": "C:\\LOCAL\\PRIVATE\\google-owner-authorized-user.json",
+  "auto": false
+}
