@@ -5,8 +5,10 @@ const KURA_FIELDS_ = {
   reference: 'Reference Drive', format: 'Formato', duration: 'Durata (s)',
   seed: 'Seed', parent: 'Versione di partenza', feedback: 'Feedback',
   status: 'Stato', versionId: 'ID versione', actualSeed: 'Seed effettivo',
-  video: 'Video Drive', error: 'Errore', version: 'Versione', prompt: 'Prompt già pronto'
+  video: 'Video Drive', error: 'Errore', version: 'Versione', prompt: 'Prompt già pronto',
+  retryOf: 'Riprova di', renderStop: 'Stop render'
 };
+const KURA_INPUTS_ = ['scene', 'brief', 'srt', 'reference', 'format', 'duration', 'seed', 'parent', 'feedback', 'prompt'];
 const KURA_FORMATS_ = ['9:16', '16:9', '1:1'];
 
 const KURA_SCOPES_ = [
@@ -100,7 +102,7 @@ function kuraTable_(sheet) {
     const col = labels.indexOf(label);
     if (col >= 0 && labels.lastIndexOf(label) !== col)
       throw new Error('Intestazione duplicata nel foglio: ' + label);
-    if (col < 0 && key !== 'prompt')
+    if (col < 0 && !['prompt', 'retryOf', 'renderStop'].includes(key))
       throw new Error('Colonna mancante nel foglio: ' + label);
     index[key] = col;
   }
@@ -143,44 +145,122 @@ function kuraComfyStatus_(spreadsheet) {
   }
 }
 
+function historicKuraRows_(sheet, index, count, width) {
+  const rows = Array.from({length: count}, () => Array(width).fill(''));
+  // Preserve all past version summaries without fetching old prompts, briefs or SRT on each poll.
+  const fields = ['id', 'scene', 'format', 'duration', 'seed', 'parent', 'feedback', 'status',
+    'versionId', 'actualSeed', 'video', 'error', 'version', 'retryOf', 'renderStop'];
+  const cols = fields.map(key => index[key]).filter(col => col >= 0).sort((a, b) => a - b);
+  for (let offset = 0; offset < cols.length;) {
+    const first = cols[offset++];
+    let last = first;
+    while (offset < cols.length && cols[offset] === last + 1) last = cols[offset++];
+    const block = sheet.getRange(2, first + 1, count, last - first + 1).getDisplayValues();
+    block.forEach((values, i) => values.forEach((value, j) => { rows[i][first + j] = value; }));
+  }
+  return rows;
+}
+
+function kuraUniqueIndex_(jobs, key) {
+  const index = new Map();
+  jobs.forEach(job => {
+    const id = job[key];
+    if (id) index.set(id, index.has(id) ? null : job);
+  });
+  return index;
+}
+
+function kuraRoots_(jobs, byId, predecessor) {
+  const roots = new Map();
+  function ownKey(job) {
+    if (byId.get(job.id) === job) return job.id;
+    let fallback = 'kura-row:' + job.submissionOrder;
+    while (byId.has(fallback)) fallback = '@' + fallback;
+    return fallback;
+  }
+  jobs.forEach(job => {
+    if (roots.has(job)) return;
+    const path = [], positions = new Map();
+    let current = job, root;
+    while (current && !roots.has(current)) {
+      if (positions.has(current)) {
+        // A malformed cycle in a manually edited sheet must not block the whole archive.
+        const cycle = path.slice(positions.get(current));
+        const first = cycle.reduce((a, b) => a.submissionOrder < b.submissionOrder ? a : b);
+        root = ownKey(first);
+        break;
+      }
+      positions.set(current, path.length);
+      path.push(current);
+      const parent = predecessor(current);
+      if (!parent) { root = ownKey(current); break; }
+      current = parent;
+    }
+    if (!root) root = roots.get(current);
+    path.forEach(item => roots.set(item, root));
+  });
+  return roots;
+}
+
 function loadStudio() {
   const {sheet, index, width} = kuraTable_(kuraSheetForUser_());
+  const count = Math.max(0, sheet.getLastRow() - 1);
   const jobs = [];
-  const lastRow = sheet.getLastRow();
-  // Bounded payload on each UI refresh. The full version history stays in Richieste.
-  const first = Math.max(2, lastRow - 59);
-  if (lastRow >= first) {
-    const count = lastRow - first + 1;
-    const rows = sheet.getRange(first, 1, count, width).getDisplayValues();
-    const links = sheet.getRange(first, index.video + 1, count, 1);
+  if (count) {
+    const recent = Math.min(count, 60);
+    const old = count - recent;
+    const history = old ? historicKuraRows_(sheet, index, old, width) : [];
+    const rows = history.concat(sheet.getRange(2 + old, 1, recent, width).getDisplayValues());
+    const links = sheet.getRange(2, index.video + 1, count, 1);
     const rich = links.getRichTextValues();
     const formulas = links.getFormulas();
     rows.forEach((row, n) => {
-      const job = {};
+      const job = {submissionOrder: n + 2};
       Object.keys(index).forEach(key => { job[key] = index[key] >= 0 ? row[index[key]] : ''; });
       if (!job.scene || /^test completato\b/i.test(job.status)) return;
       job.video = kuraVideoLink_(job.video, rich[n][0], formulas[n][0]);
+      const number = /^V?\s*([1-9]\d*)$/i.exec(job.version.trim());
+      job.versionNumber = number && Number.isSafeInteger(Number(number[1])) ? Number(number[1]) : null;
       jobs.push(job);
     });
   }
+  // A retry refers to a request ID. A creative revision refers to a version ID.
+  const byId = kuraUniqueIndex_(jobs, 'id');
+  const byVersion = kuraUniqueIndex_(jobs, 'versionId');
+  const retryParent = job => byId.get(job.retryOf);
+  const attempts = kuraRoots_(jobs, byId, retryParent);
+  const families = kuraRoots_(jobs, byId, job => retryParent(job) || byVersion.get(job.parent));
+  const retried = new Map();
+  jobs.forEach(job => {
+    if (job.retryOf && job.id && job.status && job.status !== 'Bozza') retried.set(job.retryOf, job.id);
+  });
+  jobs.forEach(job => {
+    job.retriedBy = retried.get(job.id) || '';
+    job.familyRoot = families.get(job);
+    job.attemptRoot = attempts.get(job);
+  });
   return {jobs: jobs.reverse(), formats: KURA_FORMATS_, promptReady: index.prompt >= 0,
     comfy: kuraComfyStatus_(sheet.getParent())};
 }
 
-function findKuraRow_(sheet, col, value) {
+function findKuraRow_(sheet, col, value, unique = false) {
   if (!value || sheet.getLastRow() < 2) return null;
-  const cell = sheet.getRange(2, col + 1, sheet.getLastRow() - 1, 1)
+  const finder = sheet.getRange(2, col + 1, sheet.getLastRow() - 1, 1)
     .createTextFinder(value).useRegularExpression(false).matchEntireCell(true)
-    .matchCase(true).findNext();
+    .matchCase(true);
+  if (unique) {
+    const cells = finder.findAll();
+    if (cells.length > 1) throw new Error('Identificativo duplicato nel foglio. Controlla la coda prima di riprovare.');
+    return cells.length ? cells[0].getRow() : null;
+  }
+  const cell = finder.findNext();
   return cell ? cell.getRow() : null;
 }
 
 function kuraRequest_(input) {
   if (!input || typeof input !== 'object') throw new Error('Richiesta vuota.');
   const req = {};
-  const keys = ['id', 'scene', 'brief', 'srt', 'reference', 'format', 'duration',
-    'seed', 'parent', 'feedback', 'prompt'];
-  keys.forEach(key => {
+  ['id', ...KURA_INPUTS_].forEach(key => {
     const raw = input[key] == null ? '' : String(input[key]);
     if (raw.length > 50000) throw new Error('Il campo ' + KURA_FIELDS_[key] + ' supera 50.000 caratteri.');
     req[key] = ['brief', 'srt', 'prompt', 'feedback'].includes(key) ? raw : raw.trim();
@@ -214,46 +294,145 @@ function writeKuraText_(cell, text) {
   cell.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(text).build());
 }
 
-function submitStudio(input) {
-  const authorizedSheet = kuraSheetForUser_();
-  const req = kuraRequest_(input);
+function withKuraQueue_(action) {
+  const sheet = kuraSheetForUser_();
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const {sheet, index} = kuraTable_(authorizedSheet);
-    if (req.prompt.trim() && index.prompt < 0)
-      throw new Error('Manca la colonna Prompt già pronto. La richiesta non è stata inviata.');
-    let row = findKuraRow_(sheet, index.id, req.id);
-    if (row) {
-      const status = sheet.getRange(row, index.status + 1).getDisplayValue().trim();
-      if (status && status !== 'Bozza') return {id: req.id, status};
-    }
-    if (req.parent && !findKuraRow_(sheet, index.versionId, req.parent))
-      throw new Error('La versione di partenza non è presente nel foglio.');
-    if (!row) {
-      row = Math.max(2, sheet.getLastRow() + 1);
-      if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 1);
-      writeKuraText_(sheet.getRange(row, index.id + 1), req.id);
-    }
-    const statusCell = sheet.getRange(row, index.status + 1);
-    statusCell.setValue('Bozza');
-    Object.keys(req).forEach(key => {
-      if (key === 'id' || index[key] < 0) return;
-      const cell = sheet.getRange(row, index[key] + 1);
-      if (key === 'format') {
-        // Sheets can interpret an aspect ratio such as 9:16 as a time.
-        cell.setNumberFormat('@').setValue(req.format);
-      } else {
-        writeKuraText_(cell, req[key]);
-      }
-    });
-    SpreadsheetApp.flush();
-    if (req.format && sheet.getRange(row, index.format + 1).getValue() !== req.format)
-      throw new Error('Il foglio non ha conservato il formato video come testo. La richiesta è ancora in bozza.');
-    statusCell.setValue('Da elaborare');
-    SpreadsheetApp.flush();
-    return {id: req.id, status: 'Da elaborare'};
+    return action(kuraTable_(sheet));
   } finally {
     lock.releaseLock();
   }
+}
+
+function submitStudio(input) {
+  return withKuraQueue_(table => writeKuraRequest_(table, kuraRequest_(input)));
+}
+
+function writeKuraRequest_(table, req, retry = null) {
+  const {sheet, index} = table;
+  if (req.prompt.trim() && index.prompt < 0)
+    throw new Error('Manca la colonna Prompt già pronto. La richiesta non è stata inviata.');
+  if (retry && index.retryOf < 0) throw new Error('Manca la colonna Riprova di nel foglio.');
+  let row = findKuraRow_(sheet, index.id, req.id, true);
+  if (row) {
+    const status = sheet.getRange(row, index.status + 1).getDisplayValue();
+    const source = index.retryOf >= 0 ? sheet.getRange(row, index.retryOf + 1).getDisplayValue() : '';
+    // A timeout after allocating the ID can leave a retry row without any other fields.
+    const emptyAllocation = !source && !status && !sheet.getRange(row, index.scene + 1).getDisplayValue();
+    if (source !== (retry ? retry.id : '') && !emptyAllocation)
+      throw new Error('Questo ID appartiene già a un’altra richiesta.');
+    if (status && status !== 'Bozza') return {id: req.id, status};
+  }
+  if (req.parent && !findKuraRow_(sheet, index.versionId, req.parent))
+    throw new Error('La versione di partenza non è presente nel foglio.');
+  if (!row) {
+    row = Math.max(2, sheet.getLastRow() + 1);
+    if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 1);
+    writeKuraText_(sheet.getRange(row, index.id + 1), req.id);
+  }
+  if (retry) writeKuraText_(sheet.getRange(row, index.retryOf + 1), retry.id);
+  const statusCell = sheet.getRange(row, index.status + 1);
+  statusCell.setValue('Bozza');
+  KURA_INPUTS_.forEach(key => {
+    if (index[key] < 0) return;
+    const cell = sheet.getRange(row, index[key] + 1);
+    if (key === 'format') {
+      // Sheets can interpret an aspect ratio such as 9:16 as a time.
+      cell.setNumberFormat('@').setValue(req.format);
+    } else {
+      writeKuraText_(cell, req[key]);
+    }
+  });
+  SpreadsheetApp.flush();
+  if (req.format && sheet.getRange(row, index.format + 1).getValue() !== req.format)
+    throw new Error('Il foglio non ha conservato il formato video come testo. La richiesta è ancora in bozza.');
+  if (retry && (sheet.getRange(retry.row, index.status + 1).getDisplayValue() !== 'Errore' ||
+      sheet.getRange(row, index.retryOf + 1).getDisplayValue() !== retry.id))
+    throw new Error('Il tentativo originale è cambiato. La nuova richiesta è ancora in bozza.');
+  statusCell.setValue('Da elaborare');
+  SpreadsheetApp.flush();
+  return {id: req.id, status: 'Da elaborare'};
+}
+
+function kuraActionRow_(table, id) {
+  if (typeof id !== 'string' || !id || id.trim() !== id || id.length > 200 || /[\x00-\x1f\x7f]/.test(id))
+    throw new Error('ID richiesta non valido.');
+  const row = findKuraRow_(table.sheet, table.index.id, id, true);
+  if (!row) throw new Error('Richiesta non trovata. Aggiorna i lavori.');
+  return row;
+}
+
+function kuraRetryId_(id) {
+  // Derive the same child ID even when the browser loses the first response.
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+    'kura:retry:v1:' + id.toLowerCase(), Utilities.Charset.UTF_8).slice(0, 16);
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = bytes.map(n => (n & 255).toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join('-');
+}
+
+function retryStudio(id) {
+  return withKuraQueue_(table => {
+    const {sheet, index, width} = table;
+    const row = kuraActionRow_(table, id);
+    if (index.retryOf < 0) throw new Error('Manca la colonna Riprova di nel foglio.');
+    const source = sheet.getRange(row, 1, 1, width).getDisplayValues()[0];
+    if (source[index.status] !== 'Errore')
+      throw new Error('Puoi riprovare una richiesta in stato Errore. Aggiorna i lavori.');
+    const linked = findKuraRow_(sheet, index.retryOf, id, true);
+    const childId = linked ? sheet.getRange(linked, index.id + 1).getDisplayValue() : kuraRetryId_(id);
+    if (linked) {
+      const status = sheet.getRange(linked, index.status + 1).getDisplayValue();
+      if (!childId) throw new Error('Il tentativo precedente è privo di ID. Controlla la coda.');
+      if (status && status !== 'Bozza') return {id: childId, status};
+    }
+    const input = {id: childId};
+    KURA_INPUTS_.forEach(key => { input[key] = index[key] >= 0 ? source[index[key]] : ''; });
+    return writeKuraRequest_(table, kuraRequest_(input), {id, row});
+  });
+}
+
+function cancelStudio(id) {
+  return withKuraQueue_(table => {
+    const {sheet, index} = table;
+    const row = kuraActionRow_(table, id);
+    const cell = sheet.getRange(row, index.status + 1);
+    if (!cell.canEdit()) throw new Error('Permesso di modifica mancante sulla richiesta.');
+    if (cell.getDisplayValue() === 'Ritirata') return {id, status: 'Ritirata'};
+    // Match and replace in the cell itself; never overwrite a status already advanced by the PC.
+    const changed = cell.createTextFinder('Da elaborare').matchEntireCell(true).matchCase(true)
+      .useRegularExpression(false).replaceAllWith('Ritirata');
+    SpreadsheetApp.flush();
+    if (changed !== 1 || cell.getDisplayValue() !== 'Ritirata')
+      throw new Error('Lo stato è cambiato. Puoi fermare qui soltanto una richiesta ancora in coda. Aggiorna i lavori.');
+    return {id, status: 'Ritirata'};
+  });
+}
+
+function stopRenderStudio(id) {
+  return withKuraQueue_(table => {
+    const {sheet, index} = table;
+    const row = kuraActionRow_(table, id);
+    if (index.renderStop < 0) throw new Error('Il PC non ha abilitato lo stop per questa richiesta.');
+    const statusCell = sheet.getRange(row, index.status + 1);
+    const marker = sheet.getRange(row, index.renderStop + 1);
+    const result = () => ({id, status: statusCell.getDisplayValue(), renderStop: marker.getDisplayValue()});
+    const before = result();
+    if (before.renderStop === 'Richiesto' || before.renderStop === 'Confermato') return before;
+    if (!['In coda al render', 'Render in corso'].includes(before.status))
+      throw new Error('La richiesta non è più in attesa di render o in generazione. Aggiorna i lavori.');
+    if (before.renderStop !== 'Disponibile')
+      throw new Error('Il PC non ha abilitato lo stop per questa richiesta.');
+    if (!marker.canEdit()) throw new Error('Permesso di modifica mancante sulla richiesta.');
+    // The worker owns the local prompt ID and the result; the GUI can only post a request.
+    const count = marker.createTextFinder('Disponibile').matchEntireCell(true).matchCase(true)
+      .useRegularExpression(false).replaceAllWith('Richiesto');
+    SpreadsheetApp.flush();
+    const after = result();
+    if (after.renderStop === 'Richiesto' || after.renderStop === 'Confermato') return after;
+    if (!count) throw new Error('La disponibilità dello stop è cambiata. Aggiorna i lavori.');
+    throw new Error('Il PC ha aggiornato lo stato dello stop. Aggiorna i lavori.');
+  });
 }

@@ -85,11 +85,26 @@ details .field {margin:10px 0 0}
 .refresh:hover {background:#eff1e5}
 .notice,.error-detail {font-size:13px;margin:0 0 9px;overflow-wrap:anywhere}
 .notice:empty {display:none}
+.dispatch-panel {position:fixed;z-index:5;bottom:12px;left:50%;transform:translateX(-50%);width:min(620px,calc(100% - 24px));display:flex;align-items:center;gap:12px;justify-content:space-between;border:1px solid var(--green);border-radius:6px;padding:14px 16px;background:var(--sheet);box-shadow:0 6px 24px #102d2930}
+.dispatch-panel strong {display:block;font-size:15px;overflow-wrap:anywhere;color:var(--green)}
+.dispatch-panel p,.job-control-note {font-size:13px;margin:3px 0}
+.dispatch-panel button {flex:none}
+.links .withdraw {color:var(--error)}
+@media(max-width:440px){.dispatch-panel{align-items:stretch;flex-direction:column;gap:6px}}
 .queue-help {margin:0 0 12px;border-left:3px solid var(--terra);padding:8px 12px;background:#faf0e2;color:#714028;font-size:14px}
 .stat[data-queued-status] {flex-shrink:1;overflow-wrap:anywhere}
 .stat.waiting::before {background:#a87016}
 .item {padding:15px 0;border-top:1px solid var(--line)}
 .item:last-child {padding-bottom:0}
+.family>h3 {margin-bottom:10px}
+.version-row {padding:10px 12px;margin-top:7px;border:1px solid var(--line);border-radius:5px}
+.version-title {font-size:14px;margin:0;color:var(--ink)}
+.version-feedback {font-size:13px;margin:5px 0;white-space:pre-line;overflow-wrap:anywhere}
+.attempt-history {margin:8px 0 0;padding:4px 0 0}
+.attempt-history summary {font-size:12px;font-weight:600}
+.attempt-row {border-left:2px solid var(--line);padding:4px 0 4px 10px;margin-top:6px}
+.attempt-row .version-title {font-size:12px}
+
 .item-top {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
 .stat {gap:6px;flex-shrink:0;color:var(--muted)}
 .stat::before {width:7px;height:7px}
@@ -137,19 +152,19 @@ details .field {margin:10px 0 0}
  </div>
 </header>
 <main>
-  <section class="mast" aria-labelledby="pageTitle"><div class="mast-copy"><h1 id="pageTitle">Nuova scena</h1><p id="subtitle">Invia un brief o un prompt pronto per il tuo video.</p></div>
+  <section class="mast" aria-labelledby="pageTitle"><div class="mast-copy"><h1 id="pageTitle">Nuova scena</h1><p id="subtitle">Descrivi la scena che vuoi realizzare.</p></div>
     <div class="land" aria-hidden="true"><span class="sky"></span><span class="sun"></span><span class="ground"></span><span class="mountains"></span><span class="guide"></span></div>
   </section>
   <div id="compose" class="columns">
     <section class="card">
-      <div class="cardhead"><h2 id="formTitle">Dettagli scena</h2><span class="pill" id="modeBadge">Prompt Relay</span></div>
+      <div class="cardhead"><h2 id="formTitle">Dettagli scena</h2><span class="pill" id="modeBadge">Usa GPT</span></div>
       <div id="parentBadge" class="stage" hidden><strong id="parentLabel"></strong><button id="resetRevision" type="button" class="textbutton">Nuova scena</button></div>
       <form id="jobForm">
         <label class="field"><span>Nome della scena</span><input id="scene" maxlength="200" required placeholder="Es. Baku, arrivo in città"></label>
         <div id="newContent">
-          <div class="modes" aria-label="Tipo di istruzioni"><button id="modeRelay" class="choice" type="button" aria-pressed="true">Prompt Relay pronto</button><button id="modeBrief" class="choice" type="button" aria-pressed="false">Brief creativo</button></div>
-          <label class="field" id="relayGroup"><span>Prompt Relay</span><textarea id="prompt" required placeholder="Incolla il prompt completo con GLOBAL e gli EVENT temporizzati."></textarea></label>
-          <label class="field" id="briefGroup" hidden><span>Brief creativo</span><textarea id="brief" placeholder="Descrivi l’azione, i personaggi e il risultato che vuoi ottenere."></textarea></label>
+          <div class="modes" aria-label="Tipo di istruzioni"><button id="modeBrief" class="choice" type="button" aria-pressed="true">Brief creativo</button><button id="modeRelay" class="choice" type="button" aria-pressed="false" disabled>Avanzato · Prompt Relay</button></div>
+          <label class="field" id="briefGroup"><span>Cosa succede nella scena?</span><textarea id="brief" required placeholder="Es. Una mela rossa rotola sul tavolo e si ferma davanti a Giulia. Sfondo chiaro, colori piatti e inquadratura fissa."></textarea></label>
+          <label class="field" id="relayGroup" hidden><span>Prompt Relay già pronto</span><textarea id="prompt" placeholder="Incolla il prompt completo con GLOBAL e gli EVENT temporizzati."></textarea></label>
           <label class="field"><span>Sottotitoli SRT · facoltativi</span><textarea id="srt" class="small" aria-describedby="estimateBox" placeholder="Incolla i sottotitoli per stimare la durata della scena."></textarea></label>
           <div class="estimate" id="estimateBox" hidden>
             <strong aria-live="polite" id="estimateValue"></strong>
@@ -172,9 +187,13 @@ details .field {margin:10px 0 0}
         <div class="actions"><button class="primary" id="submitJob" type="submit" disabled>Invia alla coda</button></div>
       </form>
     </section>
-    <aside class="card side"><div class="cardhead"><h2>Ultimi lavori</h2><button type="button" class="refresh" id="refreshSide">Aggiorna</button></div><p id="sideError" class="notice error" role="status"></p><div id="sideList"></div><button class="textbutton more" id="allJobs" type="button" hidden>Tutti i lavori</button></aside>
+    <aside class="card side"><div class="cardhead"><h2>Ultimi lavori</h2><button type="button" class="refresh" id="refreshSide">Aggiorna</button></div><p id="sideError" class="notice error" role="status"></p><p id="sideAction" class="notice" role="status"></p><div id="sideList"></div><button class="textbutton more" id="allJobs" type="button" hidden>Tutti i lavori</button></aside>
   </div>
-  <section id="archive" class="card archive" hidden><div class="cardhead"><h2>Versioni recenti</h2><button type="button" class="refresh" id="refreshJobs">Aggiorna</button></div><p id="archiveError" class="notice error" role="status"></p><div id="jobList"></div></section>
+  <section id="archive" class="card archive" hidden><div class="cardhead"><h2>Versioni recenti</h2><button type="button" class="refresh" id="refreshJobs">Aggiorna</button></div><p id="archiveError" class="notice error" role="status"></p><p id="archiveAction" class="notice" role="status"></p><div id="jobList"></div></section>
+  <aside id="dispatchPanel" class="dispatch-panel" aria-label="Annulla prima dell’invio" hidden>
+    <div><strong id="dispatchTitle" role="status"></strong><p>Hai 8 secondi per annullare. Chiudendo la pagina prima dell’invio annulli la richiesta.</p></div>
+    <button id="cancelDispatch" type="button" class="refresh">Annulla invio</button>
+  </aside>
 </main>
 <script>
 'use strict';
@@ -185,9 +204,13 @@ let jobs = [];
 let ready = false;
 let canRelay = false;
 let sending = false;
-let loading = false;
+let loading = null;
+let dispatchGrace = null;
+let confirmation = {};
+const openAttempts = new Set();
+const pendingJobActions = new Set();
 let revision = null;
-let mode = 'relay';
+let mode = 'brief';
 let activeView = 'compose';
 let requestId = '';
 let durationIsManual = false;
@@ -308,13 +331,36 @@ function serverSend(data){
   if(!live) return Promise.reject(new Error(openAppMessage));
   return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).submitStudio(data));
 }
+function waitBeforeDispatch(scene) {
+  if (dispatchGrace) return Promise.resolve(false);
+  return new Promise(resolve => {
+    dispatchGrace = {resolve, timer: setTimeout(() => finishDispatch(true), 8000)};
+    byId('dispatchTitle').textContent = 'Invio in attesa · ' + scene;
+    byId('dispatchPanel').hidden = false;
+    syncMode();
+    renderLists();
+    byId('cancelDispatch').focus({preventScroll:true});
+  });
+}
+function finishDispatch(proceed) {
+  if (!dispatchGrace) return;
+  const {resolve, timer} = dispatchGrace;
+  clearTimeout(timer);
+  dispatchGrace = null;
+  byId('dispatchPanel').hidden = true;
+  syncMode();
+  renderLists();
+  resolve(proceed);
+}
+byId('cancelDispatch').onclick = () => finishDispatch(false);
+window.addEventListener('pagehide', () => finishDispatch(false));
 function setView(view){
   activeView=view;
   const archive=view==='archive';
   byId('compose').hidden=archive;byId('archive').hidden=!archive;
   byId('navCompose').setAttribute('aria-current',archive?'false':'page');byId('navJobs').setAttribute('aria-current',archive?'page':'false');
   byId('pageTitle').textContent=archive?'Lavori':revision?'Nuova versione':'Nuova scena';
-  byId('subtitle').textContent=archive?'Apri i video su Drive o scegli una scena da rivedere.':revision?'Crea una nuova versione della scena selezionata.':'Invia un brief o un prompt pronto per il tuo video.';
+  byId('subtitle').textContent=archive?'Apri i video su Drive o scegli una scena da rivedere.':revision?'Crea una nuova versione della scena selezionata.':'Descrivi la scena che vuoi realizzare.';
 }
 function syncMode(){
   byId('newContent').hidden=!!revision;byId('feedbackGroup').hidden=!revision;byId('parentBadge').hidden=!revision;
@@ -325,7 +371,7 @@ function syncMode(){
   byId('modeBadge').textContent=revision?'Revisione':mode==='relay'?'Zero GPT':'Usa GPT';
   byId('formTitle').textContent=revision?'Parametri della versione':'Dettagli scena';
   byId('submitJob').textContent=sending?'Invio…':revision?'Invia revisione':'Invia alla coda';
-  byId('submitJob').disabled=sending||!ready||(!revision&&mode==='relay'&&!canRelay);
+  byId('submitJob').disabled=sending||Boolean(dispatchGrace)||!ready||(!revision&&mode==='relay'&&!canRelay);
 }
 function queueNote() {
   const signal = byId('comfyHealth').dataset.signal;
@@ -358,10 +404,10 @@ function message(text,error=false){
   const node=byId('message');node.textContent=text;node.classList.toggle('error',error);
   renderQueueFeedback();
 }
-function resetForm(){
+function resetForm(view='compose'){
   byId('jobForm').reset(); byId('extra').open=false; revision=null;requestId='';
   durationIsManual=false;updateEstimate();
-  mode='relay';syncMode();setView('compose');
+  mode='brief';syncMode();setView(view);
 }
 function editRevision(job){
   if(sending) return;
@@ -372,41 +418,232 @@ function editRevision(job){
 }
 function element(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 function safeDrive(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&['drive.google.com','docs.google.com'].includes(u.hostname)?u.href:null;}catch{return null;}}
-function jobItem(job){
-  const article=element('article','item');const top=element('div','item-top');
-  top.append(element('h3','',job.scene||'Scena senza nome'));
+function actionNotice(text, error=false) {
+  for (const id of ['sideAction','archiveAction']) {
+    const node = byId(id);
+    node.textContent = text;
+    node.classList.toggle('error',error);
+  }
+}
+function jobButton(label, handler, disabled=false) {
+  const button = element('button','',label);
+  button.type = 'button';
+  button.disabled = disabled;
+  button.onclick = handler;
+  return button;
+}
+function confirmJobAction(job, kind='') {
+  if (dispatchGrace) return;
+  confirmation = {id:job.id, kind};
+  renderLists();
+  const list = byId(activeView === 'archive' ? 'jobList' : 'sideList');
+  list.querySelector('[data-confirm-action]')?.focus({preventScroll:true});
+}
+function renderIsActive(job) {
+  return ['In coda al render', 'Render in corso'].includes(job.status);
+}
+function canRunAction(job, kind) {
+  if (kind === 'retry') return job.status === 'Errore' && !job.retriedBy && !sending;
+  if (confirmation.id !== job.id || confirmation.kind !== kind) return false;
+  if (kind === 'withdraw') return job.status === 'Da elaborare';
+  return kind === 'stop' && renderIsActive(job) && job.renderStop === 'Disponibile';
+}
+async function changeJob(job, kind) {
+  if (!ready || dispatchGrace || pendingJobActions.has(job.id)) return;
+  const current = jobs.find(item => item.id === job.id);
+  if (!current || !canRunAction(current,kind)) return;
+  pendingJobActions.add(job.id);
+  confirmation = {};
+  actionNotice('');
+  renderLists();
+  let contactedServer = false;
+  try {
+    if (kind === 'retry' && !await waitBeforeDispatch(job.scene)) {
+      actionNotice('Nuovo tentativo annullato per «' + job.scene + '».');
+      return;
+    }
+    contactedServer = true;
+    const result = await new Promise((ok,fail) => {
+      const server = google.script.run.withSuccessHandler(ok).withFailureHandler(fail);
+      if (kind === 'retry') server.retryStudio(job.id);
+      else if (kind === 'withdraw') server.cancelStudio(job.id);
+      else server.stopRenderStudio(job.id);
+    });
+    if (kind === 'retry') {
+      current.retriedBy = result.id;
+      actionNotice('Tentativo per «' + job.scene + '» · ' + statusLabel(result.status,queueNote()) + '.');
+    } else if (kind === 'withdraw') {
+      current.status = result.status;
+      actionNotice('«' + job.scene + '» ritirata dal foglio. Se il PC l’aveva già letta, l’elaborazione può proseguire.');
+    } else {
+      current.renderStop = result.renderStop;
+      current.status = result.status;
+      actionNotice(result.renderStop === 'Confermato' ? 'Arresto confermato dal PC per «' + job.scene + '».' :
+        'Stop richiesto per «' + job.scene + '». In attesa di conferma dal PC.');
+    }
+  } catch (err) {
+    actionNotice(err?.message || 'Operazione interrotta. Aggiorna per verificare lo stato.',true);
+  } finally {
+    // A read started before the write can still contain the old status.
+    if (contactedServer) {
+      if (loading) await loading;
+      await refresh();
+    }
+    pendingJobActions.delete(job.id);
+    renderLists();
+  }
+}
+const controlLabels = {
+  withdraw: ['Ritira dalla coda','Ritirare questa scena dalla coda? Se il PC l’ha già letta, potrebbe continuare.','Conferma ritiro','Mantieni in coda'],
+  stop: ['Ferma render','Chiedere al PC di fermare il render di questa versione?','Conferma stop','Continua il render']
+};
+function renderControl(job, kind, section, links, busy) {
+  const [label, question, confirmText, keepText] = controlLabels[kind];
+  if (confirmation.id === job.id && confirmation.kind === kind) {
+    section.append(element('p','job-control-note',question));
+    const confirm = jobButton(confirmText, () => changeJob(job,kind),busy);
+    confirm.dataset.confirmAction = '';
+    confirm.className = 'withdraw';
+    links.append(confirm, jobButton(keepText, () => confirmJobAction(job),busy));
+  } else {
+    const button = jobButton(label, () => confirmJobAction(job,kind),busy);
+    button.className = 'withdraw';
+    links.append(button);
+  }
+}
+function jobItem(job,title,attempt=false){
+  const section=element('section',attempt?'attempt-row':'version-row');
+  const top=element('div','item-top');
+  top.append(element(attempt?'strong':'h4','version-title',title));
   const status=String(job.status||'Bozza');
-  const cls=status==='Pronto'?'done':status==='Errore'?'bad':/lavorazione|Caricamento/i.test(status)?'run':'';
+  const cls=status==='Pronto'?'done':status==='Errore'?'bad':renderIsActive(job)||/lavorazione|Caricamento/i.test(status)?'run':'';
   const note = queueNote();
   const badge = element('span', 'stat ' + cls, statusLabel(status, note));
   if (status === 'Da elaborare') {
     badge.dataset.queuedStatus = '';
     badge.classList.toggle('waiting', Boolean(note));
   }
-  top.append(badge);article.append(top);
-  const meta=[job.version?'Versione '+job.version:'',job.format||'',job.duration?job.duration+' s':''].filter(Boolean).join('  ·  ');
-  if(meta)article.append(element('p','meta',meta));
-  const err=String(job.error||'');if(err)article.append(element('p','error-detail',err));
+  top.append(badge);section.append(top);
+  const meta=[job.format||'',job.duration?job.duration+' s':''].filter(Boolean).join('  ·  ');
+  if(meta)section.append(element('p','meta',meta));
+  if(job.feedback)section.append(element('p','version-feedback',job.feedback));
+  if(job.error)section.append(element('p','error-detail',job.error));
   const links=element('div','links');const url=safeDrive(job.video);
-  if(url&&status==='Pronto'){const a=element('a','','Apri su Drive ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';links.append(a);}
-  if(job.versionId&&status==='Pronto'){const b=element('button','','Crea revisione');b.type='button';b.onclick=()=>editRevision(job);links.append(b);}
-  if(links.childNodes.length)article.append(links);return article;
+  if(url&&status==='Pronto'){
+    const a=element('a','','Apri su Drive ↗');
+    a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+    a.setAttribute('aria-label','Apri su Drive · '+job.scene+' · '+title);
+    links.append(a);
+  }
+  if(job.versionId&&status==='Pronto'){
+    const button=jobButton('Crea revisione',()=>editRevision(job),sending);
+    button.setAttribute('aria-label','Crea revisione di '+job.scene+' · '+title);
+    links.append(button);
+  }
+  const id = job.id;
+  const hasId = typeof id === 'string' && id.length > 0 && id.length <= 200 && id === id.trim()
+    && !/[\x00-\x1f\x7f]/.test(id);
+  const busy = pendingJobActions.has(id) || Boolean(dispatchGrace);
+  if (hasId && status === 'Errore') {
+    if (job.retriedBy) section.append(element('p','meta','È già stato creato un nuovo tentativo.'));
+    else links.append(jobButton('Riprova', () => changeJob(job,'retry'),busy || sending));
+  }
+  if (hasId && status === 'Da elaborare') renderControl(job,'withdraw',section,links,busy);
+  if (job.renderStop === 'Confermato') {
+    section.append(element('p','job-control-note','Arresto confermato dal PC.'));
+  } else if (job.renderStop === 'Richiesto') {
+    section.append(element('p','job-control-note','Stop richiesto · in attesa di conferma dal PC.'));
+  } else if (hasId && renderIsActive(job) && job.renderStop === 'Disponibile') {
+    renderControl(job,'stop',section,links,busy);
+  } else if (renderIsActive(job) || /lavorazione|elaborazione|generazione|caricamento|pres[ao] in carico/i.test(status)) {
+    section.append(element('p','job-control-note','Il lavoro è già sul PC. Per fermarlo, verifica lo stato sul PC di produzione.'));
+  }
+  if(links.childNodes.length)section.append(links);
+  return section;
+}
+function groupFamilies(rows) {
+  const families = new Map();
+  rows.forEach((job, index) => {
+    // Server keys come from exact request/version links. Anonymous rows remain separate.
+    const familyId = job.familyRoot || job.id || job.versionId || job;
+    const versionKey = job.attemptRoot || job.id || job.versionId || job;
+    const order = Number(job.submissionOrder) || rows.length-index;
+    let family = families.get(familyId);
+    if (!family) {
+      family = {id:familyId, name:job.scene || 'Scena senza nome', order, versions:new Map()};
+      families.set(familyId, family);
+    } else if (order > family.order) {
+      family.order=order;
+      family.name=job.scene || family.name;
+    }
+    let version = family.versions.get(versionKey);
+    if (!version) {
+      version = {id:versionKey, order, number:null, revision:false, entries:[]};
+      family.versions.set(versionKey, version);
+    }
+    version.order = Math.max(version.order, order);
+    version.revision ||= Boolean(job.parent);
+    if (Number.isInteger(job.versionNumber) && job.versionNumber>0) {
+      version.number = Math.max(version.number||0,job.versionNumber);
+    }
+    version.entries.push({job,order});
+  });
+  return [...families.values()].sort((a,b)=>b.order-a.order);
+}
+function familyCard(family,listId) {
+  const card = element('article','item family');
+  card.append(element('h3','',family.name));
+  const versions = [...family.versions.values()];
+  const weight = v => v.number ?? (v.revision ? Number.MAX_SAFE_INTEGER : 0);
+  versions.sort((a,b)=>weight(b)-weight(a)||b.order-a.order);
+  versions.forEach(version => {
+    const rows = version.entries.sort((a,b)=>b.order-a.order).map(e=>e.job);
+    // An incomplete retry draft is recoverable from its source error.
+    const head = rows.find(job=>job.status!=='Bozza') || rows[0];
+    const title = version.number ? 'V'+version.number : head.version || (version.revision?'Revisione':'Richiesta');
+    const section = jobItem(head,title);
+    const past = rows.filter(job=>job!==head);
+    if (past.length) {
+      const history = element('details','attempt-history');
+      const key = [listId, family.id, version.id].map(String);
+      const stateKey = JSON.stringify(key);
+      history.open = openAttempts.has(stateKey);
+      history.ontoggle = () => {
+        if (!history.isConnected) return;
+        if (history.open) openAttempts.add(stateKey);
+        else openAttempts.delete(stateKey);
+      };
+      history.append(element('summary','',past.length===1?'Altra richiesta per questa versione':'Altre richieste per questa versione ('+past.length+')'));
+      past.forEach(job=>history.append(jobItem(job,job.retryOf?'Nuovo tentativo':'Richiesta originale',true)));
+      section.append(history);
+    }
+    card.append(section);
+  });
+  return card;
 }
 function renderLists(){
-  for(const [name,limit] of [['sideList',4],['jobList',jobs.length]]){
+  const families=groupFamilies(jobs);
+  for(const [name,limit] of [['sideList',4],['jobList',families.length]]){
     const p=byId(name);p.replaceChildren();
-    if(!jobs.length)p.append(element('p','empty',ready?'Le scene inviate appariranno qui.':byId('sideError').textContent?'Elenco non disponibile.':'Caricamento dei lavori…'));
-    else jobs.slice(0,limit).forEach(job=>p.append(jobItem(job)));
+    if(!families.length)p.append(element('p','empty',ready?'Le scene inviate appariranno qui.':byId('sideError').textContent?'Elenco non disponibile.':'Caricamento dei lavori…'));
+    else families.slice(0,limit).forEach(family=>p.append(familyCard(family,name)));
   }
-  byId('allJobs').hidden=jobs.length<=4;
+  byId('allJobs').hidden=families.length<=4;
 }
-async function refresh(){
-  if(loading)return;loading=true;
+function refresh(){
+  if(dispatchGrace) return Promise.resolve();
+  if(!loading) loading=readJobs().finally(()=>{loading=null;});
+  return loading;
+}
+async function readJobs(){
   try{
     const data=await serverLoad();const first=!ready;
     jobs=Array.isArray(data.jobs)?data.jobs:[];canRelay=Boolean(data.promptReady);ready=true;
     if(first&&Array.isArray(data.formats)&&data.formats.length){const s=byId('format');s.replaceChildren(...data.formats.map(f=>new Option(f,f)));}
-    if(!canRelay && mode==='relay' && !revision) message('La colonna Prompt già pronto è assente: verifica il collegamento al foglio.', true);
+    if(!canRelay && mode==='relay' && !revision) {
+      mode='brief';
+      message('Prompt Relay non disponibile. Il testo che hai inserito è conservato nel modulo.',true);
+    }
     byId('connection').textContent='Collegato al foglio';
     comfySample=data.comfy || null;renderComfyHealth();
     byId('sideError').textContent='';byId('archiveError').textContent='';syncMode();renderLists();
@@ -417,29 +654,41 @@ async function refresh(){
     comfySample={state:'unknown',checkedAt:comfySample?.checkedAt,detail:'Impossibile aggiornare lo stato dal foglio.'};renderComfyHealth();
     byId('sideError').textContent=text;byId('archiveError').textContent=text;
   }
-  finally{loading=false;}
 }
-byId('navCompose').onclick=()=>setView('compose');
+byId('navCompose').onclick=()=>{
+  if(activeView==='archive' && !revision && !sending){mode='brief';syncMode();}
+  setView('compose');
+};
 byId('navJobs').onclick=byId('allJobs').onclick=()=>{setView('archive');refresh();};
 byId('refreshSide').onclick=byId('refreshJobs').onclick=refresh;
-byId('modeRelay').onclick=()=>{mode='relay';syncMode();};byId('modeBrief').onclick=()=>{mode='brief';syncMode();};
+byId('modeRelay').onclick=()=>{if(canRelay&&!revision){mode='relay';syncMode();}};byId('modeBrief').onclick=()=>{mode='brief';syncMode();};
 byId('resetRevision').onclick=()=>{if(!sending){resetForm();message('');}};
 byId('jobForm').onsubmit=async event=>{
-  event.preventDefault();if(!ready||sending)return;
+  event.preventDefault();if(!ready||sending||dispatchGrace)return;
   const val=id=>byId(id).value.trim();
   if(!val('scene')||(!revision&&!val(mode==='relay'?'prompt':'brief'))){message('Completa il nome e il contenuto della scena.',true);return;}
   if(!revision&&val('reference')&&!safeDrive(val('reference'))){message('Usa un link HTTPS a un file su Google Drive.',true);return;}
   if(!requestId)requestId=makeId();
   const data={id:requestId,scene:val('scene'),format:val('format'),duration:val('duration'),seed:val('seed'),parent:revision?revision.versionId:'',feedback:revision?val('feedback'):'',brief:!revision&&mode==='brief'?val('brief'):'',prompt:!revision&&mode==='relay'?val('prompt'):'',srt:revision?'':val('srt'),reference:revision?'':val('reference')};
-  sending=true;syncMode();message('');
+  sending=true;byId('jobForm').inert=true;syncMode();message('');
   try{
+    if (!await waitBeforeDispatch(data.scene)) {
+      const text = 'Invio annullato. I dati della scena sono ancora nel modulo.';
+      message(text);
+      actionNotice(text);
+      return;
+    }
     const result=await serverSend(data);
-    resetForm();message('');
+    resetForm(activeView);message('');
     receipt = {id: result.id || data.id, status: result.status || 'Da elaborare'};
     renderQueueFeedback();
+    if(activeView==='archive') actionNotice('Richiesta ricevuta per «' + data.scene + '».');
     await refresh();
-  }catch(err){message(err&&err.message?err.message:'Invio interrotto. Riprova con gli stessi dati.',true);}
-  finally{sending=false;syncMode();}
+  }catch(err){
+    const text=err&&err.message?err.message:'Invio interrotto. Riprova con gli stessi dati.';
+    message(text,true);if(activeView==='archive') actionNotice(text,true);
+  }
+  finally{sending=false;byId('jobForm').inert=false;syncMode();renderLists();}
 };
 renderLists();refresh();
 if(live)setInterval(()=>{if(!document.hidden&&!sending)refresh();},30000);

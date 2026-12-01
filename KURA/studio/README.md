@@ -1,6 +1,6 @@
 # KURA Studio · Portale video
 
-Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio documenta la distribuzione Google Apps Script **v6** del **1 dicembre 2026**. Le modifiche su Google o sul PC entrano nello storico Git quando qualcuno le registra con un nuovo commit.
+Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio documenta la distribuzione Google Apps Script **v7** del **1 dicembre 2026**. Le modifiche su Google o sul PC entrano nello storico Git quando qualcuno le registra con un nuovo commit.
 
 | Per aprire | Collegamento |
 | --- | --- |
@@ -13,7 +13,7 @@ Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio
 
 ## Come arriva un video
 
-1. La montatrice inserisce una scena, un brief o un prompt Relay già pronto, SRT, formato, durata e seed. Il browser stima la durata dal primo ingresso all’ultima uscita dei sottotitoli, pause comprese. Una durata manuale ha la precedenza.
+1. Ogni nuova scena si apre su **Brief creativo**. Chi ha già preparato un prompt può scegliere l’opzione avanzata Relay. Può aggiungere SRT, formato, durata e seed. Il browser stima la durata dal primo ingresso all’ultima uscita dei sottotitoli, pause comprese. Una durata manuale ha la precedenza.
 2. Il portale assegna un ID all’invio, registra i campi nella scheda **Richieste** e imposta **Da elaborare** quando la riga è completa. L’ID consente di ritentare lo stesso invio. Una revisione crea una nuova richiesta con l’ID della versione di partenza.
 3. Secondo la configurazione riportata per Windows, `kura_watcher.py` legge la coda, conserva i lavori in SQLite e inoltra le richieste al server Kura Studio sulla porta `7860`. Il server usa ComfyUI sulla porta `8188`. Il percorso creativo può preparare il prompt con GPT. Un prompt Relay pronto o una revisione puramente parametrica possono saltare il passaggio GPT.
 4. A caricamento completato, il programma scrive il collegamento in **Video Drive**. La cartella su Drive conserva i file delle versioni. La vecchia scheda **Studio** è nascosta. La scheda tecnica **Stato servizi** è nascosta e protetta.
@@ -39,10 +39,23 @@ Da **Lavori** o **Ultimi lavori**, scegli **Crea revisione** accanto a un video 
 | 1 dic 2026 | v4 | Pubblicata sullo stesso indirizzo `/exec` la grafica della BIBLE KURA. Nel portale sono stati verificati il logo originale, Giulia con la mappa, le illustrazioni e il font Montserrat. Una prova con SRT ha restituito **6,5 s** e la navigazione ha aperto la sezione **Lavori**. |
 | 1 dic 2026 | v5 | Pubblicata sullo stesso `/exec` la spiegazione dello stato di coda prima dell’invio, nella ricevuta e negli elenchi. La GUI indica quando ComfyUI è offline sul PC di produzione e quando manca un segnale recente dal PC. In produzione sono stati osservati il foglio collegato e ComfyUI online. Una prova locale simulata ha verificato i messaggi con ComfyUI offline, online e con segnale scaduto, oltre agli invii di revisione parametrica e creativa. |
 | 1 dic 2026 | v6 | Il portale scrive il rapporto d’aspetto nella colonna **Formato** in formato testo. Prima di passare da **Bozza** a **Da elaborare** rilegge il valore della cella e verifica che corrisponda esattamente alla stringa ricevuta. |
+| 1 dic 2026 | v7 | Sul link di produzione sono stati verificati Brief creativo all’apertura e al ritorno da Lavori, una scheda Test Mela con V2 sopra V1, i link distinti e il primo tentativo fallito sotto V1. |
 
-Sul foglio di produzione le due celle delle scene **Test Mela** e **Giulia a nuoto** mostravano `9:16` come orario. Le celle `F3:F4` sono state riscritte e rilette come stringhe `9:16`. La colonna `F2:F` è stata predisposta come testo, conservando il menu dei formati. La durata delle due scene è rimasta di 6 secondi e le righe conservano lo stato di errore del primo tentativo. Il confronto locale con il foglio simulato ha verificato il comportamento della v5 e della v6. La v6 è stata distribuita sullo stesso `/exec`. Il primo render successivo alla correzione resta da verificare.
+Sul foglio di produzione le due celle delle scene **Test Mela** e **Giulia a nuoto** mostravano `9:16` come orario. Le celle `F3:F4` sono state riscritte e rilette come stringhe `9:16`. La colonna `F2:F` è stata predisposta come testo, conservando il menu dei formati. La durata delle due scene è rimasta di 6 secondi e le righe conservano lo stato di errore del primo tentativo. Il confronto locale con il foglio simulato ha verificato il comportamento della v5 e della v6. La v6 è stata distribuita sullo stesso `/exec`. Il primo render successivo alla correzione, **Test Mela**, è arrivato su Drive.
 
-Il verde indica che ComfyUI ha risposto all’interrogazione. Un render completo verifica anche il workflow, i modelli disponibili, il watcher e il caricamento su Drive. Restano da confermare il primo invio reale dalla nuova GUI fino al link del video e l’accesso della montatrice al portale. L’ultima distribuzione verificata aveva accesso `MYSELF` ed esecuzione `USER_ACCESSING`.
+Il verde indica che ComfyUI ha risposto all’interrogazione. Un render completo verifica anche il workflow, i modelli disponibili, il watcher e il caricamento su Drive. La revisione V2 creata dall’utente compare nella coda con il feedback e il link Drive. L’accesso della montatrice con il proprio account resta da confermare. L’ultima distribuzione verificata aveva accesso `MYSELF` ed esecuzione `USER_ACCESSING`.
+
+### Ultimi lavori, nuovi tentativi e arresto
+
+**Ultimi lavori** raccoglie ogni scena in una scheda. Le revisioni mostrano stato e link della propria versione, dalla più recente. Il campo **Versione di partenza** collega V2 a V1. **Riprova di** identifica i tentativi della stessa versione. Due scene indipendenti con lo stesso nome hanno schede distinte.
+
+Il portale attende otto secondi dopo un invio, una revisione o un nuovo tentativo. **Annulla invio** entro questa finestra evita la scrittura della richiesta sul foglio. **Ritira dalla coda** è disponibile quando la riga è ancora **Da elaborare**. Un watcher che avesse già letto la riga potrebbe aver iniziato il lavoro.
+
+La colonna **Stop render** consente al watcher di segnalare quando può interrompere la singola richiesta sul PC. L’interfaccia può passare da **Disponibile** a **Richiesto**. La conferma dell’arresto spetta al processo locale. Il [modulo per il watcher](windows/kura_render_stop.py) e le [istruzioni di integrazione](windows/STOP-WATCHER.md) sono pronti per Windows. Il collegamento del watcher Windows al nuovo comando rimane da attivare. Nel frattempo si può interrompere il lavoro dalla coda di ComfyUI sul PC.
+
+Il 1 dicembre 2026 è stato rilanciato soltanto **Test Mela**. [V1 su Drive](https://drive.google.com/file/d/1CyMUwfRYaSbGWpsJYl4fv8ba75HKgjj0/view?usp=drivesdk) è un MP4 da 576 × 1024, 24 fps, 6,58 s per una durata richiesta di 6 s. La revisione inviata dall’utente è la [V2 su Drive](https://drive.google.com/file/d/1eKS-on3EVE5IyoZokfag4ezwS5l_F5I8/view?usp=drivesdk). Entrambe risultano **Pronto**.
+
+Il [bridge Kura Studio nel ramo v2](https://github.com/azza0101/kura-studio/blob/v2/app/server.py) invia il workflow direttamente a ComfyUI tramite HTTP. Il modello video gira sul PC. Il passaggio creativo GPT, se richiesto, precede la consegna del workflow.
 
 ### Font e illustrazioni della v4
 
