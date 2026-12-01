@@ -43,6 +43,12 @@ function kuraEscapeHtml_(value) {
   return String(value).replace(/[&<>"']/g, ch => repl[ch]);
 }
 
+function kuraFavicon_(output) {
+  try { if (typeof output.setFaviconUrl === 'function') output.setFaviconUrl('https://raw.githubusercontent.com/azza0101/kura-studio/22ccaca9ba849bdb3596cd289d9153ff656b5af3/assets/kura-favicon.png'); }
+  catch (_) { /* La favicon non deve impedire l'apertura del portale. */ }
+  return output;
+}
+
 function doGet() {
   // Let Google deliver the consent prompt before the portal's own error handling.
   ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, KURA_SCOPES_);
@@ -54,11 +60,11 @@ function doGet() {
     const html = '<main lang="it" style="max-width:36rem;margin:10vh auto;padding:1.5rem;font:1rem/1.6 system-ui;color:#20302a"><h1>KURA Studio TEST · ' +
       kuraEscapeHtml_(title) + '</h1><p>' + kuraEscapeHtml_(KURA_ACCESS_[error.kuraCode][1]) + '</p>' +
       '<small>Codice ' + kuraEscapeHtml_(error.kuraCode + '/' + error.kuraStage) + '</small></main>';
-    return HtmlService.createHtmlOutput(html).setTitle(title).addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    return kuraFavicon_(HtmlService.createHtmlOutput(html).setTitle(title).addMetaTag('viewport', 'width=device-width, initial-scale=1'));
   }
-  return HtmlService.createTemplateFromFile('Studio').evaluate()
+  return kuraFavicon_(HtmlService.createTemplateFromFile('Studio').evaluate()
     .setTitle('KURA Studio TEST')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1'));
 }
 
 function kuraLabSheetId_() {
@@ -483,10 +489,10 @@ function writeKuraRequest_(table, req, retry = null) {
   if (!retry) {
     if (!req.duration && !parentRow) req.duration = '5';
     const seconds = Number(req.duration);
-    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 10) {
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 15) {
       const previous = parentRow ? sheet.getRange(parentRow, index.duration + 1).getDisplayValue().trim().replace(',', '.') : null;
       if (req.duration !== previous)
-        throw new Error('Scegli una durata da 1 a 10 secondi o mantieni la durata originale della versione.');
+        throw new Error('Scegli una durata da 1 a 15 secondi o mantieni la durata originale della versione.');
     }
   }
   let selection = '';
