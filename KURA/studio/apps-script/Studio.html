@@ -85,6 +85,9 @@ details .field {margin:10px 0 0}
 .refresh:hover {background:#eff1e5}
 .notice,.error-detail {font-size:13px;margin:0 0 9px;overflow-wrap:anywhere}
 .notice:empty {display:none}
+.queue-help {margin:0 0 12px;border-left:3px solid var(--terra);padding:8px 12px;background:#faf0e2;color:#714028;font-size:14px}
+.stat[data-queued-status] {flex-shrink:1;overflow-wrap:anywhere}
+.stat.waiting::before {background:#a87016}
 .item {padding:15px 0;border-top:1px solid var(--line)}
 .item:last-child {padding-bottom:0}
 .item-top {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
@@ -164,6 +167,7 @@ details .field {margin:10px 0 0}
 
           <label class="field"><span>Link alla reference su Drive</span><input id="reference" type="url" placeholder="https://drive.google.com/…"></label>
         </details>
+        <p id="queueHelp" class="queue-help" hidden></p>
         <p id="message" class="notice" role="status" aria-live="polite"></p>
         <div class="actions"><button class="primary" id="submitJob" type="submit" disabled>Invia alla coda</button></div>
       </form>
@@ -189,6 +193,7 @@ let requestId = '';
 let durationIsManual = false;
 let comfySample = null;
 let comfyExpiry;
+let receipt = null;
 
 function renderComfyHealth() {
   clearTimeout(comfyExpiry);
@@ -205,9 +210,11 @@ function renderComfyHealth() {
   const last = checked ? 'Ultimo controllo: ' + new Date(sample.checkedAt).toLocaleString('it-IT') + '. ' : '';
   const node = byId('comfyHealth');
   node.dataset.state = state;
+  node.dataset.signal = state === 'unknown' && ready && checked && age >= 240000 ? 'stale' : state;
   if (node.textContent !== labels[state]) node.textContent = labels[state];
   node.title = last + reason;
   node.setAttribute('aria-label', labels[state] + '. ' + node.title);
+  renderQueueFeedback();
   if (state !== 'unknown') comfyExpiry = setTimeout(renderComfyHealth, 240000 - age);
 }
 
@@ -320,7 +327,37 @@ function syncMode(){
   byId('submitJob').textContent=sending?'Invio…':revision?'Invia revisione':'Invia alla coda';
   byId('submitJob').disabled=sending||!ready||(!revision&&mode==='relay'&&!canRelay);
 }
-function message(text,error=false){const node=byId('message');node.textContent=text;node.classList.toggle('error',error);}
+function queueNote() {
+  const signal = byId('comfyHealth').dataset.signal;
+  if (signal === 'offline') return 'ComfyUI è offline sul PC di produzione';
+  if (signal === 'stale') return 'Nessun segnale recente dal PC di produzione';
+  if (signal !== 'online') return 'Stato del PC di produzione non disponibile';
+  return '';
+}
+function statusLabel(status, note) {
+  return status === 'Da elaborare' && note ? 'In coda · ' + note : status;
+}
+function renderQueueFeedback() {
+  const note = queueNote();
+  for (const badge of document.querySelectorAll('[data-queued-status]')) {
+    badge.textContent = statusLabel('Da elaborare', note);
+    badge.classList.toggle('waiting', Boolean(note));
+  }
+  const help = byId('queueHelp');
+  help.hidden = !ready || !note || Boolean(receipt);
+  if (!help.hidden) help.textContent = note + '. Puoi inviare la richiesta alla coda.';
+  if (receipt) {
+    const job = jobs.find(item => item.id === receipt.id);
+    if (job && job.status) receipt.status = job.status;
+    const text = 'Richiesta ricevuta. ' + statusLabel(receipt.status, note) + '.';
+    if (byId('message').textContent !== text) byId('message').textContent = text;
+  }
+}
+function message(text,error=false){
+  receipt = null;
+  const node=byId('message');node.textContent=text;node.classList.toggle('error',error);
+  renderQueueFeedback();
+}
 function resetForm(){
   byId('jobForm').reset(); byId('extra').open=false; revision=null;requestId='';
   durationIsManual=false;updateEstimate();
@@ -340,7 +377,13 @@ function jobItem(job){
   top.append(element('h3','',job.scene||'Scena senza nome'));
   const status=String(job.status||'Bozza');
   const cls=status==='Pronto'?'done':status==='Errore'?'bad':/lavorazione|Caricamento/i.test(status)?'run':'';
-  top.append(element('span','stat '+cls,status));article.append(top);
+  const note = queueNote();
+  const badge = element('span', 'stat ' + cls, statusLabel(status, note));
+  if (status === 'Da elaborare') {
+    badge.dataset.queuedStatus = '';
+    badge.classList.toggle('waiting', Boolean(note));
+  }
+  top.append(badge);article.append(top);
   const meta=[job.version?'Versione '+job.version:'',job.format||'',job.duration?job.duration+' s':''].filter(Boolean).join('  ·  ');
   if(meta)article.append(element('p','meta',meta));
   const err=String(job.error||'');if(err)article.append(element('p','error-detail',err));
@@ -390,7 +433,11 @@ byId('jobForm').onsubmit=async event=>{
   const data={id:requestId,scene:val('scene'),format:val('format'),duration:val('duration'),seed:val('seed'),parent:revision?revision.versionId:'',feedback:revision?val('feedback'):'',brief:!revision&&mode==='brief'?val('brief'):'',prompt:!revision&&mode==='relay'?val('prompt'):'',srt:revision?'':val('srt'),reference:revision?'':val('reference')};
   sending=true;syncMode();message('');
   try{
-    const result=await serverSend(data);resetForm();message('Ricevuto dal foglio · '+(result.status||'Da elaborare'));await refresh();
+    const result=await serverSend(data);
+    resetForm();message('');
+    receipt = {id: result.id || data.id, status: result.status || 'Da elaborare'};
+    renderQueueFeedback();
+    await refresh();
   }catch(err){message(err&&err.message?err.message:'Invio interrotto. Riprova con gli stessi dati.',true);}
   finally{sending=false;syncMode();}
 };

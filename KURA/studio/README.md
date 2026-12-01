@@ -1,6 +1,6 @@
 # KURA Studio · Portale video
 
-Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio documenta la distribuzione Google Apps Script **v4** del **1 dicembre 2026**. Le modifiche su Google o sul PC entrano nello storico Git quando qualcuno le registra con un nuovo commit.
+Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio documenta la distribuzione Google Apps Script **v5** del **1 dicembre 2026**. Le modifiche su Google o sul PC entrano nello storico Git quando qualcuno le registra con un nuovo commit.
 
 | Per aprire | Collegamento |
 | --- | --- |
@@ -18,9 +18,13 @@ Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio
 3. Secondo la configurazione riportata per Windows, `kura_watcher.py` legge la coda, conserva i lavori in SQLite e inoltra le richieste al server Kura Studio sulla porta `7860`. Il server usa ComfyUI sulla porta `8188`. Il percorso creativo può preparare il prompt con GPT. Un prompt Relay pronto o una revisione puramente parametrica possono saltare il passaggio GPT.
 4. A caricamento completato, il programma scrive il collegamento in **Video Drive**. La cartella su Drive conserva i file delle versioni. La vecchia scheda **Studio** è nascosta. La scheda tecnica **Stato servizi** è nascosta e protetta.
 
+### Come si rivede una scena
+
+Da **Lavori** o **Ultimi lavori**, scegli **Crea revisione** accanto a un video **Pronto** con ID versione. Il modulo riporta scena, formato, durata e seed effettivo quando disponibile. Per una modifica parametrica cambia formato, durata o seed e lascia vuoto il feedback. Per un cambiamento creativo descrivi la correzione nel feedback. **Invia revisione** registra una nuova riga con il riferimento alla versione scelta. Il video precedente rimane disponibile su Drive.
+
 ## Cosa contiene questa cartella
 
-- [apps-script](apps-script/) contiene `Code.gs`, `Studio.html`, il manifest `appsscript.json` e le istruzioni di attivazione. Per ripristinare la v4, nel progetto Apps Script serve anche un file HTML chiamato `Marca`, da copiare dalla cartella tecnica privata. [Apri Marca.html su Drive](https://drive.google.com/file/d/11QrZym6v-d2-ENcHDIIK-sBFks-NxXSD/view?usp=drivesdk). La web app usa l’identità di chi accede e verifica sul server il diritto di modifica sul foglio di produzione.
+- [apps-script](apps-script/) contiene `Code.gs`, `Studio.html`, il manifest `appsscript.json` e le istruzioni di attivazione. Per ripristinare il portale, nel progetto Apps Script serve anche un file HTML chiamato `Marca`, da copiare dalla cartella tecnica privata. [Apri Marca.html su Drive](https://drive.google.com/file/d/11QrZym6v-d2-ENcHDIIK-sBFks-NxXSD/view?usp=drivesdk). La web app usa l’identità di chi accede e verifica sul server il diritto di modifica sul foglio di produzione.
 - [windows/kura_comfy_status.py](windows/kura_comfy_status.py) contiene la sonda locale e l’esempio di collegamento al client Google del watcher. Il comando `python kura_comfy_status.py --check` su Windows effettua una sola lettura locale.
 - [storico/pannello-foglio](storico/pannello-foglio/) conserva il precedente pannello che si apriva dal menu del foglio Google. La GUI corrente ha un indirizzo proprio.
 
@@ -33,6 +37,7 @@ Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio
 | 1 dic 2026 | v3 | Pubblicato e verificato l’indicatore ComfyUI. La sonda interroga `GET /prompt` sul PC ogni 60 secondi. Scrive sul foglio al primo campione, quando cambia lo stato e ogni 180 secondi con stato stabile. Un campione scade dopo 240 secondi. La verifica di connettività non avvia render e non richiede crediti Codex. |
 | 1 dic 2026, 10:56 ora di Roma | Segnale dal PC | Letto un campione `offline` con orario 10:56:47 in `'Stato servizi'!A2:B2`. La verifica eseguita sul PC conferma che il monitor si avvia insieme al watcher e che il primo segnale arriva fino al portale. Al momento della prova ComfyUI non rispondeva su `127.0.0.1:8188` e il portale mostrava **offline**. Il passaggio al verde resta da osservare al prossimo avvio di ComfyUI. |
 | 1 dic 2026 | v4 | Pubblicata sullo stesso indirizzo `/exec` la grafica della BIBLE KURA. Nel portale sono stati verificati il logo originale, Giulia con la mappa, le illustrazioni e il font Montserrat. Una prova con SRT ha restituito **6,5 s** e la navigazione ha aperto la sezione **Lavori**. |
+| 1 dic 2026 | v5 | Pubblicata sullo stesso `/exec` la spiegazione dello stato di coda prima dell’invio, nella ricevuta e negli elenchi. La GUI indica quando ComfyUI è offline sul PC di produzione e quando manca un segnale recente dal PC. In produzione sono stati osservati il foglio collegato e ComfyUI online. Una prova locale simulata ha verificato i messaggi con ComfyUI offline, online e con segnale scaduto, oltre agli invii di revisione parametrica e creativa. |
 
 Il verde indica che ComfyUI ha risposto all’interrogazione. Un render completo verifica anche il workflow, i modelli disponibili, il watcher e il caricamento su Drive. Restano da confermare il primo invio reale dalla nuova GUI fino al link del video e l’accesso della montatrice al portale. L’ultima distribuzione verificata aveva accesso `MYSELF` ed esecuzione `USER_ACCESSING`.
 
