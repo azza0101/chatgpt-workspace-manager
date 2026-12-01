@@ -192,13 +192,18 @@ details.version-row {margin-bottom:0}
   .card {padding:16px}.primary {width:100%}.mast p {max-width:20ch}
 }
 @media(prefers-reduced-motion:reduce) {* {scroll-behavior:auto!important}}
+.generation-dialog {width:min(720px,94vw);max-height:88vh;overflow:auto;padding:20px;border-radius:12px}
+.generation-field {margin:10px 0}
+.generation-field summary {cursor:pointer;font-weight:650}
+.generation-field pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;font:inherit;font-size:13px;margin:8px 0;padding:10px;border:1px solid #ded9cf;border-radius:6px;user-select:text}
+.generation-dialog .links {flex-wrap:wrap}
 </style>
 </head>
 <body>
 <header>
  <div class="header-inner">
   <div class="brand"><span class="brand-logo" role="img" aria-label="KURA Viaggi"></span><span class="brand-name">Studio</span></div>
-  <nav aria-label="Area di lavoro"><button type="button" id="navCompose" aria-current="page">Componi</button><button type="button" id="navJobs">Lavori</button><button type="button" id="navInstructions">Istruzioni</button></nav>
+  <nav aria-label="Area di lavoro"><button type="button" id="navCompose" aria-current="page">Componi</button><button type="button" id="navJobs">Lavori</button><button type="button" id="navInstructions">Stile e istruzioni</button></nav>
   <div class="connections">
     <span class="indicator" id="connection">Connessione al foglio…</span>
     <span class="comfy-health" id="comfyHealth" data-state="unknown" role="status" aria-live="polite" aria-atomic="true" title="In attesa di un controllo dal PC">ComfyUI · stato sconosciuto</span>
@@ -238,7 +243,7 @@ details.version-row {margin-bottom:0}
         </fieldset>
         <div class="settings">
           <label class="field"><span>Formato</span><select id="format"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
-          <label class="field"><span>Durata (s)</span><select id="duration" required><option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="4">4 s</option><option value="5" selected>5 s</option><option value="6">6 s</option><option value="7">7 s</option><option value="8">8 s</option><option value="9">9 s</option><option value="10">10 s</option></select></label>
+          <label class="field"><span>Durata (s)</span><select id="duration" required><option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="4">4 s</option><option value="5" selected>5 s</option><option value="6">6 s</option><option value="7">7 s</option><option value="8">8 s</option><option value="9">9 s</option><option value="10">10 s</option><option value="11">11 s</option><option value="12">12 s</option><option value="13">13 s</option><option value="14">14 s</option><option value="15">15 s</option></select></label>
           <div class="field seed-field">
             <label class="fieldtitle" for="seed">Seed · facoltativo</label>
             <div class="seed-controls">
@@ -251,7 +256,8 @@ details.version-row {margin-bottom:0}
         </div>
         <details id="extra"><summary>Reference Drive</summary>
 
-          <label class="field"><span>Link alla reference su Drive</span><input id="reference" type="url" placeholder="https://drive.google.com/…"></label>
+          <label class="field"><span>Link alla reference su Drive · facoltativo</span><input id="reference" type="url" placeholder="https://drive.google.com/file/d/…" aria-describedby="referenceHint" aria-invalid="false"></label>
+          <p id="referenceHint" class="notice" role="status" aria-live="polite">Facoltativa: lascia vuoto per usare la reference KURA predefinita. Oppure incolla il link di una singola immagine PNG/JPG (max 10 MB).</p>
         </details>
         <p id="queueHelp" class="queue-help" hidden></p>
         <p id="message" class="notice" role="status" aria-live="polite"></p>
@@ -262,7 +268,7 @@ details.version-row {margin-bottom:0}
   </div>
   <section id="archive" class="card archive" hidden><div class="cardhead"><h2>Versioni recenti</h2><button type="button" class="refresh" id="refreshJobs">Aggiorna</button></div><div class="job-filters" role="group" aria-label="Filtra i lavori"><button type="button" data-work-filter="visible" aria-pressed="true">Tutti</button><button type="button" data-work-filter="favorite" aria-pressed="false">Preferiti</button><button type="button" data-work-filter="hidden" aria-pressed="false">Nascosti</button></div><p id="archiveError" class="notice error" role="status"></p><p id="archiveAction" class="notice" role="status"></p><div id="jobList"></div></section>
   <section id="instructions" class="card instruction-pane" aria-labelledby="setHeading" hidden>
-    <div class="cardhead"><h2 id="setHeading">Set di istruzioni</h2><button class="refresh" type="button" id="newSet">Nuovo set</button></div>
+    <div class="cardhead"><h2 id="setHeading">Stile e istruzioni</h2><button class="refresh" type="button" id="newSet">Nuovo set</button></div>
     <div class="instruction-menu">
       <label for="editSetChoice">Apri set</label><select id="editSetChoice"></select>
       <button class="textbutton" type="button" id="refreshSets">Aggiorna elenco</button>
@@ -289,6 +295,13 @@ details.version-row {margin-bottom:0}
     <button id="closeDebug" type="button" class="refresh debug-close">Chiudi</button>
   </dialog>
 </main>
+<dialog id="generationDialog" class="generation-dialog" aria-labelledby="generationTitle">
+  <div class="cardhead"><h2 id="generationTitle">Dettagli generazione</h2><button type="button" class="refresh" id="generationClose">Chiudi</button></div>
+  <div id="generationBody"></div>
+  <p id="generationNotice" class="notice" role="status"></p>
+  <textarea id="generationFallback" class="small" readonly hidden aria-label="Dettagli generazione da copiare"></textarea>
+  <div class="links"><button type="button" id="generationCopy" disabled>Copia tutti i dati</button><button type="button" id="generationReuse" hidden>Riusa prompt e seed</button></div>
+</dialog>
 <script>
 'use strict';
 const byId = id => document.getElementById(id);
@@ -445,7 +458,7 @@ function setRevisionDuration(raw) {
   const field = byId('duration');
   const original = String(raw ?? '').trim().replace(',', '.');
   const seconds = Number(original);
-  if (original && Number.isInteger(seconds) && seconds >= 1 && seconds <= 10) {
+  if (original && Number.isInteger(seconds) && seconds >= 1 && seconds <= 15) {
     field.value = String(seconds);
   } else {
     const label = original ? 'Mantieni ' + original.replace('.', ',') + ' s' : 'Mantieni la durata originale';
@@ -476,12 +489,12 @@ function updateEstimate() {
   byId('estimateValue').textContent = 'Stima SRT · ' +
     result.seconds.toLocaleString('it-IT', {maximumFractionDigits: 3}) + ' s';
   byId('estimateRange').textContent = srtClock(result.first) + ' → ' + srtClock(result.last) + ' · pause incluse';
-  if (result.seconds > 10) {
+  if (result.seconds > 15) {
     box.classList.add('error');
-    byId('estimateRange').textContent += ' · supera i 10 s. Dividi i sottotitoli oppure scegli la durata del video.';
+    byId('estimateRange').textContent += ' · supera i 15 s. Dividi i sottotitoli oppure scegli la durata del video.';
     if (!durationIsManual && !revision) {
       duration.selectedIndex = -1;
-      duration.setCustomValidity('Scegli la durata del video o dividi i sottotitoli in scene da massimo 10 secondi.');
+      duration.setCustomValidity('Scegli la durata del video o dividi i sottotitoli in scene da massimo 15 secondi.');
     }
     return;
   }
@@ -510,10 +523,11 @@ function serverSend(data){
   const selection = instructionSelection();
   if (!selection.ok) return Promise.reject(new Error(selection.message));
   return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail)
-    .submitStudio({...data,instructionMode:selection.mode,instructionRevisionId:selection.id}));
+    .submitStudio(selection.mode==='legacy'?data:{...data,instructionMode:selection.mode,instructionRevisionId:selection.id}));
 }
 let instructionSets = [];
 let catalogueState = 'loading';
+let selectionAvailable = false;
 let catalogueError = '';
 let selectedSetId = '';
 let renderedSelectionMode;
@@ -536,6 +550,7 @@ function instructionLabel(set) {
   return set.name + ' · v' + set.version;
 }
 function instructionSelection() {
+  if (!selectionAvailable) return {ok:true,mode:'legacy',id:''};
   const modeForJob = revision
     ? (byId('feedback').value.trim() || byId('regenerateWithSet').checked ? 'creative' : 'inherited')
     : (mode === 'relay' ? 'provided' : 'creative');
@@ -552,6 +567,13 @@ function instructionSelection() {
   return {ok:true,mode:modeForJob,id:item.revisionId};
 }
 function updateInstructionForm(rebuild=false) {
+  if (!selectionAvailable) {
+    byId('creativeRevisionOption').hidden=true;
+    byId('instructionRadios').hidden=true;
+    byId('instructionHint').textContent='Il portale usa ancora le istruzioni automatiche del watcher attivo. Il catalogo è consultabile; la selezione per lavoro si attiva dopo la verifica Windows.';
+    renderedSelectionMode='legacy';
+    return true;
+  }
   const parent = revision?.instruction;
   const selection = instructionSelection();
   byId('creativeRevisionOption').hidden = !revision || Boolean(byId('feedback').value.trim());
@@ -787,6 +809,7 @@ function message(text,error=false){
 }
 function resetForm(view='compose'){
   byId('jobForm').reset(); byId('extra').open=false; revision=null;requestId='';
+  updateReferenceValidity();
   byId('duration').querySelector('option[data-inherited]')?.remove();
   byId('duration').required=true;
   durationIsManual=false;updateEstimate();updateSeedControls();
@@ -806,6 +829,34 @@ function editRevision(job){
 }
 function element(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 function safeDrive(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&['drive.google.com','docs.google.com'].includes(u.hostname)?u.href:null;}catch{return null;}}
+function kuraReferenceError_(value) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) return '';
+  // Raw IDs are supported by the Windows watcher (including historical/manual requests).
+  if (/^[A-Za-z0-9_-]{10,}$/.test(text)) return '';
+  const link = /^https:\/\/(drive\.google\.com|docs\.google\.com)(\/[^?\s#]*)?(?:\?([^#\s]*))?(?:#[^\s]*)?$/i.exec(text);
+  if (!link) return 'Incolla il link HTTPS di una singola immagine su Google Drive, oppure lascia il campo vuoto.';
+  const path = link[2] || '/', query = link[3] || '';
+  if (/(?:^|\/)folders(?:\/|$)/i.test(path))
+    return 'Hai incollato il link di una cartella Drive. Apri una singola immagine PNG/JPG, copia il suo link oppure lascia il campo vuoto per usare la reference KURA predefinita.';
+  if (link[1].toLowerCase() === 'drive.google.com' &&
+      /^\/(?:u\/\d+\/)?file\/(?:u\/\d+\/)?d\/[A-Za-z0-9_-]{10,}(?:\/(?:view|preview|edit))?\/?$/i.test(path)) return '';
+  if (/^\/(?:open|uc|thumbnail)\/?$/.test(path) && /(?:^|&)id=[A-Za-z0-9_-]{10,}(?:&|$)/.test(query)) return '';
+  return 'Il link non identifica un singolo file immagine di Drive. Copia il link dalla singola immagine, non dalla cartella o da un documento.';
+}
+
+function updateReferenceValidity() {
+  const field = byId('reference');
+  const error = kuraReferenceError_(field.value);
+  const hint = byId('referenceHint');
+  field.setAttribute('aria-invalid', String(Boolean(error)));
+  hint.classList.toggle('error', Boolean(error));
+  hint.textContent = error || (field.value.trim()
+    ? 'Link a file riconosciuto. Il watcher verifica accesso, formato immagine e limite di 10 MB.'
+    : 'Facoltativa: lascia vuoto per usare la reference KURA predefinita. Oppure incolla il link di una singola immagine PNG/JPG (max 10 MB).');
+  return error;
+}
+
 function actionNotice(text, error=false) {
   for (const id of ['sideAction','archiveAction']) {
     const node = byId(id);
@@ -968,6 +1019,60 @@ function failureCard(job) {
   return card;
 }
 
+let generationDialogEpoch=0;
+function generationValue(value) {return value===null || value===undefined || value==='' ? 'Non registrato' : String(value);}
+function generationField(label,value,expanded=false) {
+  const d=element('details','generation-field');d.open=expanded;
+  const summary=element('summary','',label);
+  const pre=element('pre','',generationValue(value));
+  d.append(summary,pre);return d;
+}
+function generationDialogContent(data) {
+  const body=byId('generationBody');
+  body.replaceChildren();
+  const metrics=element('p','meta',[data.version,generationValue(data.format),generationValue(data.duration)+' s','Seed effettivo: '+generationValue(data.actualSeed)].filter(Boolean).join(' · '));
+  body.append(metrics,element('p','meta',data.originNote || 'Dati della richiesta registrati nel foglio.'));
+  const parts=[['Brief di questa richiesta',data.brief],['SRT di questa richiesta',data.srt],['Feedback creativo',data.feedback]];
+  if (data.originalBrief!==data.brief) parts.push(['Brief recuperato dalla versione precedente',data.originalBrief]);
+  if (data.originalSrt!==data.srt) parts.push(['SRT recuperato dalla versione precedente',data.originalSrt]);
+  parts.push(['Reference richiesta',data.reference || 'Campo vuoto (reference effettiva da verificare sul PC)'],['Seed richiesto',data.seed]);
+  const s=data.set;
+  body.append(element('p','meta',s ? s.name+' · v'+s.version+' — '+data.setNote : data.setNote));
+  parts.push(['Istruzioni creative del set registrato',s?.creativeText],['Stile fisso del set registrato',s?.styleText],['Prompt Relay fornito',data.prompt],['Prompt effettivo inviato al motore',data.execution?.prompt],['Workflow e parametri effettivi',data.execution?.config ? JSON.stringify(data.execution.config,null,2) : data.executionNote]);
+  for(const [label,value] of parts) body.append(generationField(label,value,label==='Brief di questa richiesta' && Boolean(value)));
+  const report=['KURA Studio — '+data.scene+' · '+data.version,'ID: '+data.id,'Formato: '+generationValue(data.format),'Durata: '+generationValue(data.duration),'Seed effettivo: '+generationValue(data.actualSeed),data.setNote,...parts.map(([k,v])=>k+'\n'+generationValue(v))].join('\n\n');
+  byId('generationCopy').disabled=false;
+  byId('generationCopy').onclick=async()=>{
+    try {if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(report);byId('generationNotice').textContent='Dettagli copiati.';}
+    catch (_) {const area=byId('generationFallback');area.hidden=false;area.value=report;area.focus();area.select();byId('generationNotice').textContent='Testo selezionato: premi Ctrl+C.';}
+  };
+}
+async function openGenerationDetails(job) {
+  const token=++generationDialogEpoch;
+  const dlg=byId('generationDialog'),body=byId('generationBody');
+  byId('generationTitle').textContent=(job.scene||'Scena')+' · '+(job.version||'Versione');
+  body.replaceChildren(element('p','meta','Caricamento dei dati salvati…'));
+  byId('generationNotice').textContent='';
+  byId('generationCopy').disabled=true;
+  const area=byId('generationFallback');area.hidden=true;area.value='';
+  const reuse=byId('generationReuse');
+  reuse.hidden=job.status!=='Pronto'||!job.versionId||job.actualSeed==null||job.actualSeed==='';
+  reuse.onclick=()=>{
+    if(sending)return;
+    dlg.close();editRevision(job);
+    message('Seed e prompt della versione selezionata. Lascia vuoto il feedback per riutilizzarli senza GPT; controlla la compatibilità del workflow attuale.');
+  };
+  if(!dlg.open)dlg.showModal();
+  try {
+    const data=await instructionCall('getGenerationDetails',job.id);
+    if(token===generationDialogEpoch && dlg.open) generationDialogContent(data);
+  } catch (_) {
+    if(token===generationDialogEpoch && dlg.open)body.replaceChildren(element('p','notice error','Dettagli non disponibili. Chiudi e riapri la versione per riprovare.'));
+  }
+}
+byId('generationClose').onclick=()=>byId('generationDialog').close();
+byId('generationDialog').addEventListener('close',()=>{generationDialogEpoch++;byId('generationFallback').value='';});
+
 function jobItem(job,title,attempt=false,foldKey=null){
   const foldable = foldKey !== null;
   const section = element(foldable ? 'details' : 'section', attempt ? 'attempt-row' : 'version-row');
@@ -1033,6 +1138,7 @@ function jobItem(job,title,attempt=false,foldKey=null){
   const hasId = typeof id === 'string' && id.length > 0 && id.length <= 200 && id === id.trim()
     && !/[\x00-\x1f\x7f]/.test(id);
   const busy = pendingJobActions.has(id);
+  if (hasId) links.append(jobButton('Dettagli generazione',()=>openGenerationDetails(job)));
   if (hasId && status === 'Errore') {
     if (job.retriedBy) section.append(element('p','meta','È già stato creato un nuovo tentativo.'));
     else links.append(jobButton('Riprova', () => changeJob(job,'retry'),busy || sending));
@@ -1205,7 +1311,7 @@ async function readJobs(){
   try{
     const preferencesAtRequest=viewPreferencesGeneration;
     const data=await serverLoad();const first=!ready;
-    jobs=Array.isArray(data.jobs)?data.jobs:[];canRelay=Boolean(data.promptReady);ready=true;
+    jobs=Array.isArray(data.jobs)?data.jobs:[];canRelay=Boolean(data.promptReady);selectionAvailable=data.instructionSelectionReady===true;ready=true;
     if(preferencesAtRequest === viewPreferencesGeneration && !savingPreferences.size && data.viewPreferences){
       for(const kind of ['favorite','hidden']) viewPreferences[kind]=new Set(data.viewPreferences[kind] || []);
       viewPreferencesReady=true;
@@ -1226,7 +1332,7 @@ async function readJobs(){
     byId('sideError').textContent='';byId('archiveError').textContent='';syncMode();renderLists();
   }catch(err){
     const text=err&&err.message?err.message:'Impossibile leggere il foglio.';
-    ready=false;canRelay=false;jobs=[];syncMode();renderLists();
+    ready=false;canRelay=false;selectionAvailable=false;jobs=[];syncMode();renderLists();
     byId('connection').textContent='Foglio scollegato';
     if(peerPresence) peerPresence.online = null;
     renderPeerPresence();
@@ -1257,13 +1363,17 @@ byId('navInstructions').onclick=()=>{
 byId('refreshSide').onclick=byId('refreshJobs').onclick=refresh;
 byId('modeRelay').onclick=()=>{if(canRelay&&!revision){mode='relay';syncMode();}};byId('modeBrief').onclick=()=>{mode='brief';syncMode();};
 byId('resetRevision').onclick=()=>{if(!sending){resetForm();message('');}};
+byId('reference').addEventListener('input',updateReferenceValidity);
 byId('jobForm').onsubmit=async event=>{
   event.preventDefault();if(!ready||sending)return;
   const val=id=>byId(id).value.trim();
   if(!val('scene')){message('Inserisci il nome della scena.',true);return;}
   if(!revision && mode==='brief' && !val('brief') && !val('srt')){message('Descrivi la scena o incolla i sottotitoli SRT.',true);return;}
   if(!revision && mode==='relay' && !val('prompt')){message('Inserisci il prompt Relay completo.',true);return;}
-  if(!revision&&val('reference')&&!safeDrive(val('reference'))){message('Usa un link HTTPS a un file su Google Drive.',true);return;}
+  if(!revision&&val('reference')){
+    const referenceError=updateReferenceValidity();
+    if(referenceError){byId('extra').open=true;message(referenceError,true);byId('reference').focus();return;}
+  }
   if(!requestId)requestId=makeId();
   const data={id:requestId,scene:val('scene'),format:val('format'),duration:val('duration'),seed:val('seed'),parent:revision?revision.versionId:'',feedback:revision?val('feedback'):'',brief:!revision&&mode==='brief'?val('brief'):'',prompt:!revision&&mode==='relay'?byId('prompt').value:'',srt:revision?'':val('srt'),reference:revision?'':val('reference')};
   sending=true;byId('jobForm').inert=true;syncMode();message('');

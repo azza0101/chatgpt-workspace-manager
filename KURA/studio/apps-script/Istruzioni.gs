@@ -153,7 +153,9 @@ function kuraBuiltinSets_() {
 }
 
 // Owner setup on rollout, never runs on a page load. Idempotent after interruptions.
-function inizializzaIstruzioni_() {
+function inizializzaCatalogoIstruzioni_() { return inizializzaIstruzioni_(false); }
+
+function inizializzaIstruzioni_(includeQueueColumn=true) {
   return withKuraQueue_(({sheet})=>{
     const book=sheet.getParent();
     const tab=book.getSheetByName(KURA_SET_TAB_) || book.insertSheet(KURA_SET_TAB_);
@@ -165,6 +167,7 @@ function inizializzaIstruzioni_() {
       else if (record.locked && kuraSetRevision_(tab,index,record.revisionId).raw !== JSON.stringify(record))
         throw new Error('L’archivio OMNI originale presente nel foglio ha contenuto diverso.');
     }
+    if (!includeQueueColumn) { SpreadsheetApp.flush(); return; }
     const width=sheet.getLastColumn(), headers=sheet.getRange(1,1,1,width).getDisplayValues()[0];
     if (headers.indexOf(KURA_SET_COLUMN_) !== headers.lastIndexOf(KURA_SET_COLUMN_))
       throw new Error('Intestazione Selezione istruzioni duplicata.');

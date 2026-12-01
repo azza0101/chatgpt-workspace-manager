@@ -43,6 +43,12 @@ function kuraEscapeHtml_(value) {
   return String(value).replace(/[&<>"']/g, ch => repl[ch]);
 }
 
+function kuraFavicon_(output) {
+  try { if (typeof output.setFaviconUrl === 'function') output.setFaviconUrl('https://raw.githubusercontent.com/azza0101/kura-studio/22ccaca9ba849bdb3596cd289d9153ff656b5af3/assets/kura-favicon.png'); }
+  catch (_) { /* La favicon non deve impedire l'apertura del portale. */ }
+  return output;
+}
+
 function doGet() {
   try {
     kuraSheetForUser_();
@@ -54,11 +60,11 @@ function doGet() {
     const html = '<main lang="it" style="max-width:36rem;margin:10vh auto;padding:1.5rem;font:1rem/1.6 system-ui;color:#20302a"><h1>' +
       kuraEscapeHtml_(title) + '</h1><p>' + kuraEscapeHtml_(KURA_ACCESS_[error.kuraCode][1]) + '</p>' +
       action + '<small>Codice ' + kuraEscapeHtml_(error.kuraCode + '/' + error.kuraStage) + '</small></main>';
-    return HtmlService.createHtmlOutput(html).setTitle(title).addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    return kuraFavicon_(HtmlService.createHtmlOutput(html).setTitle(title).addMetaTag('viewport', 'width=device-width, initial-scale=1'));
   }
-  return HtmlService.createTemplateFromFile('Studio').evaluate()
+  return kuraFavicon_(HtmlService.createTemplateFromFile('Studio').evaluate()
     .setTitle('KURA Studio')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1'));
 }
 
 function kuraSheetForUser_() {
@@ -376,7 +382,7 @@ function loadStudio(includeViewPreferences) {
     try { viewPreferences = kuraViewPreferences_(includeViewPreferences === true); }
     catch (_) { viewPreferences = null; }
   }
-  return {jobs: jobs.reverse(), viewPreferences: viewPreferences || null, formats: KURA_FORMATS_, promptReady: index.prompt >= 0,
+  return {jobs: jobs.reverse(), viewPreferences: viewPreferences || null, formats: KURA_FORMATS_, promptReady: index.prompt >= 0, instructionSelectionReady: index.selection >= 0,
     comfy: kuraComfyStatus_(sheet.getParent()), presence: kuraTeamPresence_()};
 }
 
@@ -394,6 +400,22 @@ function findKuraRow_(sheet, col, value, unique = false) {
   return cell ? cell.getRow() : null;
 }
 
+function kuraReferenceError_(value) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) return '';
+  // Raw IDs are supported by the Windows watcher (including historical/manual requests).
+  if (/^[A-Za-z0-9_-]{10,}$/.test(text)) return '';
+  const link = /^https:\/\/(drive\.google\.com|docs\.google\.com)(\/[^?\s#]*)?(?:\?([^#\s]*))?(?:#[^\s]*)?$/i.exec(text);
+  if (!link) return 'Incolla il link HTTPS di una singola immagine su Google Drive, oppure lascia il campo vuoto.';
+  const path = link[2] || '/', query = link[3] || '';
+  if (/(?:^|\/)folders(?:\/|$)/i.test(path))
+    return 'Hai incollato il link di una cartella Drive. Apri una singola immagine PNG/JPG, copia il suo link oppure lascia il campo vuoto per usare la reference KURA predefinita.';
+  if (link[1].toLowerCase() === 'drive.google.com' &&
+      /^\/(?:u\/\d+\/)?file\/(?:u\/\d+\/)?d\/[A-Za-z0-9_-]{10,}(?:\/(?:view|preview|edit))?\/?$/i.test(path)) return '';
+  if (/^\/(?:open|uc|thumbnail)\/?$/.test(path) && /(?:^|&)id=[A-Za-z0-9_-]{10,}(?:&|$)/.test(query)) return '';
+  return 'Il link non identifica un singolo file immagine di Drive. Copia il link dalla singola immagine, non dalla cartella o da un documento.';
+}
+
 function kuraRequest_(input) {
   if (!input || typeof input !== 'object') throw new Error('Richiesta vuota.');
   const req = {};
@@ -405,6 +427,8 @@ function kuraRequest_(input) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.id))
     throw new Error('ID invio non valido. Riapri la schermata.');
   if (!req.scene) throw new Error('Inserisci il nome della scena.');
+  const referenceError = kuraReferenceError_(req.reference);
+  if (referenceError) throw new Error(referenceError);
   if (!req.parent && !req.prompt.trim() && !req.brief.trim() && !req.srt.trim())
     throw new Error('Inserisci un brief, un SRT o un prompt pronto.');
   if (req.format && !KURA_FORMATS_.includes(req.format)) throw new Error('Formato non valido.');
@@ -475,10 +499,10 @@ function writeKuraRequest_(table, req, retry = null) {
   if (!retry) {
     if (!req.duration && !parentRow) req.duration = '5';
     const seconds = Number(req.duration);
-    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 10) {
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 15) {
       const previous = parentRow ? sheet.getRange(parentRow, index.duration + 1).getDisplayValue().trim().replace(',', '.') : null;
       if (req.duration !== previous)
-        throw new Error('Scegli una durata da 1 a 10 secondi o mantieni la durata originale della versione.');
+        throw new Error('Scegli una durata da 1 a 15 secondi o mantieni la durata originale della versione.');
     }
   }
   let selection = '';
@@ -534,6 +558,68 @@ function kuraActionRow_(table, id) {
   const row = findKuraRow_(table.sheet, table.index.id, id, true);
   if (!row) throw new Error('Richiesta non trovata. Aggiorna i lavori.');
   return row;
+}
+
+// Read only the requested version, never the full prompt history on a list refresh.
+function getGenerationDetails(id) {
+  const table = kuraTable_(kuraSheetForUser_());
+  const {sheet,index,width} = table;
+  const row = kuraActionRow_(table,id);
+  const read = n => sheet.getRange(n,1,1,width).getDisplayValues()[0];
+  const val = (r,k) => index[k] >= 0 ? String(r[index[k]] || '') : '';
+  const current = read(row);
+  if (val(current,'id') !== id) throw new Error('La richiesta è stata spostata. Aggiorna i lavori.');
+  const result = {};
+  ['id','scene','brief','srt','feedback','reference','format','duration','seed','actualSeed','version','versionId','parent','prompt','status'].forEach(k => result[k]=val(current,k));
+  result.originalBrief = result.brief;
+  result.originalSrt = result.srt;
+  result.originNote = '';
+  let previous = current;
+  const seen = new Set([id]);
+  for (let depth=0; depth<100 && (!result.originalBrief || !result.originalSrt); depth++) {
+    const parent = val(previous,'parent'), retry = val(previous,'retryOf');
+    if (!parent && !retry) break;
+    const source = findKuraRow_(sheet,retry ? index.id : index.versionId,retry || parent,true);
+    if (!source) break;
+    previous=read(source);
+    const key=val(previous,'id');
+    if (!key || seen.has(key) || (retry ? key !== retry : val(previous,'versionId') !== parent)) break;
+    seen.add(key);
+    if (!result.originalBrief && val(previous,'brief')) {
+      result.originalBrief=val(previous,'brief');
+      result.originNote='Include contenuti recuperati dalle richieste precedenti; non è lo snapshot SQLite.';
+    }
+    if (!result.originalSrt && val(previous,'srt')) {
+      result.originalSrt=val(previous,'srt');
+      result.originNote='Include contenuti recuperati dalle richieste precedenti; non è lo snapshot SQLite.';
+    }
+  }
+  result.set=null;
+  result.setNote='Set non registrato per questa richiesta.';
+  const selected=val(current,'selection');
+  if (selected) {
+    try {
+      const item=JSON.parse(selected);
+      if (item.revisionId) {
+        const tab=kuraSetTab_(sheet);
+        const {record,hash}=kuraSetRevision_(tab,kuraSetIndex_(tab),item.revisionId);
+        if (hash!==item.sha256 || record.name!==item.name || record.version!==item.version || record.format!==item.format)
+          throw new Error('Impronta della selezione diversa.');
+        result.set={name:record.name,version:record.version,revisionId:record.revisionId,format:record.format,mode:item.mode,sha256:hash,
+          creativeText:record.creativeText,styleText:record.styleText};
+        result.setNote=item.mode==='provided'
+          ? 'Set registrato per tracciabilità; il Relay fornito conserva il proprio stile.'
+          : item.mode==='inherited'
+          ? 'Set di origine registrato; prompt e stile ereditati.'
+          : 'Revisione selezionata al momento dell’invio; non costituisce conferma del prompt effettivamente ricevuto dal motore.';
+      }
+    } catch (_) {result.set=null;result.setNote='Revisione non leggibile o impronta non corrispondente; nessuna sostituzione con il set attuale.';}
+  }
+  // Optional worker publication, kept separate from the queue. No raw logs or secrets.
+  // Until the PC publishes a verified receipt, all effective engine fields remain unavailable.
+  result.execution=null;
+  result.executionNote='Prompt effettivo e configurazione del motore non ancora sincronizzati dal PC.';
+  return result;
 }
 
 function kuraRetryId_(id) {
