@@ -384,6 +384,22 @@ function findKuraRow_(sheet, col, value, unique = false) {
   return cell ? cell.getRow() : null;
 }
 
+function kuraReferenceError_(value) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) return '';
+  // Raw IDs are supported by the Windows watcher (including historical/manual requests).
+  if (/^[A-Za-z0-9_-]{10,}$/.test(text)) return '';
+  const link = /^https:\/\/(drive\.google\.com|docs\.google\.com)(\/[^?\s#]*)?(?:\?([^#\s]*))?(?:#[^\s]*)?$/i.exec(text);
+  if (!link) return 'Incolla il link HTTPS di una singola immagine su Google Drive, oppure lascia il campo vuoto.';
+  const path = link[2] || '/', query = link[3] || '';
+  if (/(?:^|\/)folders(?:\/|$)/i.test(path))
+    return 'Hai incollato il link di una cartella Drive. Apri una singola immagine PNG/JPG, copia il suo link oppure lascia il campo vuoto per usare la reference KURA predefinita.';
+  if (link[1].toLowerCase() === 'drive.google.com' &&
+      /^\/(?:u\/\d+\/)?file\/(?:u\/\d+\/)?d\/[A-Za-z0-9_-]{10,}(?:\/(?:view|preview|edit))?\/?$/i.test(path)) return '';
+  if (/^\/(?:open|uc|thumbnail)\/?$/.test(path) && /(?:^|&)id=[A-Za-z0-9_-]{10,}(?:&|$)/.test(query)) return '';
+  return 'Il link non identifica un singolo file immagine di Drive. Copia il link dalla singola immagine, non dalla cartella o da un documento.';
+}
+
 function kuraRequest_(input) {
   if (!input || typeof input !== 'object') throw new Error('Richiesta vuota.');
   const req = {};
@@ -395,6 +411,8 @@ function kuraRequest_(input) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.id))
     throw new Error('ID invio non valido. Riapri la schermata.');
   if (!req.scene) throw new Error('Inserisci il nome della scena.');
+  const referenceError = kuraReferenceError_(req.reference);
+  if (referenceError) throw new Error(referenceError);
   if (!req.parent && !req.prompt.trim() && !req.brief.trim() && !req.srt.trim())
     throw new Error('Inserisci un brief, un SRT o un prompt pronto.');
   if (req.format && !KURA_FORMATS_.includes(req.format)) throw new Error('Formato non valido.');

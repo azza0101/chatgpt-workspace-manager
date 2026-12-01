@@ -253,7 +253,8 @@ details.version-row {margin-bottom:0}
         </div>
         <details id="extra"><summary>Reference Drive</summary>
 
-          <label class="field"><span>Link alla reference su Drive</span><input id="reference" type="url" placeholder="https://drive.google.com/…"></label>
+          <label class="field"><span>Link alla reference su Drive · facoltativo</span><input id="reference" type="url" placeholder="https://drive.google.com/file/d/…" aria-describedby="referenceHint" aria-invalid="false"></label>
+          <p id="referenceHint" class="notice" role="status" aria-live="polite">Facoltativa: lascia vuoto per usare la reference KURA predefinita. Oppure incolla il link di una singola immagine PNG/JPG (max 10 MB).</p>
         </details>
         <p id="queueHelp" class="queue-help" hidden></p>
         <p id="message" class="notice" role="status" aria-live="polite"></p>
@@ -764,6 +765,7 @@ function message(text,error=false){
 }
 function resetForm(view='compose'){
   byId('jobForm').reset(); byId('extra').open=false; revision=null;requestId='';
+  updateReferenceValidity();
   byId('duration').querySelector('option[data-inherited]')?.remove();
   byId('duration').required=true;
   durationIsManual=false;updateEstimate();updateSeedControls();
@@ -783,6 +785,34 @@ function editRevision(job){
 }
 function element(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 function safeDrive(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&['drive.google.com','docs.google.com'].includes(u.hostname)?u.href:null;}catch{return null;}}
+function kuraReferenceError_(value) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) return '';
+  // Raw IDs are supported by the Windows watcher (including historical/manual requests).
+  if (/^[A-Za-z0-9_-]{10,}$/.test(text)) return '';
+  const link = /^https:\/\/(drive\.google\.com|docs\.google\.com)(\/[^?\s#]*)?(?:\?([^#\s]*))?(?:#[^\s]*)?$/i.exec(text);
+  if (!link) return 'Incolla il link HTTPS di una singola immagine su Google Drive, oppure lascia il campo vuoto.';
+  const path = link[2] || '/', query = link[3] || '';
+  if (/(?:^|\/)folders(?:\/|$)/i.test(path))
+    return 'Hai incollato il link di una cartella Drive. Apri una singola immagine PNG/JPG, copia il suo link oppure lascia il campo vuoto per usare la reference KURA predefinita.';
+  if (link[1].toLowerCase() === 'drive.google.com' &&
+      /^\/(?:u\/\d+\/)?file\/(?:u\/\d+\/)?d\/[A-Za-z0-9_-]{10,}(?:\/(?:view|preview|edit))?\/?$/i.test(path)) return '';
+  if (/^\/(?:open|uc|thumbnail)\/?$/.test(path) && /(?:^|&)id=[A-Za-z0-9_-]{10,}(?:&|$)/.test(query)) return '';
+  return 'Il link non identifica un singolo file immagine di Drive. Copia il link dalla singola immagine, non dalla cartella o da un documento.';
+}
+
+function updateReferenceValidity() {
+  const field = byId('reference');
+  const error = kuraReferenceError_(field.value);
+  const hint = byId('referenceHint');
+  field.setAttribute('aria-invalid', String(Boolean(error)));
+  hint.classList.toggle('error', Boolean(error));
+  hint.textContent = error || (field.value.trim()
+    ? 'Link a file riconosciuto. Il watcher verifica accesso, formato immagine e limite di 10 MB.'
+    : 'Facoltativa: lascia vuoto per usare la reference KURA predefinita. Oppure incolla il link di una singola immagine PNG/JPG (max 10 MB).');
+  return error;
+}
+
 function actionNotice(text, error=false) {
   for (const id of ['sideAction','archiveAction']) {
     const node = byId(id);
@@ -1234,13 +1264,17 @@ byId('navInstructions').onclick=()=>{
 byId('refreshSide').onclick=byId('refreshJobs').onclick=refresh;
 byId('modeRelay').onclick=()=>{if(canRelay&&!revision){mode='relay';syncMode();}};byId('modeBrief').onclick=()=>{mode='brief';syncMode();};
 byId('resetRevision').onclick=()=>{if(!sending){resetForm();message('');}};
+byId('reference').addEventListener('input',updateReferenceValidity);
 byId('jobForm').onsubmit=async event=>{
   event.preventDefault();if(!ready||sending)return;
   const val=id=>byId(id).value.trim();
   if(!val('scene')){message('Inserisci il nome della scena.',true);return;}
   if(!revision && mode==='brief' && !val('brief') && !val('srt')){message('Descrivi la scena o incolla i sottotitoli SRT.',true);return;}
   if(!revision && mode==='relay' && !val('prompt')){message('Inserisci il prompt Relay completo.',true);return;}
-  if(!revision&&val('reference')&&!safeDrive(val('reference'))){message('Usa un link HTTPS a un file su Google Drive.',true);return;}
+  if(!revision&&val('reference')){
+    const referenceError=updateReferenceValidity();
+    if(referenceError){byId('extra').open=true;message(referenceError,true);byId('reference').focus();return;}
+  }
   if(!requestId)requestId=makeId();
   const data={id:requestId,scene:val('scene'),format:val('format'),duration:val('duration'),seed:val('seed'),parent:revision?revision.versionId:'',feedback:revision?val('feedback'):'',brief:!revision&&mode==='brief'?val('brief'):'',prompt:!revision&&mode==='relay'?byId('prompt').value:'',srt:revision?'':val('srt'),reference:revision?'':val('reference')};
   sending=true;byId('jobForm').inert=true;syncMode();message('');
