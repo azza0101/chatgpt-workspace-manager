@@ -238,9 +238,18 @@ function submitStudio(input) {
     const statusCell = sheet.getRange(row, index.status + 1);
     statusCell.setValue('Bozza');
     Object.keys(req).forEach(key => {
-      if (key !== 'id' && index[key] >= 0) writeKuraText_(sheet.getRange(row, index[key] + 1), req[key]);
+      if (key === 'id' || index[key] < 0) return;
+      const cell = sheet.getRange(row, index[key] + 1);
+      if (key === 'format') {
+        // Sheets can interpret an aspect ratio such as 9:16 as a time.
+        cell.setNumberFormat('@').setValue(req.format);
+      } else {
+        writeKuraText_(cell, req[key]);
+      }
     });
     SpreadsheetApp.flush();
+    if (req.format && sheet.getRange(row, index.format + 1).getValue() !== req.format)
+      throw new Error('Il foglio non ha conservato il formato video come testo. La richiesta è ancora in bozza.');
     statusCell.setValue('Da elaborare');
     SpreadsheetApp.flush();
     return {id: req.id, status: 'Da elaborare'};

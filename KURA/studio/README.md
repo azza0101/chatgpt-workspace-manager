@@ -1,6 +1,6 @@
 # KURA Studio · Portale video
 
-Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio documenta la distribuzione Google Apps Script **v5** del **1 dicembre 2026**. Le modifiche su Google o sul PC entrano nello storico Git quando qualcuno le registra con un nuovo commit.
+Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio documenta la distribuzione Google Apps Script **v6** del **1 dicembre 2026**. Le modifiche su Google o sul PC entrano nello storico Git quando qualcuno le registra con un nuovo commit.
 
 | Per aprire | Collegamento |
 | --- | --- |
@@ -38,6 +38,9 @@ Da **Lavori** o **Ultimi lavori**, scegli **Crea revisione** accanto a un video 
 | 1 dic 2026, 10:56 ora di Roma | Segnale dal PC | Letto un campione `offline` con orario 10:56:47 in `'Stato servizi'!A2:B2`. La verifica eseguita sul PC conferma che il monitor si avvia insieme al watcher e che il primo segnale arriva fino al portale. Al momento della prova ComfyUI non rispondeva su `127.0.0.1:8188` e il portale mostrava **offline**. Il passaggio al verde resta da osservare al prossimo avvio di ComfyUI. |
 | 1 dic 2026 | v4 | Pubblicata sullo stesso indirizzo `/exec` la grafica della BIBLE KURA. Nel portale sono stati verificati il logo originale, Giulia con la mappa, le illustrazioni e il font Montserrat. Una prova con SRT ha restituito **6,5 s** e la navigazione ha aperto la sezione **Lavori**. |
 | 1 dic 2026 | v5 | Pubblicata sullo stesso `/exec` la spiegazione dello stato di coda prima dell’invio, nella ricevuta e negli elenchi. La GUI indica quando ComfyUI è offline sul PC di produzione e quando manca un segnale recente dal PC. In produzione sono stati osservati il foglio collegato e ComfyUI online. Una prova locale simulata ha verificato i messaggi con ComfyUI offline, online e con segnale scaduto, oltre agli invii di revisione parametrica e creativa. |
+| 1 dic 2026 | v6 | Il portale scrive il rapporto d’aspetto nella colonna **Formato** in formato testo. Prima di passare da **Bozza** a **Da elaborare** rilegge il valore della cella e verifica che corrisponda esattamente alla stringa ricevuta. |
+
+Sul foglio di produzione le due celle delle scene **Test Mela** e **Giulia a nuoto** mostravano `9:16` come orario. Le celle `F3:F4` sono state riscritte e rilette come stringhe `9:16`. La colonna `F2:F` è stata predisposta come testo, conservando il menu dei formati. La durata delle due scene è rimasta di 6 secondi e le righe conservano lo stato di errore del primo tentativo. Il confronto locale con il foglio simulato ha verificato il comportamento della v5 e della v6. La v6 è stata distribuita sullo stesso `/exec`. Il primo render successivo alla correzione resta da verificare.
 
 Il verde indica che ComfyUI ha risposto all’interrogazione. Un render completo verifica anche il workflow, i modelli disponibili, il watcher e il caricamento su Drive. Restano da confermare il primo invio reale dalla nuova GUI fino al link del video e l’accesso della montatrice al portale. L’ultima distribuzione verificata aveva accesso `MYSELF` ed esecuzione `USER_ACCESSING`.
 
