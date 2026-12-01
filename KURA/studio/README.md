@@ -31,7 +31,7 @@ Registro tecnico interno per chi riprende il progetto da GitHub. Questo archivio
 | 1 dic 2026 | v1 | Portale web autonomo distribuito sullo stesso indirizzo di produzione, con accesso iniziale riservato al proprietario. |
 | 1 dic 2026 | v2 | Distinti il consenso Google incompleto, i problemi di identità e i permessi sul foglio. Il proprietario ha confermato l’apertura della GUI. |
 | 1 dic 2026 | v3 | Pubblicato e verificato l’indicatore ComfyUI. La sonda interroga `GET /prompt` sul PC ogni 60 secondi. Scrive sul foglio al primo campione, quando cambia lo stato e ogni 180 secondi con stato stabile. Un campione scade dopo 240 secondi. La verifica di connettività non avvia render e non richiede crediti Codex. |
-| 1 dic 2026, 10:56 ora di Roma | Segnale dal PC | Letto un campione `offline` con orario 10:56:47 in `'Stato servizi'!A2:B2`. Il foglio ha ricevuto un aggiornamento. Per lo stato corrente consultare il portale. |
+| 1 dic 2026, 10:56 ora di Roma | Segnale dal PC | Letto un campione `offline` con orario 10:56:47 in `'Stato servizi'!A2:B2`. La verifica eseguita sul PC conferma che il monitor si avvia insieme al watcher e che il primo segnale arriva fino al portale. Al momento della prova ComfyUI non rispondeva su `127.0.0.1:8188` e il portale mostrava **offline**. Il passaggio al verde resta da osservare al prossimo avvio di ComfyUI. |
 
 Il verde indica che ComfyUI ha risposto all’interrogazione. Un render completo verifica anche il workflow, i modelli disponibili, il watcher e il caricamento su Drive. Restano da confermare il primo invio reale dalla nuova GUI fino al link del video e l’accesso della montatrice al portale. L’ultima distribuzione verificata aveva accesso `MYSELF` ed esecuzione `USER_ACCESSING`.
 
