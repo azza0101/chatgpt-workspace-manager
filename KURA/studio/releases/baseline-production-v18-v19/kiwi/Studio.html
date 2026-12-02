@@ -1,0 +1,1031 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KURA Studio · Produzione video</title>
+<?!= HtmlService.createHtmlOutputFromFile('Marca').getContent(); ?>
+<style>
+:root {
+  --green:#1f5b2b; --leaf:#537a4e; --terra:#c05235; --sand:#f5d6a4; --sky:#8db7d9; --cream:#f8f2e6;
+  --ink:#18321f; --muted:#526354; --line:#d5d8c7; --sheet:#fffdf7; --error:#903a27;
+  font-family:"Kura Montserrat",Montserrat,Arial,sans-serif; color:var(--ink); background:var(--cream);
+}
+* {box-sizing:border-box}
+body {margin:0;font-size:16px;line-height:1.5;font-weight:500}
+button,input,textarea,select {font:inherit;color:inherit}
+button,a,input,textarea,select,summary {touch-action:manipulation}
+button,summary {cursor:pointer}
+button:disabled {opacity:.55;cursor:default}
+:focus-visible {outline:3px solid var(--green);outline-offset:3px}
+[hidden] {display:none!important}
+html {scroll-padding-top:8rem}
+header {position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:var(--sheet)}
+.header-inner,main {width:min(100%,1320px);margin-inline:auto;padding-inline:clamp(16px,4.1vw,64px)}
+.header-inner {display:flex;align-items:center;gap:clamp(15px,4vw,56px);min-height:76px}
+.brand {display:flex;align-items:center;gap:15px;color:var(--green)}
+.brand-logo {width:94px;height:40px;background:var(--brand-logo) left center/contain no-repeat;flex:none}
+.brand-name {padding-left:14px;border-left:1px solid #b2beac;font-size:18px;font-weight:650;letter-spacing:-.045em}
+nav {display:flex;gap:3px;align-self:stretch;align-items:stretch}
+nav button {padding:4px 12px 0;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font-size:14px;font-weight:650}
+nav button[aria-current=page] {color:var(--green);border-bottom-color:var(--green)}
+nav button:hover,.textbutton:hover,.links :is(a,button):hover {color:#092f13}
+.connections {margin-left:auto;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px 16px}
+.indicator,.comfy-health {font-size:12px;white-space:nowrap}
+.indicator {color:var(--muted)}
+.peer-presence {display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:650}
+.peer-presence::before {content:"";width:8px;height:8px;flex:none;border-radius:50%;background:#73796e}
+.peer-presence[data-state=online] {color:var(--green)}
+.peer-presence[data-state=online]::before {background:#267135}
+.peer-presence[data-state=unknown]::before {background:transparent;border:1px solid currentColor}
+.comfy-health {display:inline-flex;align-items:center;gap:8px;background:#ebeae1;border:1px solid #d9d8ce;border-radius:2em;padding:6px 11px;font-weight:650;color:#535a50}
+.comfy-health::before,.stat::before {content:"";width:8px;height:8px;flex:none;border-radius:50%;background:#73796e}
+.comfy-health[data-state=online] {background:#e6efdf;color:var(--green);border-color:#c6d8bb}
+.comfy-health[data-state=online]::before,.stat.done::before {background:#267135}
+.comfy-health[data-state=offline] {background:#fae8dd;color:#873a25;border-color:#e6c6b1}
+.comfy-health[data-state=offline]::before,.stat.bad::before {background:#b44930}
+main {padding-block:24px 44px}
+.mast {position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;min-height:204px;padding:30px clamp(18px,3.5vw,52px);border-radius:6px;background:var(--green);color:var(--cream)}
+.mast-copy {position:relative;z-index:1;width:55%}
+.mast h1,h2 {font-weight:900;letter-spacing:-.055em}
+.mast h1 {margin:0;font-size:clamp(40px,5.1vw,76px);line-height:1.01;text-wrap:balance}
+.mast p {margin:13px 0 0;max-width:42ch;font-size:clamp(13px,1.1vw,16px);line-height:1.45}
+.land,.land span {position:absolute;pointer-events:none}
+.land {inset:0 0 0 56%;overflow:hidden;z-index:0}
+.land .sky {inset:0 -1% 0 0;background:var(--sky);clip-path:polygon(6% 0,100% 0,100% 100%,4% 100%,4.5% 94%,3% 88%,4% 81%,2% 74%,3% 69%,2% 62%,3.5% 55%,2.5% 50%,3% 46%,1% 40%,2% 33%,1% 28%,3% 21%,2% 17%,4% 11%,3.5% 8%)}
+.land .sun {width:17%;aspect-ratio:1;top:-13%;right:16%;border-radius:50%;background:var(--cream)}
+.land .ground {inset:64% -1% -2% 4%;background:var(--sand);clip-path:polygon(0 56%,9% 46%,17% 48%,30% 35%,38% 39%,58% 15%,69% 20%,83% 6%,91% 8%,100% 0,100% 100%,0 100%)}
+.land .mountains {inset:2% 19% -14% 6%;background:var(--brand-mountains) bottom center/contain no-repeat}
+.land .guide {inset:8% 5% 3% 60%;background:var(--brand-giulia) bottom center/contain no-repeat}
+.columns {display:grid;grid-template-columns:minmax(0,1.75fr) minmax(270px,1fr);gap:22px;align-items:start;margin-top:22px}
+.card {min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--sheet);padding:clamp(18px,2.3vw,32px)}
+.cardhead {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
+h2 {font-size:clamp(22px,2.3vw,29px);line-height:1.12;margin:0;color:var(--green)}
+h3 {font-size:16px;line-height:1.35;letter-spacing:-.025em;margin:0;overflow-wrap:anywhere}
+.pill,.stat {display:inline-flex;align-items:center;font-weight:650;font-size:12px;line-height:1.3}
+.pill {background:#edf1df;color:#385737;padding:4px 10px;border-radius:2em;white-space:nowrap}
+.stage {background:#edf1df;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;border-radius:4px;margin:0 0 15px}
+.stage strong {font-size:13px;overflow-wrap:anywhere}
+.textbutton,.links a,.links button {color:var(--green);border:0;padding:4px 0;background:transparent;font-size:13px;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.field {display:block;margin:0 0 15px;min-width:0}
+.field>span,.fieldtitle {display:block;margin-bottom:6px;font-size:14px;font-weight:650}
+input,textarea,select {width:100%;border:1px solid #acb6a8;border-radius:5px;background:#fffefa;padding:9px 12px;font-size:15px;line-height:1.4;min-height:42px}
+textarea {display:block;min-height:82px;resize:vertical}
+textarea.small {min-height:62px}
+::placeholder {color:#606d60;opacity:1;font-weight:500}
+.modes {display:inline-flex;flex-wrap:wrap;gap:3px;margin-bottom:11px;padding:3px;background:#eeeede;border-radius:6px}
+.choice {border:1px solid transparent;background:transparent;color:var(--muted);border-radius:4px;font-size:13px;font-weight:650;padding:6px 10px}
+.choice[aria-pressed=true] {background:var(--green);color:var(--sheet)}
+.estimate {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 11px;padding:0 0 3px;margin:-5px 0 15px;color:var(--green);font-size:13px}
+.estimate small {color:var(--muted);font-size:12px}
+.estimate.error strong,.error-detail,.notice.error {color:var(--error)}
+.settings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.settings .seed-field {grid-column:1/-1}
+.seed-controls {display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px}
+.seed-controls input {min-width:0;font-variant-numeric:tabular-nums}
+.seed-controls button {min-height:42px;min-width:36px;padding:4px 8px;border:1px solid #acb6a8;border-radius:5px;background:#fffefa;color:var(--green);font-weight:650;line-height:1}
+.seed-controls .seed-step {font-size:18px}
+.seed-controls .seed-random {font-size:13px}
+.seed-controls button:hover:enabled {background:#edf1df}
+@media(min-width:1160px) {
+  .settings {grid-template-columns:minmax(82px,1fr) minmax(88px,1fr) minmax(322px,2.9fr)}
+  .settings .seed-field {grid-column:auto}
+}
+details {border-top:1px solid var(--line);padding:11px 0;margin:0 0 3px}
+summary {color:var(--green);font-size:14px;font-weight:650;padding:3px 0}
+details .field {margin:10px 0 0}
+.actions {display:flex;justify-content:flex-end}
+.primary,.refresh {font-weight:650;border-radius:5px}
+.primary {border:1px solid var(--green);background:var(--green);color:var(--sheet);padding:11px 20px}
+.primary:hover:enabled {background:#15451e}
+.refresh {border:1px solid #b5c3ac;background:transparent;color:var(--green);padding:7px 10px;font-size:13px}
+.refresh:hover {background:#eff1e5}
+.notice,.error-detail {font-size:13px;margin:0 0 9px;overflow-wrap:anywhere}
+.notice:empty {display:none}
+.job-control-note {font-size:13px;margin:3px 0}
+.links .withdraw {color:var(--error)}
+.queue-help {margin:0 0 12px;border-left:3px solid var(--terra);padding:8px 12px;background:#faf0e2;color:#714028;font-size:14px}
+.stat[data-queued-status] {flex-shrink:1;overflow-wrap:anywhere}
+.stat.waiting::before {background:#a87016}
+.item {padding:15px 0;border-top:1px solid var(--line)}
+.item:last-child {padding-bottom:0}
+.family-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.family-actions {display:flex;align-items:center;gap:4px;flex:none}
+.family-actions button {border:1px solid transparent;border-radius:5px;background:transparent;color:var(--muted);min-width:34px;min-height:34px;padding:1px 7px;line-height:1;font-size:23px}
+.family-actions button:hover,.family-actions button:focus-visible {background:#f2efdf;border-color:var(--line)}
+.family-actions button[aria-pressed=true] {color:#815717}
+.family-actions .restore-family {font-size:12px;font-weight:650;text-decoration:underline}
+.job-filters {display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 16px}
+.job-filters button {border:1px solid var(--line);border-radius:5px;background:transparent;padding:6px 10px;font-size:13px;font-weight:650}
+.job-filters button[aria-pressed=true] {background:var(--green);border-color:var(--green);color:var(--sheet)}
+@media(pointer:coarse){.family-actions button{min-width:44px;min-height:44px}}
+.version-row {padding:10px 12px;margin-top:7px;border:1px solid var(--line);border-radius:5px}
+details.version-row {margin-bottom:0}
+.version-disclosure {display:flex;align-items:center;gap:8px;min-height:40px;margin:-9px -8px;padding:6px 8px;list-style:none;border-radius:4px}
+.version-disclosure::-webkit-details-marker {display:none}
+.version-disclosure::before {content:"";width:7px;height:7px;flex:none;border-right:2px solid var(--green);border-bottom:2px solid var(--green);transform:rotate(-45deg)}
+.version-row[open]>.version-disclosure::before {transform:rotate(45deg)}
+.version-row[open]>.version-disclosure {margin-bottom:2px}
+.version-disclosure .stat {margin-inline-start:auto}
+.version-disclosure:hover {background:#f2f1e6}
+.version-title {font-size:14px;margin:0;color:var(--ink)}
+.version-feedback {font-size:13px;margin:5px 0;white-space:pre-line;overflow-wrap:anywhere}
+.attempt-history {margin:8px 0 0;padding:4px 0 0}
+.attempt-history summary {font-size:12px;font-weight:600}
+.attempt-row {border-left:2px solid var(--line);padding:4px 0 4px 10px;margin-top:6px}
+.attempt-row .version-title {font-size:12px}
+.job-failure {margin:11px 0 8px;padding:12px 13px;background:#fff1e9;border:1px solid #e7bdab;border-left:4px solid #a94c30;border-radius:5px;color:#522e24}
+.job-failure strong {display:block;font-size:14px;line-height:1.4}
+.job-failure .failure-cause {font-size:13px;line-height:1.55;margin:5px 0 9px}
+.debug-controls {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.debug-controls code {font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.025em;color:#734636}
+.debug-copy {padding:5px 9px;background:var(--sheet);border:1px solid #bb8c79;border-radius:4px;color:#673b2c;font-family:inherit;font-size:12px;line-height:1.4;font-weight:650;cursor:pointer}
+.debug-copy:focus-visible,.debug-close:focus-visible {outline:2px solid currentColor;outline-offset:3px}
+.debug-dialog {width:min(440px,calc(100% - 32px));box-sizing:border-box;border:1px solid var(--line);border-radius:7px;padding:22px;background:var(--sheet);color:var(--ink)}
+.debug-dialog::backdrop {background:#19372575}
+.debug-dialog h2 {margin:0;font-size:19px}.debug-dialog p {font-size:14px;line-height:1.5}
+.debug-dialog textarea {display:block;box-sizing:border-box;width:100%;min-height:165px;font:13px/1.55 ui-monospace,monospace;color:var(--ink);padding:10px;resize:vertical}
+.debug-dialog .debug-close {margin-top:12px}
+
+.item-top {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
+.stat {gap:6px;flex-shrink:0;color:var(--muted)}
+.stat::before {width:7px;height:7px}
+.stat.run::before {background:#a87016}
+.meta,.empty {color:var(--muted);font-size:14px;margin:5px 0}
+.side .empty {background:#f7efdd;border-radius:4px;display:grid;justify-items:center;text-align:center;padding:18px 14px 21px;margin:0}
+.side .empty::before {content:"";width:116px;height:88px;display:block;margin-bottom:10px;background:var(--brand-case) center/contain no-repeat}
+.links {display:flex;flex-wrap:wrap;gap:6px 15px;margin-top:7px}
+.more {margin-top:14px}
+.archive {margin-top:22px}
+@media(max-width:860px) {
+  .header-inner {gap:15px}.connections {gap:6px 9px}
+  .columns {gap:14px;grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr)}
+  .mast {min-height:173px}.brand-name {padding-left:10px}.brand {gap:10px}
+}
+@media(max-width:680px) {
+  .header-inner {min-height:0;flex-wrap:wrap;gap:0 10px;padding-top:10px}
+  .brand-logo {width:75px;height:32px}.brand-name {font-size:15px}
+  nav {margin-left:auto}nav button {padding:5px 8px 8px}
+  .connections {width:100%;margin:7px 0 0;justify-content:space-between;border-top:1px solid var(--line);padding-block:7px}
+  main {padding-block:14px 30px}.mast {min-height:142px;padding:18px}
+  .mast-copy {width:59%}.mast h1 {font-size:clamp(32px,7.8vw,47px)}
+  .mast p {font-size:13px;margin-top:7px}.land {left:59%}.land .mountains {inset:16% 10% -8% 3%}
+  .land .guide {inset:10% 0 3% 44%}.land .sun {top:5%;right:12%}
+  .columns {grid-template-columns:1fr;margin-top:14px}
+  .cardhead {margin-bottom:14px}.field {margin-bottom:13px}
+  input,textarea,select {font-size:16px}.archive {margin-top:14px}
+}
+@media(max-width:430px) {
+  .settings {grid-template-columns:1fr 1fr}.settings .field:last-child {grid-column:1/-1}
+  .card {padding:16px}.primary {width:100%}.mast p {max-width:20ch}
+}
+@media(prefers-reduced-motion:reduce) {* {scroll-behavior:auto!important}}
+.update-control {display:flex;align-items:center;gap:6px;max-width:100%;font-size:12px}
+.update-control button,.update-control a {background:var(--sheet);color:var(--green);border:1px solid var(--line);border-radius:5px;padding:5px 9px;font:inherit;font-weight:650;text-decoration:none;white-space:nowrap}
+.update-control[data-state=available] button {background:var(--green);color:var(--cream)}
+.update-control span {max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+ <div class="header-inner">
+  <div class="brand"><span class="brand-logo" role="img" aria-label="KURA Viaggi"></span><span class="brand-name">Studio</span></div>
+  <nav aria-label="Area di lavoro"><button type="button" id="navCompose" aria-current="page">Componi</button><button type="button" id="navJobs">Lavori</button></nav>
+  <div class="connections">
+    <div id="updateControl" class="update-control" data-state="offline"><span id="updateStatus" role="status" aria-live="polite">Aggiornamenti…</span><button type="button" id="updateButton" hidden>Aggiorna</button><button type="button" id="updateCheck">Controlla</button><a id="updateReload" target="_top" rel="noopener" hidden>Ricarica</a></div>
+    <span class="indicator" id="connection">Connessione al foglio…</span>
+    <span class="comfy-health" id="comfyHealth" data-state="unknown" role="status" aria-live="polite" aria-atomic="true" title="In attesa di un controllo dal PC">ComfyUI · stato sconosciuto</span>
+    <span class="peer-presence" id="peerPresence" role="status" aria-atomic="true" hidden></span>
+  </div>
+ </div>
+</header>
+<main>
+  <section class="mast" aria-labelledby="pageTitle"><div class="mast-copy"><h1 id="pageTitle">Nuova scena</h1><p id="subtitle">Descrivi la scena che vuoi realizzare.</p></div>
+    <div class="land" aria-hidden="true"><span class="sky"></span><span class="sun"></span><span class="ground"></span><span class="mountains"></span><span class="guide"></span></div>
+  </section>
+  <div id="compose" class="columns">
+    <section class="card">
+      <div class="cardhead"><h2 id="formTitle">Dettagli scena</h2><span class="pill" id="modeBadge">Usa GPT</span></div>
+      <div id="parentBadge" class="stage" hidden><strong id="parentLabel"></strong><button id="resetRevision" type="button" class="textbutton">Nuova scena</button></div>
+      <form id="jobForm">
+        <label class="field"><span>Nome della scena</span><input id="scene" maxlength="200" required placeholder="Es. Baku, arrivo in città"></label>
+        <div id="newContent">
+          <div class="modes" aria-label="Tipo di istruzioni"><button id="modeBrief" class="choice" type="button" aria-pressed="true">Brief creativo</button><button id="modeRelay" class="choice" type="button" aria-pressed="false" disabled>Avanzato · Prompt Relay</button></div>
+          <label class="field" id="briefGroup"><span>Cosa succede nella scena?</span><textarea id="brief" required placeholder="Es. Una mela rossa rotola sul tavolo e si ferma davanti a Giulia. Sfondo chiaro, colori piatti e inquadratura fissa."></textarea></label>
+          <label class="field" id="relayGroup" hidden><span>Prompt Relay già pronto</span><textarea id="prompt" placeholder="Incolla il prompt completo con GLOBAL e gli EVENT temporizzati."></textarea></label>
+          <label class="field"><span>Sottotitoli SRT · facoltativi</span><textarea id="srt" class="small" aria-describedby="estimateBox" placeholder="Incolla i sottotitoli per stimare la durata della scena."></textarea></label>
+          <div class="estimate" id="estimateBox" hidden>
+            <strong aria-live="polite" id="estimateValue"></strong>
+            <small id="estimateRange"></small>
+            <button type="button" class="textbutton" id="useEstimate" hidden>Usa questa durata</button>
+          </div>
+        </div>
+        <label class="field" id="feedbackGroup" hidden><span>Feedback creativo · facoltativo</span><textarea class="small" id="feedback" placeholder="Lascia vuoto per cambiare soltanto i parametri."></textarea></label>
+        <div class="settings">
+          <label class="field"><span>Formato</span><select id="format"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
+          <label class="field"><span>Durata (s)</span><select id="duration" required><option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="4">4 s</option><option value="5" selected>5 s</option><option value="6">6 s</option><option value="7">7 s</option><option value="8">8 s</option><option value="9">9 s</option><option value="10">10 s</option><option value="11">11 s</option><option value="12">12 s</option><option value="13">13 s</option><option value="14">14 s</option><option value="15">15 s</option></select></label>
+          <div class="field seed-field">
+            <label class="fieldtitle" for="seed">Seed · facoltativo</label>
+            <div class="seed-controls">
+              <input id="seed" inputmode="numeric" pattern="[0-9]+" placeholder="Automatico" autocomplete="off">
+              <button class="seed-step" id="seedUp" type="button" aria-label="Aumenta il seed di uno" title="Aumenta di uno">↑</button>
+              <button class="seed-step" id="seedDown" type="button" aria-label="Diminuisci il seed di uno" title="Diminuisci di uno">↓</button>
+              <button class="seed-random" id="seedRandom" type="button" aria-label="Genera un seed casuale">Casuale</button>
+            </div>
+          </div>
+        </div>
+        <details id="extra"><summary>Reference Drive</summary>
+
+          <label class="field"><span>Link alla reference su Drive</span><input id="reference" type="url" placeholder="https://drive.google.com/…"></label>
+        </details>
+        <p id="queueHelp" class="queue-help" hidden></p>
+        <p id="message" class="notice" role="status" aria-live="polite"></p>
+        <div class="actions"><button class="primary" id="submitJob" type="submit" disabled>Invia alla coda</button></div>
+      </form>
+    </section>
+    <aside class="card side"><div class="cardhead"><h2>Ultimi lavori</h2><button type="button" class="refresh" id="refreshSide">Aggiorna</button></div><p id="sideError" class="notice error" role="status"></p><p id="sideAction" class="notice" role="status"></p><div id="sideList"></div><button class="textbutton more" id="allJobs" type="button" hidden>Tutti i lavori</button></aside>
+  </div>
+  <section id="archive" class="card archive" hidden><div class="cardhead"><h2>Versioni recenti</h2><button type="button" class="refresh" id="refreshJobs">Aggiorna</button></div><div class="job-filters" role="group" aria-label="Filtra i lavori"><button type="button" data-work-filter="visible" aria-pressed="true">Tutti</button><button type="button" data-work-filter="favorite" aria-pressed="false">Preferiti</button><button type="button" data-work-filter="hidden" aria-pressed="false">Nascosti</button></div><p id="archiveError" class="notice error" role="status"></p><p id="archiveAction" class="notice" role="status"></p><div id="jobList"></div></section>
+  <dialog id="debugDialog" class="debug-dialog" aria-labelledby="debugTitle" aria-describedby="debugHelp">
+    <h2 id="debugTitle">Copia il debug</h2>
+    <p id="debugHelp">Copia il testo selezionato con Ctrl+C su Windows o ⌘C su Mac. Da telefono, tieni premuto e scegli Copia.</p>
+    <textarea id="debugText" readonly aria-label="Debug del lavoro da copiare" spellcheck="false"></textarea>
+    <button id="closeDebug" type="button" class="refresh debug-close">Chiudi</button>
+  </dialog>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const live = Boolean(window.google && window.google.script && window.google.script.run);
+const openAppMessage = 'Apri KURA Studio dal link della web app o dal menu del foglio.';
+let jobs = [];
+let ready = false;
+let canRelay = false;
+let sending = false;
+let loading = null;
+let confirmation = {};
+const openAttempts = new Set();
+const openVersions = new Set();
+let workFilter = 'visible';
+let viewPreferencesReady = false;
+const viewPreferences = {favorite:new Set(), hidden:new Set()};
+const savingPreferences = new Set();
+const pendingJobActions = new Set();
+let revision = null;
+let mode = 'brief';
+let activeView = 'compose';
+let requestId = '';
+let durationIsManual = false;
+let comfySample = null;
+let comfyExpiry;
+let receipt = null;
+let peerPresence = null;
+let peerPresenceTimer;
+
+function renderPeerPresence() {
+  clearTimeout(peerPresenceTimer);
+  const label = byId('peerPresence');
+  label.hidden = !peerPresence;
+  if (!peerPresence) return;
+  const {name, online, expiresAt} = peerPresence;
+  const remaining = expiresAt - Date.now();
+  let state = 'unknown';
+  let text = name + ' · presenza da verificare';
+  if (online === false) {
+    state = 'offline';
+    text = name + ' offline';
+  } else if (online === true && remaining > 0) {
+    state = 'online';
+    text = name + ' online';
+    peerPresenceTimer = setTimeout(renderPeerPresence, remaining);
+  }
+  label.dataset.state = state;
+  if (label.textContent !== text) label.textContent = text;
+  label.title = state === 'unknown' ? 'In attesa di un aggiornamento della presenza.'
+    : 'Online se la sua scheda KURA Studio è stata attiva negli ultimi 90 secondi.';
+}
+
+function renderComfyHealth() {
+  clearTimeout(comfyExpiry);
+  const sample = comfySample || {};
+  const checked = Number.isSafeInteger(sample.checkedAt) && sample.checkedAt > 0;
+  const age = checked ? Date.now() - sample.checkedAt : NaN;
+  const fresh = age >= -15000 && age < 240000;
+  const state = fresh && ['online', 'offline'].includes(sample.state) ? sample.state : 'unknown';
+  const labels = {online: 'ComfyUI online', offline: 'ComfyUI offline', unknown: 'ComfyUI · stato sconosciuto'};
+  let reason = sample.detail || 'In attesa di un controllo dal PC.';
+  if (checked && !fresh && sample.state !== 'unknown') {
+    reason = age < 0 ? 'Il controllo riporta un orario futuro.' : 'Il PC non ha inviato un controllo recente.';
+  }
+  const last = checked ? 'Ultimo controllo: ' + new Date(sample.checkedAt).toLocaleString('it-IT') + '. ' : '';
+  const node = byId('comfyHealth');
+  node.dataset.state = state;
+  node.dataset.signal = state === 'unknown' && ready && checked && age >= 240000 ? 'stale' : state;
+  if (node.textContent !== labels[state]) node.textContent = labels[state];
+  node.title = last + reason;
+  node.setAttribute('aria-label', labels[state] + '. ' + node.title);
+  renderQueueFeedback();
+  if (state !== 'unknown') comfyExpiry = setTimeout(renderComfyHealth, 240000 - age);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    renderComfyHealth();
+    renderPeerPresence();
+  }
+});
+
+function estimateSrt(text) {
+  const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+  const timingLine = /^(\d{2,}:[0-5]\d:[0-5]\d(?:[,.]\d{1,3})?)\s*-->\s*(\d{2,}:[0-5]\d:[0-5]\d(?:[,.]\d{1,3})?)(?:\s+[A-Za-z][\w-]*:\S+(?:\s+[A-Za-z][\w-]*:\S+)*)?$/;
+  const toMs = (clock) => {
+    const [time, fraction = ''] = clock.split(/[,.]/);
+    const [h, m, sec] = time.split(':').map(Number);
+    return ((h * 60 + m) * 60 + sec) * 1000 + Number(fraction.padEnd(3, '0'));
+  };
+  let first = Infinity;
+  let last = -Infinity;
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n].trim();
+    // A numbered cue begins a block; its next line must contain a time range.
+    const cueStart = (n === 0 || !lines[n - 1].trim()) && /^\d+$/.test(line);
+    if (cueStart && !(lines[n + 1] || '').includes('-->')) {
+      return {error: 'Manca il timecode dopo il sottotitolo ' + line + '.'};
+    }
+    const afterIndex = n > 0 && (n === 1 || !lines[n - 2].trim()) && /^\d+$/.test(lines[n - 1].trim());
+    const timed = /^\d+:\S+/.test(line) && /-->|[–—→]|\s-/.test(line);
+    if (!(afterIndex && line.includes('-->')) && !timed) continue;
+    const match = line.match(timingLine);
+    if (!match) return {error: 'Controlla il timecode alla riga ' + (n + 1) + '.'};
+    const start = toMs(match[1]), end = toMs(match[2]);
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end <= start) {
+      return {error: 'Intervallo non valido alla riga ' + (n + 1) + '.'};
+    }
+    first = Math.min(first, start);
+    last = Math.max(last, end);
+  }
+  return Number.isFinite(first)
+    ? {first, last, seconds: (last - first) / 1000}
+    : {error: 'Per stimare la durata servono i timecode SRT.'};
+}
+
+function srtClock(milliseconds) {
+  const pad = (n, width) => String(n).padStart(width, '0');
+  const sec = Math.floor(milliseconds / 1000);
+  return pad(Math.floor(sec / 3600), 2) + ':' + pad(Math.floor(sec / 60) % 60, 2) +
+    ':' + pad(sec % 60, 2) + ',' + pad(milliseconds % 1000, 3);
+}
+
+const DEFAULT_DURATION = '5';
+const MAX_SEED = 2 ** 48;
+
+function updateSeedControls() {
+  const field = byId('seed');
+  const value = field.value.trim();
+  const seed = Number(value);
+  const valid = !value || (/^\d+$/.test(value) && Number.isSafeInteger(seed) && seed <= MAX_SEED);
+  field.setCustomValidity(valid ? '' : 'Il seed deve essere un intero da 0 a ' + MAX_SEED + '.');
+  byId('seedUp').disabled = !valid || seed === MAX_SEED;
+  byId('seedDown').disabled = !valid || (value !== '' && seed === 0);
+}
+
+function stepSeed(step) {
+  const field = byId('seed');
+  if (!field.validity.valid) return;
+  field.value = String(Math.min(MAX_SEED, Math.max(0, Number(field.value) + step)));
+  updateSeedControls();
+}
+
+byId('seed').oninput = updateSeedControls;
+byId('seedUp').onclick = () => stepSeed(1);
+byId('seedDown').onclick = () => stepSeed(-1);
+byId('seedRandom').onclick = () => {
+  const parts = crypto.getRandomValues(new Uint16Array(3));
+  byId('seed').value = String(parts[0] * 2 ** 32 + parts[1] * 2 ** 16 + parts[2]);
+  updateSeedControls();
+};
+
+function setRevisionDuration(raw) {
+  const field = byId('duration');
+  const original = String(raw ?? '').trim().replace(',', '.');
+  const seconds = Number(original);
+  if (original && Number.isInteger(seconds) && seconds >= 1 && seconds <= 10) {
+    field.value = String(seconds);
+  } else {
+    const label = original ? 'Mantieni ' + original.replace('.', ',') + ' s' : 'Mantieni la durata originale';
+    const keep = new Option(label, original);
+    keep.dataset.inherited = 'true';
+    field.add(keep, 0);
+    field.value = original;
+    field.required = Boolean(original);
+  }
+}
+
+function updateEstimate() {
+  const raw = byId('srt').value.trim();
+  const result = raw ? estimateSrt(raw) : null;
+  const box = byId('estimateBox');
+  const duration = byId('duration');
+  duration.setCustomValidity('');
+  box.hidden = !result;
+  box.classList.toggle('error', Boolean(result && result.error));
+  byId('useEstimate').hidden = true;
+  byId('estimateValue').textContent = '';
+  byId('estimateRange').textContent = '';
+  if (!result || result.error) {
+    if (result) byId('estimateValue').textContent = result.error;
+    if (!durationIsManual && !revision) duration.value = DEFAULT_DURATION;
+    return;
+  }
+  byId('estimateValue').textContent = 'Stima SRT · ' +
+    result.seconds.toLocaleString('it-IT', {maximumFractionDigits: 3}) + ' s';
+  byId('estimateRange').textContent = srtClock(result.first) + ' → ' + srtClock(result.last) + ' · pause incluse';
+  if (result.seconds > 10) {
+    box.classList.add('error');
+    byId('estimateRange').textContent += ' · supera i 10 s. Dividi i sottotitoli oppure scegli la durata del video.';
+    if (!durationIsManual && !revision) {
+      duration.selectedIndex = -1;
+      duration.setCustomValidity('Scegli la durata del video o dividi i sottotitoli in scene da massimo 15 secondi.');
+    }
+    return;
+  }
+  const suggested = String(Math.ceil(result.seconds));
+  if (Number(suggested) !== result.seconds)
+    byId('estimateRange').textContent += ' · durata suggerita ' + suggested + ' s';
+  if (!durationIsManual && !revision) duration.value = suggested;
+  byId('useEstimate').hidden = !durationIsManual || duration.value === suggested;
+}
+byId('srt').oninput = updateEstimate;
+byId('duration').onchange = () => { durationIsManual = true; updateEstimate(); };
+byId('useEstimate').onclick = () => { durationIsManual = false; updateEstimate(); };
+
+function makeId(){
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b=crypto.getRandomValues(new Uint8Array(16)); b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+  const hex=Array.from(b, x=>x.toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+function serverLoad(){
+  if(!live) return Promise.reject(new Error(openAppMessage));
+  return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).loadStudio(!viewPreferencesReady));
+}
+function serverSend(data){
+  if(!live) return Promise.reject(new Error(openAppMessage));
+  return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).submitStudio(data));
+}
+function setView(view){
+  activeView=view;
+  const archive=view==='archive';
+  byId('compose').hidden=archive;byId('archive').hidden=!archive;
+  byId('navCompose').setAttribute('aria-current',archive?'false':'page');byId('navJobs').setAttribute('aria-current',archive?'page':'false');
+  byId('pageTitle').textContent=archive?'Lavori':revision?'Nuova versione':'Nuova scena';
+  byId('subtitle').textContent=archive?'Apri i video su Drive o scegli una scena da rivedere.':revision?'Crea una nuova versione della scena selezionata.':'Descrivi la scena che vuoi realizzare.';
+}
+function syncMode(){
+  byId('newContent').hidden=!!revision;byId('feedbackGroup').hidden=!revision;byId('parentBadge').hidden=!revision;
+  byId('extra').hidden=!!revision;byId('modeRelay').disabled=!canRelay||!!revision;
+  byId('modeRelay').setAttribute('aria-pressed',String(mode==='relay'));byId('modeBrief').setAttribute('aria-pressed',String(mode==='brief'));
+  byId('relayGroup').hidden=mode!=='relay';byId('briefGroup').hidden=mode!=='brief';
+  byId('prompt').required=!revision&&mode==='relay';byId('brief').required=!revision&&mode==='brief';
+  byId('modeBadge').textContent=revision?'Revisione':mode==='relay'?'Zero GPT':'Usa GPT';
+  byId('formTitle').textContent=revision?'Parametri della versione':'Dettagli scena';
+  byId('submitJob').textContent=sending?'Invio…':revision?'Invia revisione':'Invia alla coda';
+  byId('submitJob').disabled=sending||!ready||(!revision&&mode==='relay'&&!canRelay);
+}
+function queueNote() {
+  const signal = byId('comfyHealth').dataset.signal;
+  if (signal === 'offline') return 'ComfyUI è offline sul PC di produzione';
+  if (signal === 'stale') return 'Nessun segnale recente dal PC di produzione';
+  if (signal !== 'online') return 'Stato del PC di produzione non disponibile';
+  return '';
+}
+function statusLabel(status, note) {
+  return status === 'Da elaborare' && note ? 'In coda · ' + note : status;
+}
+function renderQueueFeedback() {
+  const note = queueNote();
+  for (const badge of document.querySelectorAll('[data-queued-status]')) {
+    badge.textContent = statusLabel('Da elaborare', note);
+    badge.classList.toggle('waiting', Boolean(note));
+  }
+  const help = byId('queueHelp');
+  help.hidden = !ready || !note || Boolean(receipt);
+  if (!help.hidden) help.textContent = note + '. Puoi inviare la richiesta alla coda.';
+  if (receipt) {
+    const job = jobs.find(item => item.id === receipt.id);
+    if (job && job.status) receipt.status = job.status;
+    const text = 'Richiesta ricevuta. ' + statusLabel(receipt.status, note) + '.';
+    if (byId('message').textContent !== text) byId('message').textContent = text;
+  }
+}
+function message(text,error=false){
+  receipt = null;
+  const node=byId('message');node.textContent=text;node.classList.toggle('error',error);
+  renderQueueFeedback();
+}
+function resetForm(view='compose'){
+  byId('jobForm').reset(); byId('extra').open=false; revision=null;requestId='';
+  byId('duration').querySelector('option[data-inherited]')?.remove();
+  byId('duration').required=true;
+  durationIsManual=false;updateEstimate();updateSeedControls();
+  mode='brief';syncMode();setView(view);
+}
+function editRevision(job){
+  if(sending) return;
+  resetForm(); revision=job; byId('scene').value=job.scene||'';
+  setRevisionDuration(job.duration);
+  byId('format').value=job.format||'9:16';
+  byId('seed').value=job.actualSeed !== '' && job.actualSeed != null ? job.actualSeed : (job.seed ?? '');
+  updateSeedControls();
+  byId('parentLabel').textContent='Da '+(job.scene||'Scena')+' · '+job.versionId;
+  message('');syncMode();setView('compose');byId('feedback').focus();
+}
+function element(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
+function safeDrive(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&['drive.google.com','docs.google.com'].includes(u.hostname)?u.href:null;}catch{return null;}}
+function actionNotice(text, error=false) {
+  for (const id of ['sideAction','archiveAction']) {
+    const node = byId(id);
+    node.textContent = text;
+    node.classList.toggle('error',error);
+  }
+}
+function jobButton(label, handler, disabled=false) {
+  const button = element('button','',label);
+  button.type = 'button';
+  button.disabled = disabled;
+  button.onclick = handler;
+  return button;
+}
+function confirmJobAction(job, kind='') {
+  confirmation = {id:job.id, kind};
+  renderLists();
+  const list = byId(activeView === 'archive' ? 'jobList' : 'sideList');
+  list.querySelector('[data-confirm-action]')?.focus({preventScroll:true});
+}
+function renderIsActive(job) {
+  return ['In lavorazione', 'In coda al render', 'Render in corso'].includes(job.status);
+}
+function canRunAction(job, kind) {
+  if (kind === 'retry') return job.status === 'Errore' && !job.retriedBy && !sending;
+  if (confirmation.id !== job.id || confirmation.kind !== kind) return false;
+  if (kind === 'withdraw') return job.status === 'Da elaborare';
+  return kind === 'stop' && renderIsActive(job) && ['Richiedibile', 'Disponibile'].includes(job.renderStop);
+}
+async function changeJob(job, kind) {
+  if (!ready || pendingJobActions.has(job.id)) return;
+  const current = jobs.find(item => item.id === job.id);
+  if (!current || !canRunAction(current,kind)) return;
+  pendingJobActions.add(job.id);
+  confirmation = {};
+  actionNotice(kind === 'stop' ? 'Invio della richiesta di stop per «' + job.scene + '»…' : '');
+  renderLists();
+  try {
+    const result = await new Promise((ok,fail) => {
+      const server = google.script.run.withSuccessHandler(ok).withFailureHandler(fail);
+      if (kind === 'retry') server.retryStudio(job.id);
+      else if (kind === 'withdraw') server.cancelStudio(job.id, true);
+      else server.stopRenderStudio(job.id);
+    });
+    if (kind === 'retry') {
+      current.retriedBy = result.id;
+      actionNotice('Tentativo per «' + job.scene + '» · ' + statusLabel(result.status,queueNote()) + '.');
+    } else if (kind === 'withdraw') {
+      if (result.withdrawn === false) {
+        actionNotice('Il lavoro ha già lasciato la coda. Controlla le azioni nella scheda aggiornata.');
+      } else {
+        current.status = result.status;
+        actionNotice('«' + job.scene + '» ritirata dal foglio. Se il PC l’aveva già letta, l’elaborazione può proseguire.');
+      }
+    } else {
+      current.renderStop = result.renderStop;
+      current.status = result.status;
+      actionNotice(result.renderStop === 'Confermato' ? 'Arresto confermato dal PC per «' + job.scene + '».' :
+        'Richiesta di stop registrata per «' + job.scene + '». Segui l’esito nella scheda della versione.');
+      if (result.renderStop === 'Richiesto') {
+        setTimeout(() => {
+          if (!document.hidden && jobs.some(item => item.id === job.id && item.renderStop === 'Richiesto'))
+            refresh();
+        }, 12000);
+      }
+    }
+  } catch (err) {
+    actionNotice(err?.message || 'Operazione interrotta. Aggiorna per verificare lo stato.',true);
+  } finally {
+    // A read started before the write can still contain the old status.
+    if (loading) await loading;
+    await refresh();
+    pendingJobActions.delete(job.id);
+    renderLists();
+  }
+}
+const controlLabels = {
+  withdraw: ['Ritira dalla coda','Ritirare questa scena dalla coda? Se il PC l’ha già letta, potrebbe continuare.','Conferma ritiro','Mantieni in coda'],
+  stop: ['Ferma render','Chiedere al PC di fermare il render di questa versione?','Conferma stop','Continua il render']
+};
+function renderControl(job, kind, section, links, busy) {
+  const [label, question, confirmText, keepText] = controlLabels[kind];
+  if (confirmation.id === job.id && confirmation.kind === kind) {
+    section.append(element('p','job-control-note',question));
+    const confirm = jobButton(confirmText, () => changeJob(job,kind),busy);
+    confirm.dataset.confirmAction = '';
+    confirm.className = 'withdraw';
+    links.append(confirm, jobButton(keepText, () => confirmJobAction(job),busy));
+  } else {
+    const button = jobButton(label, () => confirmJobAction(job,kind),busy);
+    button.className = 'withdraw';
+    links.append(button);
+  }
+}
+const failureDescriptions = new Map([
+  ['KURA-FORMATO', ['Formato non valido', 'Controlla il formato della richiesta. Sono disponibili 9:16, 16:9 e 1:1.']],
+  ['KURA-VRAM', ['Memoria video esaurita', 'La GPU ha esaurito la memoria. Invia il debug a chi gestisce il PC prima di riprovare.']],
+  ['KURA-COMFY', ['ComfyUI irraggiungibile', 'Il PC ha segnalato un problema di connessione a ComfyUI. Controlla l’indicatore prima di riprovare.']],
+  ['KURA-STUDIO', ['Kura Studio irraggiungibile', 'Chiedi a chi gestisce il PC di verificare che Kura Studio sia in esecuzione.']],
+  ['KURA-DRIVE', ['Caricamento su Drive fallito', 'Il video potrebbe essere già sul PC. Invia il debug per verificare il file prima di rilanciare il render.']],
+  ['KURA-LAVORO', ['Il lavoro si è fermato', 'Invia il debug a chi gestisce KURA per verificare questo tentativo nel registro del PC.']]
+]);
+
+function studioDebugText(job, code) {
+  const lines = ['KURA Studio · Debug lavoro', 'Codice: ' + code, 'Stato: Errore'];
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (typeof job.id === 'string' && uuid.test(job.id)) lines.push('ID richiesta: ' + job.id);
+  else if (Number.isSafeInteger(job.submissionOrder) && job.submissionOrder >= 2)
+    lines.push('Riga del registro al controllo: ' + job.submissionOrder);
+  if (typeof job.versionId === 'string' && uuid.test(job.versionId)) lines.push('ID versione: ' + job.versionId);
+  if (Number.isSafeInteger(job.versionNumber) && job.versionNumber > 0) lines.push('Versione: V' + job.versionNumber);
+  if (['9:16','16:9','1:1'].includes(job.format)) lines.push('Formato: ' + job.format);
+  const duration = String(job.duration || '').trim();
+  if (/^\d{1,5}([.,]\d{1,4})?$/.test(duration) && Number(duration.replace(',','.')) > 0)
+    lines.push('Durata richiesta (s): ' + duration);
+  return lines.join('\n');
+}
+
+function selectDebugText(text) {
+  const dialog = byId('debugDialog');
+  const area = byId('debugText');
+  area.value = text;
+  if (!dialog.open) dialog.showModal();
+  area.focus();
+  area.select();
+}
+byId('closeDebug').onclick = () => byId('debugDialog').close();
+byId('debugText').oncopy = event => {
+  // Use the user's native copy gesture and put only this report on the clipboard.
+  if (!event.clipboardData) return;
+  event.clipboardData.setData('text/plain', byId('debugText').value);
+  event.preventDefault();
+};
+
+async function copyJobDebug(text) {
+  selectDebugText(text);
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+  } catch (_) { /* The selected report stays available when the frame blocks clipboard access. */ }
+}
+
+function failureCard(job) {
+  // A previous server may still return free text. Only accept its known format error.
+  const code = failureDescriptions.has(job.errorCode) ? job.errorCode :
+    (job.error === 'Formato non valido' ? 'KURA-FORMATO' : 'KURA-LAVORO');
+  const [title, help] = failureDescriptions.get(code);
+  const card = element('div','job-failure');
+  card.append(element('strong','',title), element('p','failure-cause',help));
+  const controls = element('div','debug-controls');
+  const button = jobButton('Copia debug', () => copyJobDebug(studioDebugText(job,code)));
+  button.className = 'debug-copy';
+  controls.append(element('code','',code),button);
+  card.append(controls);
+  return card;
+}
+
+function jobItem(job,title,attempt=false,foldKey=null){
+  const foldable = foldKey !== null;
+  const section = element(foldable ? 'details' : 'section', attempt ? 'attempt-row' : 'version-row');
+  const top = element(foldable ? 'summary' : 'div', foldable ? 'version-disclosure' : 'item-top');
+  if (foldable) {
+    top.dataset.versionKey = foldKey;
+    section.open = openVersions.has(foldKey);
+    section.ontoggle = () => {
+      if (!section.isConnected) return;
+      if (section.open) openVersions.add(foldKey);
+      else openVersions.delete(foldKey);
+    };
+  }
+  top.append(element(foldable || attempt ? 'strong' : 'h4','version-title',title));
+  const status=String(job.status||'Bozza');
+  const cls=status==='Pronto'?'done':status==='Errore'?'bad':renderIsActive(job)||/lavorazione|Caricamento/i.test(status)?'run':'';
+  const note = queueNote();
+  const badge = element('span', 'stat ' + cls, statusLabel(status, note));
+  if (status === 'Da elaborare') {
+    badge.dataset.queuedStatus = '';
+    badge.classList.toggle('waiting', Boolean(note));
+  }
+  top.append(badge);section.append(top);
+  const meta=[job.format||'',job.duration?job.duration+' s':''].filter(Boolean).join('  ·  ');
+  if(meta)section.append(element('p','meta',meta));
+  if(job.feedback)section.append(element('p','version-feedback',job.feedback));
+  if(status==='Errore')section.append(failureCard(job));
+  const links=element('div','links');const url=safeDrive(job.video);
+  if(url&&status==='Pronto'){
+    const a=element('a','','Apri su Drive ↗');
+    a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+    a.setAttribute('aria-label','Apri su Drive · '+job.scene+' · '+title);
+    links.append(a);
+  }
+  if(job.versionId&&status==='Pronto'){
+    const button=jobButton('Crea revisione',()=>editRevision(job),sending);
+    button.setAttribute('aria-label','Crea revisione di '+job.scene+' · '+title);
+    links.append(button);
+  }
+  const id = job.id;
+  const hasId = typeof id === 'string' && id.length > 0 && id.length <= 200 && id === id.trim()
+    && !/[\x00-\x1f\x7f]/.test(id);
+  const busy = pendingJobActions.has(id);
+  if (hasId && status === 'Errore') {
+    if (job.retriedBy) section.append(element('p','meta','È già stato creato un nuovo tentativo.'));
+    else links.append(jobButton('Riprova', () => changeJob(job,'retry'),busy || sending));
+  }
+  if (hasId && status === 'Da elaborare') renderControl(job,'withdraw',section,links,busy);
+  if (job.renderStop === 'Confermato') {
+    section.append(element('p','job-control-note','Arresto confermato dal PC.'));
+  } else if (job.renderStop === 'Non eseguito') {
+    section.append(element('p','job-control-note','La richiesta di stop si è chiusa senza conferma dell’arresto.'));
+  } else if (job.renderStop === 'Non supportato') {
+    section.append(element('p','job-control-note','Il PC segnala che questa versione non supporta lo stop mirato.'));
+  } else if (job.renderStop === 'Richiesto' && renderIsActive(job)) {
+    section.append(element('p','job-control-note','Stop richiesto · in attesa di conferma dal PC.'));
+  } else if (hasId && renderIsActive(job) && ['Richiedibile', 'Disponibile'].includes(job.renderStop)) {
+    renderControl(job,'stop',section,links,busy);
+  } else if (status === 'Caricamento su Drive') {
+    section.append(element('p','job-control-note','Il render è terminato. Caricamento del video su Drive in corso.'));
+  } else if (renderIsActive(job)) {
+    section.append(element('p','job-control-note','Stop mirato non disponibile per questa richiesta.'));
+  }
+  if(links.childNodes.length)section.append(links);
+  return section;
+}
+function groupFamilies(rows) {
+  const families = new Map();
+  rows.forEach((job, index) => {
+    // Server keys come from exact request/version links. Anonymous rows remain separate.
+    const familyId = job.familyRoot || job.id || job.versionId || job;
+    const versionKey = job.attemptRoot || job.id || job.versionId || job;
+    const order = Number(job.submissionOrder) || rows.length-index;
+    let family = families.get(familyId);
+    if (!family) {
+      family = {id:familyId, name:job.scene || 'Scena senza nome', order, versions:new Map()};
+      families.set(familyId, family);
+    } else if (order > family.order) {
+      family.order=order;
+      family.name=job.scene || family.name;
+    }
+    let version = family.versions.get(versionKey);
+    if (!version) {
+      version = {id:versionKey, order, number:null, revision:false, entries:[]};
+      family.versions.set(versionKey, version);
+    }
+    version.order = Math.max(version.order, order);
+    version.revision ||= Boolean(job.parent);
+    if (Number.isInteger(job.versionNumber) && job.versionNumber>0) {
+      version.number = Math.max(version.number||0,job.versionNumber);
+    }
+    version.entries.push({job,order});
+  });
+  return [...families.values()].sort((a,b)=>b.order-a.order);
+}
+function familyPreferenceButton(family, kind) {
+  const id = family.id;
+  const on = viewPreferences[kind].has(id);
+  const isStar = kind === 'favorite';
+  const label = isStar ? (on ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti')
+                       : (on ? 'Mostra di nuovo' : 'Nascondi dalla tua vista');
+  const button = jobButton(isStar ? (on ? '★' : '☆') : (on ? 'Mostra' : '×'),
+    () => changeFamilyPreference(family,kind), !viewPreferencesReady || savingPreferences.has(kind + id));
+  button.title = label;
+  button.setAttribute('aria-label', label + ' · ' + family.name);
+  if (isStar) button.setAttribute('aria-pressed', String(on));
+  else if (on) button.className = 'restore-family';
+  button.dataset.preferenceKey = kind + id;
+  return button;
+}
+
+async function changeFamilyPreference(family, kind) {
+  const id = family.id, key = kind + id, selections = viewPreferences[kind];
+  if (!viewPreferencesReady || savingPreferences.has(key)) return;
+  const enable = !selections.has(id);
+  savingPreferences.add(key);
+  if (enable) selections.add(id); else selections.delete(id);
+  renderLists();
+  try {
+    await new Promise((ok,fail) => google.script.run.withSuccessHandler(ok).withFailureHandler(fail)
+      .setStudioViewPreference(id,kind,enable));
+    if (kind === 'hidden') actionNotice(enable
+      ? '«' + family.name + '» nascosto. Puoi ripristinarlo da Lavori → Nascosti.'
+      : '«' + family.name + '» è di nuovo visibile.');
+  } catch (error) {
+    if (enable) selections.delete(id); else selections.add(id);
+    viewPreferencesReady = false;
+    actionNotice('Salvataggio della preferenza non confermato. Aggiorna i lavori.',true);
+  } finally {
+    savingPreferences.delete(key);
+    renderLists();
+    if (document.activeElement === document.body) {
+      const list = byId(activeView === 'archive' ? 'jobList' : 'sideList');
+      const target = list.querySelector('[data-preference-key="' + key + '"]');
+      const fallback = activeView === 'archive' ? document.querySelector('[data-work-filter][aria-pressed="true"]') : byId('refreshSide');
+      (target || fallback)?.focus({preventScroll:true});
+    }
+  }
+}
+
+function familyCard(family,listId) {
+  const card = element('article','item family');
+  const heading = element('div','family-heading');
+  heading.append(element('h3','',family.name));
+  if (typeof family.id === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(family.id)) {
+    const actions = element('div','family-actions');
+    actions.append(familyPreferenceButton(family,'favorite'), familyPreferenceButton(family,'hidden'));
+    heading.append(actions);
+  }
+  card.append(heading);
+  const versions = [...family.versions.values()];
+  const weight = v => v.number ?? (v.revision ? Number.MAX_SAFE_INTEGER : 0);
+  versions.sort((a,b)=>weight(b)-weight(a)||b.order-a.order);
+  versions.forEach((version, index) => {
+    const rows = version.entries.sort((a,b)=>b.order-a.order).map(e=>e.job);
+    // An incomplete retry draft is recoverable from its source error.
+    const head = rows.find(job=>job.status!=='Bozza') || rows[0];
+    const title = version.number ? 'V'+version.number : head.version || (version.revision?'Revisione':'Richiesta');
+    const stateKey = JSON.stringify([listId, family.id, version.id].map(String));
+    const section = jobItem(head,title,false,index === 0 ? null : stateKey);
+    const past = rows.filter(job=>job!==head);
+    if (past.length) {
+      const history = element('details','attempt-history');
+      history.open = openAttempts.has(stateKey);
+      history.ontoggle = () => {
+        if (!history.isConnected) return;
+        if (history.open) openAttempts.add(stateKey);
+        else openAttempts.delete(stateKey);
+      };
+      history.append(element('summary','',past.length===1?'Altra richiesta per questa versione':'Altre richieste per questa versione ('+past.length+')'));
+      past.forEach(job=>history.append(jobItem(job,job.retryOf?'Nuovo tentativo':'Richiesta originale',true)));
+      section.append(history);
+    }
+    card.append(section);
+  });
+  return card;
+}
+function renderLists(){
+  const focusedKey = document.activeElement?.dataset?.versionKey;
+  const families=groupFamilies(jobs);
+  const visible=families.filter(family=>!viewPreferences.hidden.has(family.id));
+  const archive=workFilter==='hidden' ? families.filter(family=>viewPreferences.hidden.has(family.id))
+              : workFilter==='favorite' ? visible.filter(family=>viewPreferences.favorite.has(family.id)) : visible;
+  for(const [name,items] of [['sideList',visible.slice(0,4)],['jobList',archive]]){
+    const panel=byId(name);panel.replaceChildren();
+    if(items.length) items.forEach(family=>panel.append(familyCard(family,name)));
+    else {
+      let text='Le scene inviate appariranno qui.';
+      if(!ready) text=byId('sideError').textContent?'Elenco non disponibile.':'Caricamento dei lavori…';
+      else if(name==='jobList' && workFilter==='hidden') text='Nessun lavoro nascosto.';
+      else if(name==='jobList' && workFilter==='favorite') text='Nessun preferito visibile. Seleziona la stella su un lavoro.';
+      else if(families.length) text='I tuoi lavori sono nella sezione Nascosti.';
+      panel.append(element('p','empty',text));
+    }
+  }
+  if (focusedKey) {
+    const header = Array.from(document.querySelectorAll('summary[data-version-key]'))
+      .find(summary => summary.dataset.versionKey === focusedKey);
+    header?.focus({preventScroll:true});
+  }
+  byId('allJobs').hidden=visible.length<=4 && !viewPreferences.hidden.size && !viewPreferences.favorite.size;
+}
+function refresh(){
+  if(!loading) loading=readJobs().finally(()=>{loading=null;});
+  return loading;
+}
+let lastListRead = 0;
+async function readJobs(){
+  lastListRead = Date.now();
+  try{
+    const data=await serverLoad();const first=!ready;
+    jobs=Array.isArray(data.jobs)?data.jobs:[];canRelay=Boolean(data.promptReady);ready=true;
+    if(!viewPreferencesReady && !savingPreferences.size && data.viewPreferences){
+      for(const kind of ['favorite','hidden']) viewPreferences[kind]=new Set(data.viewPreferences[kind] || []);
+      viewPreferencesReady=true;
+    }
+    if(first&&Array.isArray(data.formats)&&data.formats.length){const s=byId('format');s.replaceChildren(...data.formats.map(f=>new Option(f,f)));}
+    if(!canRelay && mode==='relay' && !revision) {
+      mode='brief';
+      message('Prompt Relay non disponibile. Il testo che hai inserito è conservato nel modulo.',true);
+    }
+    byId('connection').textContent='Collegato al foglio';
+    comfySample=data.comfy || null;renderComfyHealth();
+    const peer = data.presence;
+    peerPresence = peer && typeof peer.name === 'string' ? {
+      name:peer.name, online:peer.online,
+      expiresAt:lastListRead + Math.min(90000, Math.max(0, Number(peer.remainingMs) || 0))
+    } : null;
+    renderPeerPresence();
+    byId('sideError').textContent='';byId('archiveError').textContent='';syncMode();renderLists();
+  }catch(err){
+    const text=err&&err.message?err.message:'Impossibile leggere il foglio.';
+    ready=false;canRelay=false;jobs=[];syncMode();renderLists();
+    byId('connection').textContent='Foglio scollegato';
+    if(peerPresence) peerPresence.online = null;
+    renderPeerPresence();
+    comfySample={state:'unknown',checkedAt:comfySample?.checkedAt,detail:'Impossibile aggiornare lo stato dal foglio.'};renderComfyHealth();
+    byId('sideError').textContent=text;byId('archiveError').textContent=text;
+  }
+}
+document.querySelectorAll('[data-work-filter]').forEach(button => {
+  button.onclick = () => {
+    workFilter = button.dataset.workFilter;
+    document.querySelectorAll('[data-work-filter]').forEach(item => {
+      item.setAttribute('aria-pressed',String(item === button));
+    });
+    renderLists();
+  };
+});
+byId('navCompose').onclick=()=>{
+  if(activeView==='archive' && !revision && !sending){mode='brief';syncMode();}
+  setView('compose');
+};
+byId('navJobs').onclick=byId('allJobs').onclick=()=>{setView('archive');refresh();};
+byId('refreshSide').onclick=byId('refreshJobs').onclick=refresh;
+byId('modeRelay').onclick=()=>{if(canRelay&&!revision){mode='relay';syncMode();}};byId('modeBrief').onclick=()=>{mode='brief';syncMode();};
+byId('resetRevision').onclick=()=>{if(!sending){resetForm();message('');}};
+byId('jobForm').onsubmit=async event=>{
+  event.preventDefault();if(!ready||sending)return;
+  const val=id=>byId(id).value.trim();
+  if(!val('scene')||(!revision&&!val(mode==='relay'?'prompt':'brief'))){message('Completa il nome e il contenuto della scena.',true);return;}
+  if(!revision&&val('reference')&&!safeDrive(val('reference'))){message('Usa un link HTTPS a un file su Google Drive.',true);return;}
+  if(!requestId)requestId=makeId();
+  const data={id:requestId,scene:val('scene'),format:val('format'),duration:val('duration'),seed:val('seed'),parent:revision?revision.versionId:'',feedback:revision?val('feedback'):'',brief:!revision&&mode==='brief'?val('brief'):'',prompt:!revision&&mode==='relay'?val('prompt'):'',srt:revision?'':val('srt'),reference:revision?'':val('reference')};
+  sending=true;byId('jobForm').inert=true;syncMode();message('');
+  try{
+    const result=await serverSend(data);
+    resetForm(activeView);message('');
+    receipt = {id: result.id || data.id, status: result.status || 'Da elaborare'};
+    renderQueueFeedback();
+    if(activeView==='archive') actionNotice('Richiesta ricevuta per «' + data.scene + '».');
+    if(loading) await loading;
+    await refresh();
+  }catch(err){
+    const text=err&&err.message?err.message:'Invio interrotto. Riprova con gli stessi dati.';
+    message(text,true);if(activeView==='archive') actionNotice(text,true);
+  }
+  finally{sending=false;byId('jobForm').inert=false;syncMode();renderLists();}
+};
+renderLists();refresh();
+if(live)setInterval(()=>{
+  if(document.hidden || sending || loading) return;
+  const waiting = jobs.some(job => job.status === 'Da elaborare' || renderIsActive(job));
+  if(Date.now() - lastListRead >= (waiting ? 5000 : 30000)) refresh();
+}, 2500);
+function kuraUpdateCall(method, ...args) {
+  return new Promise((resolve, reject) => {
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args);
+  });
+}
+// Poll only a small status record. Never replace a draft by forcing a browser reload.
+let updateBusy=false, updateFirstVersion=null, updateSeen=null;
+async function refreshKuraUpdates() {
+  if(!live||updateBusy)return;
+  updateBusy=true;
+  const status=byId('updateStatus'),button=byId('updateButton'),reload=byId('updateReload');
+  byId('updateCheck').disabled=true;
+  try {
+    const d=await kuraUpdateCall('getKuraUpdateStatus');
+    updateSeen=d;
+    if(updateFirstVersion===null&&d.installed)updateFirstVersion=d.installed;
+    const pending=d.requested&&d.requested===d.available;
+    const state=!d.recent?'offline':pending&&d.state==='available'?'requested':d.state;
+    const labels={idle:'Aggiornato',available:'Aggiornamento '+d.available,requested:'In attesa del PC',installing:'Installazione…',installed:'Aggiornato',blocked:'Aggiornamento sospeso',offline:'Installatore offline'};
+    status.textContent=labels[state]||'Aggiornamenti';
+    status.title=d.note||status.textContent;
+    byId('updateControl').dataset.state=state;
+    button.hidden=!(state==='available'&&d.canRequest&&!pending);
+    button.disabled=false;
+    reload.hidden=!(d.reloadUrl&&d.installed&&((updateFirstVersion!==null&&d.installed!==updateFirstVersion)||state==='installed'));
+    if(!reload.hidden)reload.href=d.reloadUrl;
+  }catch(_){status.textContent='Aggiornamenti non disponibili';button.hidden=true;reload.hidden=true;}
+  finally{updateBusy=false;byId('updateCheck').disabled=false;}
+}
+byId('updateCheck').onclick=refreshKuraUpdates;
+byId('updateButton').onclick=async()=>{
+  if(updateBusy||!updateSeen?.canRequest)return;
+  updateBusy=true;
+  byId('updateButton').disabled=true;
+  try {
+    await kuraUpdateCall('requestKuraUpdate',updateSeen.available);
+    byId('updateStatus').textContent='Richiesta inviata al PC';
+    byId('updateButton').hidden=true;
+  }catch(_){byId('updateStatus').textContent='Richiesta non confermata';}
+  finally{updateBusy=false;await refreshKuraUpdates();}
+};
+if(live){refreshKuraUpdates();setInterval(()=>{if(!document.hidden)refreshKuraUpdates();},60000);}
+</script>
+</body>
+</html>
+
