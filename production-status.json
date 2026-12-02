@@ -108,19 +108,19 @@
         "execution_receipts.py": "3e03864f7b6d40cf80fa4e61431cfe11ca03e4863065c882623eef3559dd068c",
         "google_queue.py": "555b8629d1623a8844a353ccf92b982bc505bcdd4dc95c5a9ce832ba29ddf320",
         "gui_protocol.py": "417fe5226052f340d311cd0b6b82fe685addf3a0c02c0e78816837ac5d157327",
-        "instruction_sets.py": "e0a131b4416b36778ccd03648d0f1ab0c137cf91d9e600cb5401b4ad154b5440",
+        "instruction_sets.py": "9acde8aa825aa936d6daf8d4fdcd1ffd202383b3054db8c6c046559d09712a1b",
         "kura_comfy_status.py": "96011f2eaa70a2370e519ca804dfaf49580c6ad06822a7d9d4ffe8e897a3a82a",
         "kura_names.py": "21a4896888b59c96fba3836c993d2dad25e0d5cda2294c3a47abf72f17e345f8",
         "kura_prompt.py": "c172f56600ec9655daae3712de8bd13377a83eaf93c868ed3ea23792da4e395e",
         "kura_render_stop.py": "f44b4615aae48b6c76553d516425b4657552f6cca580f4469bc8707ae094d891",
         "kura_stile_fisso.py": "4b85d3a57678e83382a374317a11eb427581369c04fe6320bde0b2f7f23326f0",
-        "kura_watcher.py": "374da235346df7973a92e7c3a9a997e7ef7ea3ce565c37ca6cccbdcc54454835",
+        "kura_watcher.py": "166af64a761f9c1fab83371ac435b877ced9f0f9256e4e4c0627719d85e9e2a4",
         "parametrics.py": "656f5ad59a6e9857b916f2849341d11f51c3288b64eb98593b8d61f34f06aa70",
         "queue_store.py": "89c97772b5c63c8fe39e72dd80a4b48184e8d7df523a208424ffc713fea4683c",
         "render_once.py": "752eb83eb5b186cce33e670f1c947fb4e7b65a17bd4581bb66f0876480f4ba07",
         "revision_parser.py": "a62ce399f65101ce4219c5ecda3657b298a945a5cfa4225de8c157469353306e",
         "revision_store.py": "281f6c54f26ca9baf7a918626a9ead5d6f205bf92e84dd4a2cf78e09240d6c78",
-        "selected_planner.py": "794405070543c84a3ab0fbdaaec203e547a06f7406c7cdfe9984b2e70f30ca1d",
+        "selected_planner.py": "060d5ae4b4cd55007e98d8c3eec9b924c0a6fd0be2f4165545c0274adbe0a6dc",
         "sheets_bridge.py": "71727eb406436e33d39279d4ed14bf7dacd37a6cb99c8e21ed79b8ea36bd84f1",
         "sheets_queue.py": "6b2982762c2bcaa6959a91b3f8b095572c991d71ac73fad5e82fb5f95f92ff24",
         "srt_tools.py": "83e7576c241d48a95590ebd22a10ab7876f45091442aa393b486d00110d9983c",
@@ -132,6 +132,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 8
+    "installed": 9
   }
 }
