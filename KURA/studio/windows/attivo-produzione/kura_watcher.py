@@ -38,6 +38,13 @@ class RenderStopped(Exception): pass
 class StopUncertain(Exception): pass
 class RenderFailed(Exception): pass
 
+def update_pause_requested():
+    return (BASE/'windows-update-pause').exists()
+
+def check_update_consistent():
+    if (BASE/'windows-update-inflight').exists():
+        raise SystemExit('Aggiornamento KURA incompleto: controllo e ripristino necessari.')
+
 def make_comfy_status_publisher(sheets_factory, spreadsheet_id):
     # Construct and use the client in the monitor thread, never the main thread.
     sheets=None
@@ -452,6 +459,7 @@ def handle_tab(db, docs, drive, tab):
 def main():
     import msvcrt
     BASE.mkdir(parents=True,exist_ok=True)
+    check_update_consistent()
     lock=(BASE/'watcher.lock').open('a+b')
     try: msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
     except OSError: raise SystemExit('KURA e gia aperto. Chiudere prima l\'altra finestra.')
@@ -498,6 +506,9 @@ def main():
     next_sheet_poll=0
     try:
         while True:
+            if update_pause_requested():
+                print('KURA si ferma dopo il lavoro corrente per un aggiornamento.',flush=True)
+                break
             try:
                 document=docs.documents().get(documentId=DOC,includeTabsContent=True).execute()
                 def all_tabs(tabs):

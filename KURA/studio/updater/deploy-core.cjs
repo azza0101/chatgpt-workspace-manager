@@ -12,6 +12,10 @@ function clean(files) {
  return result.sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
 }
 function fingerprint(files,hash) { return hash(JSON.stringify(clean(files))); }
+async function confirm(io,target,version) {
+ if(io.confirmDeployment) return io.confirmDeployment(target,version);
+ invariant((await io.deployment(target)).versionNumber===version,'Deployment not verified');
+}
 function validate(release,cfg) {
  invariant(release.schema===1&&release.approved===true&&Number.isSafeInteger(release.version)&&release.version>0,'Release not approved');
  invariant(release.group===cfg.group,'Wrong channel');
@@ -83,17 +87,18 @@ async function install(release,cfg,io) {
    // Record before the network call so ambiguous timeouts can be checked.
    changed.push(j);
    await io.publish(j.c,{...j.dep,versionNumber:j.version});
-   invariant((await io.deployment(j.c)).versionNumber===j.version,'Deployment not verified');
+   await confirm(io,j.c,j.version);
   }
   return staged.map(j=>({channel:j.c.channel,version:j.version}));
  } catch(e) {
   const failed=[];
   for(const j of changed.reverse()) {
    try {
-    const current=await io.deployment(j.c);
-    if(current.versionNumber===j.version) await io.publish(j.c,j.dep);
-    else invariant(current.versionNumber===j.dep.versionNumber,'Concurrent deployment');
-    invariant((await io.deployment(j.c)).versionNumber===j.dep.versionNumber,'Rollback failed');
+    // A timed-out PUT can still apply later. Only restore after the new version is
+    // actually confirmed; otherwise retain the in-flight marker for inspection.
+    await confirm(io,j.c,j.version);
+    await io.publish(j.c,j.dep);
+    await confirm(io,j.c,j.dep.versionNumber);
    }catch(_){failed.push(j.c.channel);}
   }
   if(failed.length)throw Error('Rollback not verified: '+failed.join(',')+'. Use local backup.');

@@ -7,6 +7,8 @@ const crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
 const {OAuth2Client}=require('google-auth-library');
 const {clean,fingerprint,plan,install}=require('./deploy-core.cjs');
+const {waitForConfirmedDeployment}=require('./deployment-confirm.cjs');
+const {publishGithubStatus}=require('./github-status.cjs');
 const headers=['installata','disponibile','stato','controllo_ms','nota','richiesta','automatico','url_owner','url_kiwi','url_lab'];
 const hash=s=>crypto.createHash('sha256').update(s,'utf8').digest('hex');
 const check=(v,m)=>{if(!v)throw Error(m)};
@@ -34,7 +36,7 @@ async function main(){
  const client=new OAuth2Client(auth.client_id,auth.client_secret);
  check(auth.refresh_token,'Authorize the owner installer using official Google OAuth first');
  client.setCredentials({refresh_token:auth.refresh_token});
- const req=async(method,url,data)=>{const r=await client.request({method,url,data,timeout:30000,retry:false});return r.data};
+ const req=async(method,url,data)=>{const r=await client.request({method,url,data,timeout:30000,retry:false,headers:{'Cache-Control':'no-cache'}});return r.data};
  const sheets='https://sheets.googleapis.com/v4/spreadsheets/'+cfg.sheetId;
  const script='https://script.googleapis.com/v1/projects/';
  const valueRange=name=>sheets+'/values/'+encodeURIComponent(name);
@@ -43,6 +45,7 @@ async function main(){
  const state=fs.existsSync(statePath)?json(statePath):{installed:0,blocked:0,inflight:0};
  const save=()=>{const tmp=statePath+'.tmp';fs.writeFileSync(tmp,JSON.stringify(state,null,2));fs.renameSync(tmp,statePath)};
  const git=(...a)=>execFileSync('git',['-C',cfg.repoDir,...a],{encoding:'utf8',maxBuffer:12*1024*1024,timeout:60000,windowsHide:true});
+ const gitInput=(a,input)=>execFileSync('git',['-C',cfg.repoDir,...a],{input,encoding:'utf8',maxBuffer:12*1024*1024,timeout:60000,windowsHide:true});
  const remote=git('remote','get-url','origin').trim();
  check(['https://github.com/azza0101/chatgpt-workspace-manager.git','https://github.com/azza0101/chatgpt-workspace-manager','git@github.com:azza0101/chatgpt-workspace-manager.git'].includes(remote),'Unexpected git remote');
  const io={
@@ -55,6 +58,19 @@ async function main(){
   check(!url||url===t.url,'Existing URL changed');
   return d.deploymentConfig;
  },
+ confirmDeployment:async(t,version)=>{
+  const listVersion=async()=>{
+   let pageToken;
+   do {
+    const data=await req('GET',script+t.scriptId+'/deployments?pageSize=50'+(pageToken?'&pageToken='+encodeURIComponent(pageToken):''));
+    const item=(data.deployments||[]).find(d=>d.deploymentId===t.deploymentId);
+    if(item) return item.deploymentConfig?.versionNumber;
+    pageToken=data.nextPageToken;
+   } while(pageToken);
+   return undefined;
+  };
+  await waitForConfirmedDeployment(async()=>(await io.deployment(t)).versionNumber,listVersion,version);
+ },
  source:async(commit,p)=>git('show',commit+':'+p),
  backup:async data=>{
   const name=path.join(cfg.stateDir,'backup-'+cfg.group+'-'+data.version+'-'+Date.now()+'.json');
@@ -63,6 +79,22 @@ async function main(){
  putContent:(t,files)=>req('PUT',script+t.scriptId+'/content',{files:clean(files)}),
  createVersion:async(t,v)=>(await req('POST',script+t.scriptId+'/versions',{description:'KURA approved release '+v})).versionNumber,
  publish:async(t,dep)=>req('PUT',script+t.scriptId+'/deployments/'+t.deploymentId,{deploymentConfig:{scriptId:t.scriptId,versionNumber:dep.versionNumber,manifestFileName:dep.manifestFileName||'appsscript',description:dep.description||''}})
+ };
+ const syncGithubStatus=async()=>{
+  if(cfg.group!=='production'||cfg.auto!==true) return true;
+  try {
+   const channels={};
+   for(const t of cfg.targets) {
+    const dep=await io.deployment(t), head=await io.content(t), base=await io.content(t,dep.versionNumber);
+    channels[t.channel]={version:dep.versionNumber,headHash:fingerprint(head,hash),
+     files:base.map(f=>({name:f.name,type:f.type,sha256:hash(f.source)}))};
+   }
+   const py=path.join(process.env.LOCALAPPDATA,'RamblaAIStudio','venv','Scripts','python.exe');
+   const windows=JSON.parse(execFileSync(py,[path.join(__dirname,'windows_update.py'),configPath,'status'],
+    {encoding:'utf8',timeout:30000,windowsHide:true}));
+   publishGithubStatus(gitInput,{schema:1,group:'production',channels,windows});
+   return true;
+  } catch(_) {return false;}
  };
  if(command==='inspect'){
   for(const t of cfg.targets){
@@ -99,7 +131,34 @@ async function main(){
   git('fetch','--no-tags','origin','+refs/heads/codex/kura-release-channel:refs/remotes/origin/codex/kura-release-channel');
   release=JSON.parse(git('show','refs/remotes/origin/codex/kura-release-channel:KURA/studio/releases/'+cfg.group+'.json'));
  }catch(_){await status('offline',0,'Controllo GitHub non riuscito.');return}
- if(release.approved!==true||release.version<=state.installed){await status('idle',0,'Nessuna nuova release approvata.');return}
+ let windows={status:'disabled'};
+ if(cfg.group==='production'&&cfg.auto===true) {
+  try {
+   const py=path.join(process.env.LOCALAPPDATA,'RamblaAIStudio','venv','Scripts','python.exe');
+   windows=JSON.parse(execFileSync(py,[path.join(__dirname,'windows_update.py'),configPath,'tick'],
+    {encoding:'utf8',timeout:45000,windowsHide:true}));
+  } catch(e) {
+   let detail='Controllo Windows non riuscito.';
+   try { const result=JSON.parse(String(e.stdout||'')); if(result.message) detail=result.message; } catch(_) {}
+   await status('blocked',release.version,detail);return;
+  }
+  if(windows.status==='waiting') {await status('available',release.version,'Aggiornamento Windows in attesa della fine del lavoro.');return}
+  if(windows.status==='blocked') {await status('blocked',release.version,'Aggiornamento Windows ripristinato; serve una nuova release.');return}
+  if(!['disabled','idle','installed'].includes(windows.status)) {await status('blocked',release.version,'Stato aggiornamento Windows inatteso.');return}
+  if(Number.isSafeInteger(release.requiresWindows) && (windows.status==='disabled'||!Number.isSafeInteger(windows.installed)||windows.installed<release.requiresWindows)) {
+   await status('available',release.version,'In attesa della versione Windows richiesta.');return;
+  }
+ }
+ if(cfg.group==='production'&&cfg.auto!==true&&Number.isSafeInteger(release.requiresWindows)) {
+  const winState=path.join(cfg.stateDir,'windows-state.json');
+  if(!fs.existsSync(winState)||json(winState).installed<release.requiresWindows) {
+   await status('available',release.version,'In attesa della versione Windows richiesta.');return;
+  }
+ }
+ if(release.approved!==true||release.version<=state.installed){
+  const synced=await syncGithubStatus();
+  await status('idle',0,!synced?'Stato GitHub non sincronizzato; nuovo tentativo al prossimo controllo.':windows.status==='installed'?'Aggiornamento Windows installato.':'Nessuna nuova release approvata.');return
+ }
  if(state.blocked===release.version){await status('blocked',release.version,'Release bloccata; richiede correzione e nuovo numero di release.');return}
  // Fetch commits from existing named candidate branches, never execute repository commands.
  try{
@@ -121,7 +180,8 @@ async function main(){
  try{
   const result=await install(release,cfg,io);
   state.installed=release.version;state.inflight=0;state.blocked=0;save();
-  await status('installed',release.version,'Installata: '+result.map(r=>r.channel+' v'+r.version).join(', ')+'. Ricarica il portale.');
+  const synced=await syncGithubStatus();
+  await status('installed',release.version,'Installata: '+result.map(r=>r.channel+' v'+r.version).join(', ')+(synced?'. Ricarica il portale.':'. Sincronizzazione GitHub in attesa.'));
  }catch(_){
   // Keep the durable in-flight marker until a local operator verifies rollback.
   state.blocked=release.version;save();
