@@ -45,6 +45,13 @@ _SUBTITLE = re.compile(
     r'\b(?:add|show|display|overlay|write|render|place|include|animate)\b[^\n.!?;]{0,80}\b(?:subtitles?|captions?)\b|'
     r'\b(?:subtitles?|captions?)\b[^\n.!?;]{0,80}\b(?:appears?|displays?|reads?|shown|visible|overlay)\b', re.I)
 _QUOTED = re.compile(r'"([^"\n]+)"|“([^”\n]+)”|«([^»\n]+)»')
+_AUDIO_TERMS = r'(?:narration|voice[- ]?over|subtitles?|captions?)'
+_AUDIO_LIST = _AUDIO_TERMS + r'(?:\s*(?:,|and|or|/)\s*(?:the\s+)?' + _AUDIO_TERMS + r')*'
+_EDITOR_NOTES = (
+    re.compile(r'\b(?:please\s+)?leave\s+(?:the\s+)?'+_AUDIO_LIST+r'\s+(?:to|for)\s+(?:the\s+)?(?:video\s+)?editor\s*\.', re.I),
+    re.compile(r'\b(?:the\s+)?editor\s+(?:will\s+|can\s+|should\s+)?(?:add|adds|handle|handles|insert|inserts)\s+(?:the\s+)?'+_AUDIO_LIST+r'\s+(?:later|afterwards|during editing|in post[- ]production)\s*\.', re.I),
+    re.compile(r'\b(?:the\s+)?'+_AUDIO_LIST+r'\s+(?:will be|are|is)\s+(?:added|handled|inserted)\s+(?:(?:later|afterwards)\s+)?(?:by\s+(?:the\s+)?editor|during editing|in post[- ]production)\s*\.', re.I),
+)
 
 
 def editorial_style_for_render(style):
@@ -63,10 +70,33 @@ def editorial_scene_for_render(scene, explicit_brief=''):
     negative = 'No written text appears on any element.'
     if negative.casefold() not in (explicit_brief or '').casefold():
         scene = scene.replace(negative, 'Keep the surfaces clean and uncluttered.')
-    echoed = 'Leave narration and subtitles to the editor.'
-    if echoed.casefold() not in (explicit_brief or '').casefold():
-        scene = scene.replace(echoed, '')
-    return scene
+    # Remove only recognizable post-production notes, preserving quoted text
+    # and any identical wording explicitly supplied by the editor.
+    parts=re.split(r'("[^"\n]*"|“[^”\n]*”|«[^»\n]*»)',scene)
+    for index in range(0,len(parts),2):
+        for pattern in _EDITOR_NOTES:
+            parts[index]=pattern.sub(lambda m: m.group(0) if m.group(0).casefold() in (explicit_brief or '').casefold() else '',parts[index])
+    return ''.join(parts)
+
+
+def combine_usage(usages):
+    """Sum measured attempts; never turn missing provider usage into zero."""
+    if len(usages)==1:
+        return usages[0]
+    def total(*keys):
+        values=[]
+        for item in usages:
+            value=item
+            for key in keys:
+                value=value.get(key) if isinstance(value,dict) else None
+            if not isinstance(value,(int,float)) or isinstance(value,bool): return None
+            values.append(value)
+        return sum(values)
+    return {'input_tokens':total('input_tokens'),
+            'input_tokens_details':{'cached_tokens':total('input_tokens_details','cached_tokens')},
+            'output_tokens':total('output_tokens'),
+            'output_tokens_details':{'reasoning_tokens':total('output_tokens_details','reasoning_tokens')},
+            'total_tokens':total('total_tokens')}
 
 
 def _words(text):
@@ -87,11 +117,25 @@ def _negated_at(text, start):
     return all(word in allowed for word in re.findall(r'\w+', match.group(1).casefold()))
 
 
+def _explicit_visible_quote(prompt, match, allowed):
+    for quote in _QUOTED.finditer(prompt):
+        if not (quote.start() < match.start() and match.end() <= quote.end()):
+            continue
+        words=_words(next(part for part in quote.groups() if part is not None))
+        if not words or not re.search(r'(?<!\w)'+re.escape(words)+r'(?!\w)',allowed):
+            return False
+        before=prompt[max(0,quote.start()-140):quote.start()]
+        return bool(re.search(r'\b(?:sign|poster|label|board|card|banner|voucher|screen|book|map|carton|box)\b[^.!?;\n]{0,80}\b(?:reads?|says?|shows?|displays?|labelled|labeled|printed|written|text|lettering)\b[^.!?;\n]{0,30}$',before,re.I))
+    return False
+
+
 def validate_editorial_relay(prompt, cues, explicit_brief=''):
     """Stop clear SRT-to-speech or SRT-to-caption leaks before rendering."""
     allowed = _words(explicit_brief or '')
     for pattern in (_SPEECH, _SUBTITLE):
         for match in pattern.finditer(prompt):
+            if _explicit_visible_quote(prompt,match,allowed):
+                continue
             if pattern is _SPEECH and match.group().casefold() in ('say', 'says', 'said', 'saying'):
                 # "A sign says ..." is lettering, not speech, when the brief explicitly supplies it.
                 before = prompt[max(0, match.start()-80):match.start()]

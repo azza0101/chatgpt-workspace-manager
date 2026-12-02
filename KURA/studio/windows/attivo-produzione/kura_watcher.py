@@ -171,6 +171,8 @@ def _run_prompt(brief, env):
             error.saved_usage=data.get('usage')
             error.saved_latency=data.get('seconds')
             error.saved_model=data.get('model')
+            error.retryable_planning=(error.gpt_calls==1 and isinstance(data.get('response'),dict) and
+                'Risposta salvata, ma prompt Relay da correggere.' in result.stdout)
         raise error
     data=json.loads(path.read_text(encoding='utf-8'))
     return data['response']['prompt'], data.get('usage'), data.get('seconds'), data.get('model')
@@ -287,16 +289,58 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
                     planning_brief += ('\nFORMATO DI CONSEGNA: una sola scena Relay GLOBAL/EVENT. '
                         'Descrivi soggetti, ambiente, azioni, suono e tempi. Lo stile visivo fisso '
                         'viene aggiunto dal programma: ometti il blocco GLOBAL KURA STYLE & RULES.')
-                prompt, usage, latency, model=run_prompt(planning_brief, selected)
-                prompt=selected_planner.editorial_scene_for_render(prompt,editorial_brief or scene_brief or '')
-            else:
-                prompt, usage, latency, model=run_prompt(planning_brief)
-                prompt=selected_planner.editorial_scene_for_render(prompt,editorial_brief or scene_brief or '')
+            attempts=[]
+            retry_feedback=('\nCORREZIONE TECNICA: ricrea la stessa scena dalle indicazioni originali '
+                'con sole azioni visibili e suoni ambientali. Rispetta esattamente la durata richiesta '
+                'e il formato GLOBAL/EVENT nel campo JSON prompt.')
+            for attempt in range(2):
+                try:
+                    result=run_prompt(planning_brief, selected) if selected else run_prompt(planning_brief)
+                except Exception as error:
+                    if attempt==0 and getattr(error,'retryable_planning',False) and getattr(error,'gpt_calls',None)==1:
+                        attempts.append(('',getattr(error,'saved_usage',None),getattr(error,'saved_latency',None),getattr(error,'saved_model',None)))
+                        calls=1; usage=attempts[0][1]; latency=attempts[0][2]; model=attempts[0][3]
+                        record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='planning',model=model)
+                        planning_brief += retry_feedback
+                        continue
+                    if attempts:
+                        additional=getattr(error,'gpt_calls',None)
+                        error.gpt_calls=len(attempts)+additional if isinstance(additional,int) else None
+                        parts=[entry[1] for entry in attempts]
+                        if additional!=0: parts.append(getattr(error,'saved_usage',None))
+                        error.saved_usage=selected_planner.combine_usage(parts)
+                        times=[entry[2] for entry in attempts]
+                        if additional!=0: times.append(getattr(error,'saved_latency',None))
+                        error.saved_latency=sum(times) if all(isinstance(t,(int,float)) for t in times) else None
+                        models=[entry[3] for entry in attempts]
+                        if additional!=0: models.append(getattr(error,'saved_model',None))
+                        error.saved_model=models[0] if models and models[0] and all(x==models[0] for x in models) else None
+                    raise
+                attempts.append(result)
+                prompt=selected_planner.editorial_scene_for_render(result[0],editorial_brief or scene_brief or '')
+                calls=len(attempts)
+                usage=selected_planner.combine_usage([entry[1] for entry in attempts])
+                times=[entry[2] for entry in attempts]
+                latency=sum(times) if all(isinstance(t,(int,float)) for t in times) else None
+                models=[entry[3] for entry in attempts]
+                model=models[0] if models[0] and all(x==models[0] for x in models) else None
+                record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='planning',model=model)
+                try:
+                    selected_planner.validate_editorial_relay(prompt,editorial_cues,editorial_brief or scene_brief or '')
+                    if selected:
+                        parsed_duration=sets.validate_relay_scene(prompt,validate_relay)
+                        if requested_duration is not None and abs(parsed_duration-float(requested_duration))>0.05:
+                            raise sets.InstructionError('ISTRUZIONI_RELAY: la durata del prompt generato non coincide con quella richiesta. Nessun render avviato.')
+                except sets.InstructionError as error:
+                    if attempt or not str(error).startswith(('ISTRUZIONI_SRT','ISTRUZIONI_RELAY')):
+                        raise
+                    planning_brief += retry_feedback
+                    continue
+                break
+            if not selected:
                 from kura_stile_fisso import apply_style, STYLE_FILE
                 style=selected_planner.editorial_style_for_render(STYLE_FILE.read_text(encoding='utf-8'))
                 prompt=apply_style(prompt,style=style)
-            calls=1
-            record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='planning',model=model)
         selected_planner.validate_editorial_relay(prompt,editorial_cues,editorial_brief or scene_brief or '')
         selected_duration=None
         if selected:

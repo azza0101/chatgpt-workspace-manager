@@ -11,6 +11,32 @@ CUES = [{'start_ms': 0, 'end_ms': 1000, 'text': '10 giorni in una'},
 
 
 class EditorialSrtTest(unittest.TestCase):
+    def test_editorial_note_variants_are_removed_without_losing_action(self):
+        notes = ('Leave the narration and the subtitles to the video editor.',
+                 'Narration and subtitles will be added later by the editor.',
+                 'The editor will add subtitles during editing.')
+        for note in notes:
+            with self.subTest(note=note):
+                scene = 'GLOBAL\nGiulia packs medicines. '+note+'\nEVENT 0-3 | She smiles.'
+                clean = selected_planner.editorial_scene_for_render(scene, 'Giulia prepara i farmaci.')
+                self.assertIn('Giulia packs medicines.', clean)
+                self.assertNotIn(note, clean)
+                validate_editorial_relay(clean, [], 'Giulia prepara i farmaci.')
+
+    def test_editorial_wording_in_requested_sign_is_not_stripped(self):
+        note='The editor will add subtitles during editing.'
+        scene='GLOBAL\nA sign reads "'+note+'".\nEVENT 0-3 | Giulia points at it.'
+        self.assertEqual(selected_planner.editorial_scene_for_render(scene,scene),scene)
+        validate_editorial_relay(scene,[],scene)
+
+    def test_usage_keeps_unknown_fields_unknown_across_retries(self):
+        measured={'input_tokens':100,'input_tokens_details':{'cached_tokens':10},'output_tokens':20,
+                  'output_tokens_details':{'reasoning_tokens':5},'total_tokens':120}
+        combined=selected_planner.combine_usage([measured,None])
+        self.assertIsNone(combined['input_tokens'])
+        self.assertIsNone(combined['input_tokens_details']['cached_tokens'])
+        self.assertIsNone(combined['total_tokens'])
+
     def test_editor_instruction_echo_does_not_block_or_reach_render(self):
         scene = 'GLOBAL\nGiulia packs medicines. Leave narration and subtitles to the editor.\nEVENT 0-3 | She smiles.'
         clean = selected_planner.editorial_scene_for_render(scene, 'Giulia prepara i farmaci.')

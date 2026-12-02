@@ -290,6 +290,88 @@ def post(url,**kwargs):
         self.assertEqual(self.db.execute('SELECT state FROM sheet_requests WHERE request_id=?',(rid,)).fetchone()[0],'needs_review')
         self.assertIn('ISTRUZIONI_SRT',self.db.execute('SELECT error FROM jobs WHERE tab_id=?',('sheet:'+rid,)).fetchone()[0])
 
+    def test_unsafe_planner_output_is_retried_once_and_usage_is_aggregated(self):
+        chosen=revision(1)
+        rid,_=self.request('creative',chosen,Brief='Giulia cammina.',SRT=CUES)
+        self.worker.parse_srt=lambda text: ([{'start_ms':0,'end_ms':5000,'text':'Arrivo alla spiaggia'}]
+                                           if '00:00:00,000' in text else [])
+        bad='GLOBAL\nAdd voiceover narration.\nEVENT 0-5 | Giulia walks.'
+        first={'input_tokens':100,'input_tokens_details':{'cached_tokens':10},'output_tokens':20,
+               'output_tokens_details':{'reasoning_tokens':5},'total_tokens':120}
+        second={'input_tokens':110,'input_tokens_details':{'cached_tokens':20},'output_tokens':30,
+                'output_tokens_details':{'reasoning_tokens':7},'total_tokens':140}
+        with mock.patch.object(self.worker,'run_prompt',side_effect=[(bad,first,1.5,'fixture'),(SCENE,second,2.0,'fixture')]) as run:
+            with self.assertRaises(AtRenderBoundary): self.run_request(rid)
+        self.assertEqual(run.call_count,2)
+        self.assertEqual(len(self.packets),1)
+        entries=[x.kwargs for x in self.worker.record_usage.call_args_list if x.kwargs.get('calls')==2]
+        self.assertTrue(entries)
+        usage=entries[-1]['usage']
+        self.assertEqual((usage['input_tokens'],usage['input_tokens_details']['cached_tokens'],usage['output_tokens'],usage['output_tokens_details']['reasoning_tokens'],usage['total_tokens']),
+                         (210,30,50,12,260))
+        self.assertEqual(entries[-1]['latency'],3.5)
+
+    def test_completed_but_malformed_planner_response_is_retried(self):
+        chosen=revision(1)
+        rid,_=self.request('creative',chosen,Brief='Giulia cammina.')
+        err=RuntimeError('Risposta salvata, ma prompt Relay da correggere.')
+        err.gpt_calls=1; err.saved_usage={'input_tokens':20,'output_tokens':10,'total_tokens':30}
+        err.saved_latency=1.0; err.saved_model='fixture'; err.retryable_planning=True
+        second={'input_tokens':30,'output_tokens':12,'total_tokens':42}
+        with mock.patch.object(self.worker,'run_prompt',side_effect=[err,(SCENE,second,2.0,'fixture')]) as run:
+            with self.assertRaises(AtRenderBoundary): self.run_request(rid)
+        self.assertEqual(run.call_count,2)
+        self.assertEqual(len(self.packets),1)
+        entries=[x.kwargs for x in self.worker.record_usage.call_args_list if x.kwargs.get('calls')==2]
+        self.assertEqual(entries[-1]['usage']['total_tokens'],72)
+        self.assertEqual(entries[-1]['latency'],3.0)
+
+    def test_incorrect_duration_gets_one_corrected_attempt_before_render(self):
+        chosen=revision(1); rid,_=self.request('creative',chosen,Brief='Giulia cammina.',**{'Durata (s)':'15'})
+        corrected='GLOBAL\nGiulia walks.\nEVENT 0-15 | She walks.'
+        with mock.patch.object(self.worker,'run_prompt',side_effect=[(SCENE,None,None,'fixture'),(corrected,None,None,'fixture')]) as run:
+            with self.assertRaises(AtRenderBoundary): self.run_request(rid)
+        self.assertEqual(run.call_count,2)
+        self.assertEqual(len(self.packets),1)
+        self.assertEqual(self.packets[0]['duration_seconds'],15)
+
+    def test_only_saved_completed_invalid_response_is_retryable(self):
+        script=self.folder/'kura_prompt.py'
+        script.write_text('''
+import json,sys
+from pathlib import Path
+sys.stderr.write('GPT_REQUEST_ATTEMPTED')
+(Path(__file__).parent/'prova_vulcano_prompt.json').write_text(json.dumps({'response':{'wrong':'shape'},'usage':{'total_tokens':11},'model':'fixture','seconds':1.0}))
+print('Risposta salvata, ma prompt Relay da correggere.')
+raise SystemExit(1)
+''',encoding='utf-8')
+        with self.assertRaises(RuntimeError) as caught: self.worker._run_prompt('brief',None)
+        self.assertTrue(caught.exception.retryable_planning)
+        self.assertEqual(caught.exception.gpt_calls,1)
+
+    def test_failed_second_attempt_counts_calls_and_unknown_usage(self):
+        chosen=revision(1); rid,_=self.request('creative',chosen,Brief='Giulia cammina.')
+        first={'input_tokens':100,'output_tokens':20,'total_tokens':120}
+        bad='GLOBAL\nAdd voiceover narration.\nEVENT 0-5 | Giulia walks.'
+        err=RuntimeError('Errore di rete'); err.gpt_calls=1
+        err.saved_usage=None; err.saved_latency=None; err.saved_model=None
+        with mock.patch.object(self.worker,'run_prompt',side_effect=[(bad,first,1.0,'fixture'),err]) as run:
+            self.run_request(rid)
+        self.assertEqual(run.call_count,2)
+        self.assertEqual(self.packets,[])
+        entries=[x.kwargs for x in self.worker.record_usage.call_args_list if x.kwargs.get('calls')==2]
+        self.assertIsNone(entries[-1]['usage']['total_tokens'])
+        self.assertIsNone(entries[-1]['latency'])
+
+    def test_uncertain_network_failure_is_not_retried(self):
+        chosen=revision(1); rid,_=self.request('creative',chosen,Brief='Giulia cammina.')
+        err=RuntimeError('Risposta di rete incerta'); err.gpt_calls=1
+        err.saved_usage=None; err.saved_latency=None; err.saved_model=None
+        with mock.patch.object(self.worker,'run_prompt',side_effect=err) as run:
+            self.run_request(rid)
+        self.assertEqual(run.call_count,1)
+        self.assertEqual(self.packets,[])
+
     def test_srt_parametric_revision_preserves_prompt_without_another_planner_call(self):
         chosen=revision(1)
         self.worker.parse_srt=lambda text: ([{'start_ms':0,'end_ms':5000,'text':'Arrivo alla spiaggia'}]
