@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test');const assert=require('node:assert/strict');
-const {publishGithubStatus}=require('./github-status.cjs');
+const {publishGithubStatus,collectConfirmedChannels}=require('./github-status.cjs');
 test('writes a separate status commit without changing source branches',()=>{
  const calls=[];
  const git=(args,input)=>{
@@ -25,4 +25,14 @@ test('does not create commits when the status is unchanged',()=>{
  };
  assert.equal(publishGithubStatus(git,status),false);
  assert(!calls.some(x=>x[0]==='push'));
+});
+test('a stale Google read never downgrades the published status',async()=>{
+ const checks=[];
+ const io={deployment:async()=>({versionNumber:21}),confirmDeployment:async(t,v)=>checks.push(v),
+  content:async(_,v)=>v===undefined?[{name:'head'}]:[{name:'v'+v}],
+  hash:s=>'hash:'+s};
+ const channels=await collectConfirmedChannels([{channel:'kiwi'}],io,{kiwi:23},
+  files=>'fingerprint:'+files[0].name);
+ assert.deepEqual(checks,[23]);assert.equal(channels.kiwi.version,23);
+ assert.equal(channels.kiwi.files[0].name,'v23');
 });

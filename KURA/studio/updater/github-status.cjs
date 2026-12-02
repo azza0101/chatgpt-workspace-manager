@@ -21,4 +21,17 @@ function publishGithubStatus(git,status) {
  git(['push','origin',commit+':'+branch]);
  return true;
 }
-module.exports={publishGithubStatus};
+async function collectConfirmedChannels(targets,io,known,fingerprint) {
+ const channels={};
+ for(const t of targets) {
+  const dep=await io.deployment(t);
+  const version=Math.max(dep.versionNumber,Number(known?.[t.channel]||0));
+  if(!Number.isSafeInteger(version)||version<1) throw Error('Versione pubblicata non valida');
+  await io.confirmDeployment(t,version);
+  const [head,base]=await Promise.all([io.content(t),io.content(t,version)]);
+  channels[t.channel]={version,headHash:fingerprint(head),
+   files:base.map(f=>({name:f.name,type:f.type,sha256:io.hash(f.source)}))};
+ }
+ return channels;
+}
+module.exports={publishGithubStatus,collectConfirmedChannels};

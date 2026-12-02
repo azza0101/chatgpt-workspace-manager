@@ -8,7 +8,7 @@ const {execFileSync}=require('node:child_process');
 const {OAuth2Client}=require('google-auth-library');
 const {clean,fingerprint,plan,install}=require('./deploy-core.cjs');
 const {waitForConfirmedDeployment}=require('./deployment-confirm.cjs');
-const {publishGithubStatus}=require('./github-status.cjs');
+const {publishGithubStatus,collectConfirmedChannels}=require('./github-status.cjs');
 const headers=['installata','disponibile','stato','controllo_ms','nota','richiesta','automatico','url_owner','url_kiwi','url_lab'];
 const hash=s=>crypto.createHash('sha256').update(s,'utf8').digest('hex');
 const check=(v,m)=>{if(!v)throw Error(m)};
@@ -83,16 +83,13 @@ async function main(){
  const syncGithubStatus=async()=>{
   if(cfg.group!=='production'||cfg.auto!==true) return true;
   try {
-   const channels={};
-   for(const t of cfg.targets) {
-    const dep=await io.deployment(t), head=await io.content(t), base=await io.content(t,dep.versionNumber);
-    channels[t.channel]={version:dep.versionNumber,headHash:fingerprint(head,hash),
-     files:base.map(f=>({name:f.name,type:f.type,sha256:hash(f.source)}))};
-   }
+   const channels=await collectConfirmedChannels(cfg.targets,io,state.deployments,files=>fingerprint(files,hash));
    const py=path.join(process.env.LOCALAPPDATA,'RamblaAIStudio','venv','Scripts','python.exe');
    const windows=JSON.parse(execFileSync(py,[path.join(__dirname,'windows_update.py'),configPath,'status'],
     {encoding:'utf8',timeout:30000,windowsHide:true}));
    publishGithubStatus(gitInput,{schema:1,group:'production',channels,windows});
+   state.deployments=Object.fromEntries(Object.entries(channels).map(([channel,value])=>[channel,value.version]));
+   save();
    return true;
   } catch(_) {return false;}
  };
@@ -179,7 +176,8 @@ async function main(){
  await status('installing',release.version,'Installazione della release approvata.');
  try{
   const result=await install(release,cfg,io);
-  state.installed=release.version;state.inflight=0;state.blocked=0;save();
+  state.installed=release.version;state.inflight=0;state.blocked=0;
+  state.deployments=Object.fromEntries(result.map(item=>[item.channel,item.version]));save();
   const synced=await syncGithubStatus();
   await status('installed',release.version,'Installata: '+result.map(r=>r.channel+' v'+r.version).join(', ')+(synced?'. Ricarica il portale.':'. Sincronizzazione GitHub in attesa.'));
  }catch(_){
