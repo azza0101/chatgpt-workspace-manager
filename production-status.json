@@ -88,10 +88,10 @@
   "windows": {
     "files": {
       "engine": {
-        "server.py": "feffc36d1aeb3c02abeb21581c02775fc79a5db3888fb03219ebed09c26f8e2e",
-        "updater.py": "ae412ff060101962093b83bf015147b474992e3fa3c43f8f9a2f76111b3968e5",
-        "web/index.html": "315d50bbf27890c69139823a7c50a21ac0c21dc73a6e6c2af33657cc8f0160ab",
-        "workflow_api.json": "f9fe2f2562ba9dfebca1853d3a9db6822c199680d5ce52bc058fb7e2c7c8b5a5"
+        "server.py": "85709961d3806e4d7693d308b7c7b01782f8b8a302be6016dee97bfcf1cad700",
+        "updater.py": "b6ab88035acecee7a5bc3ba59f4f89335b72520f11737a566bf7ab0b22f82138",
+        "web/index.html": "f052319ea3d0f56978c1a236b20d4a585f9ece2b4045f0f74e89d34658f9ebe9",
+        "workflow_api.json": "111d600c0544fa2f3e1fa5f6e66a96a013ec313c18d7f349349bfddc1513a0cb"
       },
       "updater": {
         "deploy-core.cjs": "70613c4e5b66ecd3060c537b1d2a7dc908a54cc512d1f43a9aa90e2e9b976c6d",
@@ -132,6 +132,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 4
+    "installed": 5
   }
 }
