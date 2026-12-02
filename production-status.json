@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "group": "production",
+  "channels": {
+    "owner": {
+      "version": 20,
+      "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
+      "files": [
+        {
+          "name": "Aggiornamenti",
+          "type": "SERVER_JS",
+          "sha256": "b974b6a7d5fb924165e534ae38a1ec73be262f057b20196e750a4a6be037c602"
+        },
+        {
+          "name": "Code",
+          "type": "SERVER_JS",
+          "sha256": "565ea528f0aa3935c085ef2ef41149b3529bb5f1c585e69af87c39fb20d56e69"
+        },
+        {
+          "name": "Istruzioni",
+          "type": "SERVER_JS",
+          "sha256": "8152a0fa6cc228dbcad517b0ed5b5efa5bd0d0aa0ebae8c188e4120cd17d000f"
+        },
+        {
+          "name": "IstruzioniOriginali",
+          "type": "SERVER_JS",
+          "sha256": "6c9a2a0f1007398a341e29684f82d274dd90fe991c88c5eb40ab97192d1a7f9b"
+        },
+        {
+          "name": "Marca",
+          "type": "HTML",
+          "sha256": "08646e24c9860797c96aadbeb941ce84c8688d2cc5b12acaab96fcd44d4b4d69"
+        },
+        {
+          "name": "Studio",
+          "type": "HTML",
+          "sha256": "acf0417e47067d80ede3db4183dcdccc899a4c35b63da23ef43ed57dd221f11b"
+        },
+        {
+          "name": "appsscript",
+          "type": "JSON",
+          "sha256": "2dabfbe08476342dea7acf640c44e0c046ef6b7b20d3dfa139223309d77a281a"
+        }
+      ]
+    },
+    "kiwi": {
+      "version": 21,
+      "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
+      "files": [
+        {
+          "name": "Aggiornamenti",
+          "type": "SERVER_JS",
+          "sha256": "8e55aeba7c9b91ecd5d8dfb1f2940c69b5893c4690d809013dbaf581f301e779"
+        },
+        {
+          "name": "Code",
+          "type": "SERVER_JS",
+          "sha256": "565ea528f0aa3935c085ef2ef41149b3529bb5f1c585e69af87c39fb20d56e69"
+        },
+        {
+          "name": "Istruzioni",
+          "type": "SERVER_JS",
+          "sha256": "8152a0fa6cc228dbcad517b0ed5b5efa5bd0d0aa0ebae8c188e4120cd17d000f"
+        },
+        {
+          "name": "IstruzioniOriginali",
+          "type": "SERVER_JS",
+          "sha256": "6c9a2a0f1007398a341e29684f82d274dd90fe991c88c5eb40ab97192d1a7f9b"
+        },
+        {
+          "name": "Marca",
+          "type": "HTML",
+          "sha256": "08646e24c9860797c96aadbeb941ce84c8688d2cc5b12acaab96fcd44d4b4d69"
+        },
+        {
+          "name": "Studio",
+          "type": "HTML",
+          "sha256": "acf0417e47067d80ede3db4183dcdccc899a4c35b63da23ef43ed57dd221f11b"
+        },
+        {
+          "name": "appsscript",
+          "type": "JSON",
+          "sha256": "2dabfbe08476342dea7acf640c44e0c046ef6b7b20d3dfa139223309d77a281a"
+        }
+      ]
+    }
+  },
+  "windows": {
+    "files": {
+      "updater": {
+        "deploy-core.cjs": "70613c4e5b66ecd3060c537b1d2a7dc908a54cc512d1f43a9aa90e2e9b976c6d",
+        "deployment-confirm.cjs": "3fa61b97cfbe9e0839d236fccd389e8fef170e84b1667e6cf1328641508bcbf5",
+        "github-status.cjs": "bbc21bdc4b95d2ff2678bc7453c370036d6a3d17a418a4d16977e15ce1031458",
+        "updater.cjs": "dca47f2ab95771d297039665638a9cd86cd45d0d50d8f745a3238379a103612e",
+        "windows_release.py": "189b13c75935770eac585a44829367c1ba29793cd2f7c8cd548191054971a032",
+        "windows_update.py": "01e2907deba99bffca0a0894583d0188bdd5ddcee7ae1f7493106d574b9260a5"
+      },
+      "watcher": {
+        "chatgpt_models.py": "ca9f5be87a255cbc3ff4fd1844139c3e883716139851127ce7d8d2af348aa85c",
+        "conversation_flow.py": "b888750178e26e224ce76d99aa4a6951317d387b87e7e258ebab4fb27a5783bf",
+        "delivery.py": "4e49ed4acd93a1a48589c902bd71fa0baea4ef585b411616a48c9eae5ace0e94",
+        "execution_receipts.py": "3e03864f7b6d40cf80fa4e61431cfe11ca03e4863065c882623eef3559dd068c",
+        "google_queue.py": "555b8629d1623a8844a353ccf92b982bc505bcdd4dc95c5a9ce832ba29ddf320",
+        "gui_protocol.py": "417fe5226052f340d311cd0b6b82fe685addf3a0c02c0e78816837ac5d157327",
+        "kura_comfy_status.py": "96011f2eaa70a2370e519ca804dfaf49580c6ad06822a7d9d4ffe8e897a3a82a",
+        "kura_names.py": "21a4896888b59c96fba3836c993d2dad25e0d5cda2294c3a47abf72f17e345f8",
+        "kura_prompt.py": "65d93df63d222e9b8140c2dd5a406fda3986dcf23a9d1c250c7f4abb91af6822",
+        "kura_render_stop.py": "f44b4615aae48b6c76553d516425b4657552f6cca580f4469bc8707ae094d891",
+        "kura_stile_fisso.py": "4b85d3a57678e83382a374317a11eb427581369c04fe6320bde0b2f7f23326f0",
+        "kura_watcher.py": "55579451808f71f5ec3cb7d85c070b7eb4768c456a840e9cf7d202551476c068",
+        "parametrics.py": "656f5ad59a6e9857b916f2849341d11f51c3288b64eb98593b8d61f34f06aa70",
+        "queue_store.py": "89c97772b5c63c8fe39e72dd80a4b48184e8d7df523a208424ffc713fea4683c",
+        "render_once.py": "752eb83eb5b186cce33e670f1c947fb4e7b65a17bd4581bb66f0876480f4ba07",
+        "revision_parser.py": "a62ce399f65101ce4219c5ecda3657b298a945a5cfa4225de8c157469353306e",
+        "revision_store.py": "281f6c54f26ca9baf7a918626a9ead5d6f205bf92e84dd4a2cf78e09240d6c78",
+        "sheets_bridge.py": "acb96257faa482a3e5f74ff12fc967d5aec8335ea8c6e4931d5d77a5bec23e6e",
+        "sheets_queue.py": "ee0f53f6b6bc6c0f66cb7a723131b6cbde891436e77a172f5e6011738f10f1bc",
+        "srt_tools.py": "83e7576c241d48a95590ebd22a10ab7876f45091442aa393b486d00110d9983c",
+        "stile_kura_05.txt": "890f5d001d063b5ac68da1ac2050d07f2ee41d93ea700ad27ee0845248ec45a9",
+        "stop_integration.py": "601df839d06245ab4a396217035bc8a5cbf909291e3b3b29aba665302ec5c7bf",
+        "stop_stack_guard.py": "b21ae3ce10d305e8752049b95bbd5f64394d0ae8e37503ca2217e0a05e37c805",
+        "studio_form.py": "203804f3d001cd15ec0b51ad1ca0018005ce34f83aa08cbada6c933a4c23fd1c",
+        "tab_queue.py": "f80070920408d43a85a67fc7c86096ebd5be2bc44022c92d68224eece6b05208",
+        "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
+      }
+    },
+    "installed": 1
+  }
+}
