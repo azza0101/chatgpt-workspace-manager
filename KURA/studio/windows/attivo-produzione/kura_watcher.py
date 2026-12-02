@@ -219,6 +219,9 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
         if gui and gui['action']=='modify' and not prior:
             raise RuntimeError('Non c\'è un video precedente da modificare')
         changes={k:v for k,v in (gui or {}).items() if k!='action'}
+        requested_duration=changes.get('duration_seconds')
+        if requested_duration is None and prior and isinstance(prior.get('config'),dict):
+            requested_duration=prior['config'].get('duration_seconds')
         if param is not None:
             param.update(changes)
             kind='parametric'
@@ -273,6 +276,10 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
         else:
             calls=None
             record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=None,usage=None,latency=None,outcome='planning')
+            if requested_duration is not None:
+                seconds=format(float(requested_duration),'.3f').rstrip('0').rstrip('.')
+                planning_brief+=('\nDURATA OBBLIGATORIA DEL VIDEO: '+seconds+' secondi. '
+                    'Fai iniziare gli EVENT a 0 e terminare l’ultimo EVENT esattamente a '+seconds+' secondi.')
             if selected:
                 if selected.style.strip():
                     planning_brief += ('\nFORMATO DI CONSEGNA: una sola scena Relay GLOBAL/EVENT. '
@@ -290,6 +297,8 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
             if selected.mode == 'creative' and not (cached and cached[0]):
                 scene_prompt=prompt
                 prompt,selected_duration=sets.compose_scene(selected,scene_prompt,validate_relay)
+                if requested_duration is not None and abs(selected_duration-float(requested_duration))>0.05:
+                    raise sets.InstructionError('ISTRUZIONI_RELAY: la durata del prompt generato non coincide con quella richiesta. Nessun render avviato.')
             else:
                 scene_prompt=(ready_prompt if selected.mode=='provided' else
                               prior.get('scene_prompt') if prior and selected.mode=='inherited' else None)

@@ -62,7 +62,7 @@ class RealPreparerOffline(unittest.TestCase):
         chosen='Selected V1\n🌊 testo esatto'
         calls,receipt,result=self.run_preparer(chosen)
         self.assertEqual(len(calls),1)
-        self.assertEqual(calls[0]['instructions'],chosen)
+        self.assertTrue(calls[0]['instructions'].startswith(chosen))
         self.assertEqual(calls[0]['model'],'gpt-5.6-luna')
         self.assertEqual(calls[0]['reasoning'],{'effort':'low'})
         self.assertTrue(receipt)
@@ -73,5 +73,14 @@ class RealPreparerOffline(unittest.TestCase):
         self.assertEqual(len(calls),1)
         self.assertIn('Create one English ComfyUI Prompt Relay',calls[0]['instructions'])
         self.assertFalse(receipt)
+
+    def test_selected_instructions_also_require_the_actual_prompt_json_contract(self):
+        chosen='Regole creative originali: conserva la scena.'
+        calls,receipt,_=self.run_preparer(chosen)
+        self.assertTrue(calls[0]['instructions'].startswith(chosen))
+        self.assertIn('"prompt"',calls[0]['instructions'])
+        self.assertIn('GLOBAL',calls[0]['instructions'])
+        self.assertIn('EVENT',calls[0]['instructions'])
+        self.assertTrue(receipt)
 
 if __name__=='__main__': unittest.main()

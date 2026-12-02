@@ -158,7 +158,7 @@ class OfflineInstructions(unittest.TestCase):
         with self.assertRaises(AtRenderBoundary): self.run_request(rid)
         sent=self.sent()
         self.assertEqual(len(sent),1)
-        self.assertEqual(sent[0]['instructions'],a[0]['creativeText'])
+        self.assertTrue(sent[0]['instructions'].startswith(a[0]['creativeText']))
         self.assertIn(CUES,sent[0]['input'])
         self.assertNotIn(a[0]['styleText'],sent[0]['input'])
         self.assertEqual(self.packets[0]['prompt'],SCENE.replace('\nEVENT','\n\n'+a[0]['styleText']+'\n\nEVENT'))
@@ -169,7 +169,7 @@ class OfflineInstructions(unittest.TestCase):
         self.simulate_completed_parent(rid)
         child,_=self.request('creative',b,parent=rid)
         with self.assertRaises(AtRenderBoundary): self.run_request(child)
-        self.assertEqual(self.sent()[-1]['instructions'],b[0]['creativeText'])
+        self.assertTrue(self.sent()[-1]['instructions'].startswith(b[0]['creativeText']))
         self.assertIn(CUES,self.sent()[-1]['input'])
         self.assertIn(SCENE,self.sent()[-1]['input'])
         self.assertNotIn(a[0]['styleText'],self.packets[-1]['prompt'])
@@ -250,11 +250,30 @@ def post(url,**kwargs):
         with self.assertRaises(AtRenderBoundary): self.run_request(rid)
         sent=self.sent()
         self.assertEqual(len(sent),1)
-        self.assertEqual(sent[0]['instructions'],chosen[0]['creativeText'])
+        self.assertTrue(sent[0]['instructions'].startswith(chosen[0]['creativeText']))
         self.assertEqual(sent[0]['model'],'gpt-5.6-luna')
         self.assertEqual(sent[0]['reasoning'],{'effort':'low'})
         self.assertIn(CUES,sent[0]['input'][0]['content'])
         self.assertEqual(self.packets[0]['prompt'],SCENE.replace('\nEVENT','\n\n'+chosen[0]['styleText']+'\n\nEVENT'))
+
+    def test_duration_from_gui_reaches_creative_planner_and_render(self):
+        chosen=revision(1)
+        rid,_=self.request('creative',chosen,Brief='Scena',**{'Durata (s)':'15'})
+        expected='GLOBAL\nA scene lasting 15 seconds.\nEVENT 0-15 | Action.'
+        with mock.patch.object(self.worker,'run_prompt',return_value=(expected,None,None,'fixture')) as planner:
+            with self.assertRaises(AtRenderBoundary): self.run_request(rid)
+        self.assertIn('15',planner.call_args.args[0])
+        self.assertIn('durata',planner.call_args.args[0].lower())
+        self.assertEqual(self.packets[-1]['duration_seconds'],15)
+
+    def test_creative_prompt_with_wrong_duration_does_not_render(self):
+        chosen=revision(1)
+        rid,_=self.request('creative',chosen,Brief='Scena',**{'Durata (s)':'15'})
+        with mock.patch.object(self.worker,'run_prompt',return_value=(SCENE,None,None,'fixture')):
+            try: self.run_request(rid)
+            except AtRenderBoundary: pass
+        self.assertEqual(self.packets,[])
+        self.assertEqual(self.db.execute('SELECT state FROM sheet_requests WHERE request_id=?',(rid,)).fetchone()[0],'needs_review')
 
 
 if __name__=='__main__':

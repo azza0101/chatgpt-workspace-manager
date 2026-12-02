@@ -14,6 +14,13 @@ from pathlib import Path
 from instruction_sets import ERR_PREPARER, InstructionError, digest
 
 CONTRACT_ENV = 'KURA_SELECTED_INSTRUCTIONS_V1'
+RELAY_OUTPUT_CONTRACT = (
+    '\n\nTechnical output contract: return exactly one JSON object with one string field "prompt". '
+    'The value is the complete English Prompt Relay for the scene, beginning with GLOBAL on its own line, '
+    'followed by scene description and timed EVENT start-end | description lines. '
+    'Use the requested video duration in seconds and end the final EVENT at that duration. '
+    'The fixed visual style is applied separately by the program.'
+)
 
 
 def check_preparer(script):
@@ -48,10 +55,12 @@ def send_planning_payload(payload, send):
         not isinstance(inputs, (str, list)) or
         isinstance(inputs,list) and any(isinstance(x,dict) and x.get('role') in ('developer','system') for x in inputs)):
         raise InstructionError(ERR_PREPARER)
-    outgoing = dict(payload, instructions=text)
-    checksum = hashlib.sha256(outgoing['instructions'].encode('utf-8')).hexdigest()
+    checksum = hashlib.sha256(text.encode('utf-8')).hexdigest()
     if checksum != spec['sha256']:
         raise InstructionError(ERR_PREPARER)
+    # Keep the selected text byte-for-byte, and retain the preparer's output
+    # protocol after it. Otherwise a set can accidentally remove the JSON schema.
+    outgoing = dict(payload, instructions=text+RELAY_OUTPUT_CONTRACT)
     # Exclusive creation also stops an unnoticed second send in this selected job.
     try:
         with path.with_suffix('.receipt').open('x', encoding='utf-8') as receipt:
