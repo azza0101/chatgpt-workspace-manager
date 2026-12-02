@@ -44,7 +44,7 @@
       ]
     },
     "kiwi": {
-      "version": 21,
+      "version": 23,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
       "files": [
         {
@@ -55,12 +55,12 @@
         {
           "name": "Code",
           "type": "SERVER_JS",
-          "sha256": "565ea528f0aa3935c085ef2ef41149b3529bb5f1c585e69af87c39fb20d56e69"
+          "sha256": "4203408eb9371058e228e6f5847e785acd6bbe62306e73a824086ef36d2c5acc"
         },
         {
           "name": "Istruzioni",
           "type": "SERVER_JS",
-          "sha256": "8152a0fa6cc228dbcad517b0ed5b5efa5bd0d0aa0ebae8c188e4120cd17d000f"
+          "sha256": "b534a53637e7300b1c1664a4ecc0a24920ec1061e10ffbb082bf755956688420"
         },
         {
           "name": "IstruzioniOriginali",
@@ -75,7 +75,7 @@
         {
           "name": "Studio",
           "type": "HTML",
-          "sha256": "acf0417e47067d80ede3db4183dcdccc899a4c35b63da23ef43ed57dd221f11b"
+          "sha256": "9ea7640665c764bebc96edc792d6e9150d2e93c14cf795a0823963abc75b47a5"
         },
         {
           "name": "appsscript",
@@ -90,8 +90,8 @@
       "updater": {
         "deploy-core.cjs": "70613c4e5b66ecd3060c537b1d2a7dc908a54cc512d1f43a9aa90e2e9b976c6d",
         "deployment-confirm.cjs": "3fa61b97cfbe9e0839d236fccd389e8fef170e84b1667e6cf1328641508bcbf5",
-        "github-status.cjs": "bbc21bdc4b95d2ff2678bc7453c370036d6a3d17a418a4d16977e15ce1031458",
-        "updater.cjs": "dca47f2ab95771d297039665638a9cd86cd45d0d50d8f745a3238379a103612e",
+        "github-status.cjs": "9d4e24e70ecba97ab5b2f96baef25ad23d28d5ab88ace6e795f1268844c47efc",
+        "updater.cjs": "cb308b5c5e069afed170cdecfca7f8d143940e705e591d18e7f4f804b9503452",
         "windows_release.py": "189b13c75935770eac585a44829367c1ba29793cd2f7c8cd548191054971a032",
         "windows_update.py": "01e2907deba99bffca0a0894583d0188bdd5ddcee7ae1f7493106d574b9260a5"
       },
@@ -126,6 +126,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 2
+    "installed": 3
   }
 }
