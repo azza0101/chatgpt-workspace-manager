@@ -48,7 +48,9 @@ test('Archivio locale, duplicazione, scritture concorrenti, snapshot e riavvio',
   tabs.Richieste.rows=[['ID richiesta','Stop render']];
   let app=runtime(tabs);
   app.inizializzaIstruzioni_(); app.inizializzaIstruzioni_();
-  assert.equal(app.listInstructionSets().length,3);
+  assert.equal(app.listInstructionSets().length,6);
+  for (const id of ['2d-paper-flat@1','2d-paper-cutout@1','2d-paper-handmade@1'])
+    assert.ok(app.getInstructionSet(id));
   const original=app.getInstructionSet('omni-originale@1');
   assert.equal(JSON.parse(app.exportInstructionSet(original.revisionId)).sourceFiles.length,6);
   assert(original.creativeText.length>33000);
@@ -68,7 +70,7 @@ test('Archivio locale, duplicazione, scritture concorrenti, snapshot e riavvio',
   assert.equal(JSON.parse(exported).creativeText,opts.creativeText);
   assert.equal(JSON.parse(exported).styleText,opts.styleText);
   assert.equal(crypto.createHash('sha256').update(exported).digest('hex'),selected.sha256);
-  assert.equal(app.listInstructionSets().length,4);
+  assert.equal(app.listInstructionSets().length,7);
   assert.throws(()=>app.kuraSelectionForJob_(tabs.Richieste,{mode:'creative',revisionId:original.revisionId},null,null),/omni/i);
   const inherited=app.kuraSelectionForJob_(tabs.Richieste,{mode:'inherited',revisionId:null},JSON.stringify(selected),true);
   assert.equal(inherited.sha256,selected.sha256);

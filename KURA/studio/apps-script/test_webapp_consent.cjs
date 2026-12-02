@@ -5,9 +5,8 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-test('Richiesta nativa di consenso e controlli per visitatori e chiamate dirette', () => {
+test('Consenso Google e controlli per visitatori e chiamate dirette', () => {
   const source = fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8');
-  const nativePrompt = new Error('Consenso richiesto dal runtime');
   const scopes = ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/userinfo.email'];
   const events = [];
   let status = 'REQUIRED', writable = true, active = 'editor@example.com';
@@ -16,21 +15,17 @@ test('Richiesta nativa di consenso e controlli per visitatori e chiamate dirette
     getRange: () => ({getDisplayValues: () => [['Scena']], canEdit: () => writable})
   };
   function result(content) {
-    return {content, setTitle() {return this;}, addMetaTag() {return this;}};
+    return {content, setTitle() {return this;}, addMetaTag() {return this;},setFaviconUrl(){return this;}};
   }
   const app = vm.createContext({
     console: {warn() {}},
     Utilities: {DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(alg,value)=>[...require('node:crypto').createHash(alg).update(value).digest()]},
     ScriptApp: {
       AuthMode: {FULL: 'FULL'}, AuthorizationStatus: {REQUIRED:'REQUIRED', NOT_REQUIRED:'NOT_REQUIRED'},
-      requireScopes(mode, required) {
+      getAuthorizationInfo(mode,required) {
         assert.equal(mode, 'FULL'); assert.deepEqual(Array.from(required), scopes);
-        events.push('requireScopes');
-        if (status === 'REQUIRED') throw nativePrompt;
-      },
-      getAuthorizationInfo() {
         events.push('consentStatus');
-        return {getAuthorizationStatus: () => status};
+        return {getAuthorizationStatus: () => status,getAuthorizationUrl:()=> 'https://accounts.google.com/consent'};
       }
     },
     Session: {getActiveUser: () => ({getEmail: () => active}), getEffectiveUser: () => ({getEmail: () => 'editor@example.com'})},
@@ -42,8 +37,8 @@ test('Richiesta nativa di consenso e controlli per visitatori e chiamate dirette
   });
   vm.runInContext(source, app);
 
-  assert.throws(() => app.doGet(), error => error === nativePrompt);
-  assert.deepEqual(events, ['requireScopes']);
+  assert.match(app.doGet().content, /CONSENT\/CONSENT/);
+  assert.deepEqual(events, ['consentStatus']);
   const id = '70ba11f6-af10-4036-96f2-b8a4d91a7831';
   const rpcs = [
     () => app.loadStudio(true), () => app.submitStudio({}), () => app.retryStudio(id),
@@ -56,7 +51,7 @@ test('Richiesta nativa di consenso e controlli per visitatori e chiamate dirette
   events.length = 0;
   status = 'NOT_REQUIRED';
   assert.equal(app.doGet().content, 'Studio');
-  assert.deepEqual(events, ['requireScopes','consentStatus','openSheet','template']);
+  assert.deepEqual(events, ['consentStatus','openSheet','template']);
 
   events.length = 0;
   writable = false;

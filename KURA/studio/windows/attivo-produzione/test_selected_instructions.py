@@ -1,0 +1,262 @@
+"""Two offline scenarios across real intake, SQLite, planner subprocess and render-payload assembly."""
+import base64
+import importlib
+import json
+import os
+import shutil
+from pathlib import Path
+import sys
+import tempfile
+import types
+import unittest
+from unittest import mock
+import uuid
+
+import instruction_sets as sets
+import sheets_queue as queue
+
+SCENE = 'GLOBAL\nGiulia sulla spiaggia.\nEVENT 0.00-5.00 | Alza la mano.'
+CUES = '1\n00:00:00,000 --> 00:00:05,000\nArrivo alla spiaggia'
+STUB_PREPARER = """
+import json
+from pathlib import Path
+import sys
+from selected_planner import send_planning_payload
+KURA_PLANNER_CONTRACT = 1
+root = Path(__file__).parent
+def send(payload):
+    with (root / 'outgoing.jsonl').open('a', encoding='utf-8') as stream:
+        stream.write(json.dumps(payload) + '\\n')
+    return {'prompt': %r}
+out = send_planning_payload({'instructions':'vecchie','model':'fixture','input':sys.stdin.read()}, send)
+(root / 'prova_vulcano_prompt.json').write_text(json.dumps({'response':out}), encoding='utf-8')
+""" % SCENE
+
+
+class AtRenderBoundary(BaseException):
+    pass
+
+
+def unpack(value):
+    text, options = value.rsplit('\n[KURA-OPZIONI] ', 1)
+    return text, json.loads(options)
+
+
+def revision(version, fmt='relay', style_only=False):
+    identifier='brief@'+str(version)
+    obj=dict(schema=1,setId='brief',revisionId=identifier,name='Brief '+str(version),version=version,
+             format=fmt,creativeText='Regole '+str(version)+'\n🌊\n', styleText='GLOBAL KURA STYLE & RULES\nStile '+str(version),locked=False)
+    if style_only: obj['creativeText']=''
+    raw=json.dumps(obj,ensure_ascii=False).encode()
+    meta={k:obj[k] for k in ('schema','revisionId','name','version','format')}
+    meta['sha256']=sets.digest(raw)
+    encoded=base64.b64encode(raw).decode()
+    row=[identifier,obj['setId'],version,meta['sha256'],'~'+encoded[:32],'~'+encoded[32:]]
+    return obj,raw,meta,row
+
+
+class OfflineInstructions(unittest.TestCase):
+    def enterContext(self, context):
+        value=context.__enter__()
+        self.addCleanup(context.__exit__,None,None,None)
+        return value
+
+    def setUp(self):
+        self.tmp=self.enterContext(tempfile.TemporaryDirectory())
+        self.folder=Path(self.tmp)
+        source=Path(__file__).parent.resolve()
+        self.enterContext(mock.patch.dict(os.environ,LOCALAPPDATA=self.tmp,PYTHONPATH=str(source)))
+        # Existing Windows-only modules are replaced at their documented entry points. No HTTP clients are used.
+        no_call=mock.Mock(side_effect=AssertionError('unexpected Windows service'))
+        dependencies={'requests':{}, 'google.oauth2.credentials':{'Credentials':no_call},
+            'googleapiclient.discovery':{'build':no_call},'googleapiclient.http':{'MediaFileUpload':no_call},
+            'googleapiclient.errors':{'HttpError':ValueError},'tab_queue':{'requests_from_tabs':no_call,'tab_text':no_call},
+            'revision_parser':{'submissions':no_call},'srt_tools':{'parse_srt':lambda text:[]},
+            'conversation_flow':{'action':no_call},'kura_names':{'filename':no_call},
+            'parametrics':{'classify':no_call,'apply_changes':lambda config,changes:{**config,**changes}},
+            'gui_protocol':{'unpack':unpack},'usage_ledger':{'record_usage':mock.Mock(),'ensure_schema':lambda db:None},
+            'studio_form':{'take_submission':no_call}}
+        modules={}
+        for name,attrs in dependencies.items():
+            module=types.ModuleType(name)
+            for key,value in attrs.items(): setattr(module,key,value)
+            modules[name]=module
+        self.enterContext(mock.patch.dict(sys.modules,modules))
+        # Import a fresh watcher even when the project runs tests via unittest discovery.
+        for name in ('kura_watcher','sheets_bridge'): sys.modules.pop(name,None)
+        self.worker=importlib.import_module('kura_watcher')
+        self.bridge=importlib.import_module('sheets_bridge')
+        self.worker.BASE=self.worker.HERE=self.folder
+        self.worker.ensure_studio=lambda:None
+        self.packets=[]
+        def endpoint(route,body=None,**kwargs):
+            if route=='/api/config': return {'features':{'explicit_duration':True}}
+            if route!='/api/generate': raise AssertionError(route)
+            self.packets.append(body)
+            raise AtRenderBoundary()
+        self.worker.call_api=endpoint
+        self.rows=[]
+        self.bridge.read_rows=lambda sheets:list(enumerate(self.rows,2))
+        def batch_update(spreadsheetId,body):
+            req=body['requests'][0]['findReplace']
+            rg=req['range']
+            changed=0
+            for n,row in enumerate(self.rows,1):
+                if not rg.get('startRowIndex',0)<=n<rg.get('endRowIndex',float('inf')): continue
+                if row['Stato']==req['find']:
+                    row['Stato']=req['replacement']
+                    changed+=1
+            result={'replies':[{'findReplace':{'occurrencesChanged':changed}}]}
+            return mock.Mock(execute=lambda:result)
+        self.sheets=mock.Mock()
+        self.sheets.spreadsheets.return_value.batchUpdate=batch_update
+        self.bridge.sync_status=lambda *args:None
+        self.bridge.publish_by_uuid=mock.Mock(return_value=True)
+        self.open_db()
+        script=self.folder/'kura_prompt.py'
+        script.write_text(STUB_PREPARER,encoding='utf-8')
+
+    def open_db(self):
+        self.db=self.worker.open_db()
+        self.addCleanup(self.db.close)
+        queue.ensure_schema(self.db)
+        self.bridge.ensure_publications(self.db)
+
+    def request(self,mode,rev,parent='',**inputs):
+        _,_,meta,catalog=rev
+        rid=str(uuid.uuid4())
+        row={**inputs, 'ID richiesta':rid,'Scena':'Spiaggia','Versione di partenza':parent,'Stato':sets.queued(rid),
+             sets.COLUMN:json.dumps(dict(meta,mode=mode),ensure_ascii=False)}
+        self.rows.append(dict(row))
+        get_revision=mock.Mock(return_value=[catalog])
+        self.assertEqual(queue.accept_rows(self.db,[row],get_revision),[rid])
+        self.assertEqual(get_revision.call_count,int(mode!='inherited'))
+        return rid,row
+
+    def run_request(self,rid):
+        self.bridge.execute_request(self.db,self.sheets,None,self.worker,rid)
+
+    def simulate_completed_parent(self,rid):
+        # Only seed historical effective config for the following revision. No render or upload occurs.
+        config=dict(width=640,height=960,steps=4,seed=7,duration_seconds=5,
+                    advanced=dict.fromkeys(('reference_image','style_lora','tao_lora','sampler','shift_video','shift_audio','keep_percent')))
+        with self.db:
+            self.db.execute("UPDATE jobs SET state='done',seed=7,config_json=? WHERE tab_id=?",(json.dumps(config),'sheet:'+rid))
+            self.db.execute("UPDATE sheet_requests SET state='done' WHERE request_id=?",(rid,))
+
+    def sent(self):
+        path=self.folder/'outgoing.jsonl'
+        return [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines()] if path.exists() else []
+
+    def test_creative_snapshot_restart_style_and_change_of_set(self):
+        a,b=revision(1),revision(2,style_only=True)
+        rid,row=self.request('creative',a,SRT=CUES)
+        self.db.close()
+        self.open_db()
+        self.assertEqual(queue.accept_rows(self.db,[row],mock.Mock(side_effect=AssertionError('duplicate catalog lookup'))),[])
+        self.assertEqual(sets.read_snapshot(self.db,rid).raw,a[1])
+        with self.assertRaises(AtRenderBoundary): self.run_request(rid)
+        sent=self.sent()
+        self.assertEqual(len(sent),1)
+        self.assertEqual(sent[0]['instructions'],a[0]['creativeText'])
+        self.assertIn(CUES,sent[0]['input'])
+        self.assertNotIn(a[0]['styleText'],sent[0]['input'])
+        self.assertEqual(self.packets[0]['prompt'],SCENE.replace('\nEVENT','\n\n'+a[0]['styleText']+'\n\nEVENT'))
+        self.assertEqual(self.db.execute('SELECT creative_text,style_text,scene_prompt,rendered_prompt FROM kura_request_instructions_v1 WHERE request_id=?',(rid,)).fetchone(),
+                         (a[0]['creativeText'],a[0]['styleText'],SCENE,self.packets[0]['prompt']))
+        self.run_request(rid)
+        self.assertEqual(len(self.sent()),1)
+        self.simulate_completed_parent(rid)
+        child,_=self.request('creative',b,parent=rid)
+        with self.assertRaises(AtRenderBoundary): self.run_request(child)
+        self.assertEqual(self.sent()[-1]['instructions'],b[0]['creativeText'])
+        self.assertIn(CUES,self.sent()[-1]['input'])
+        self.assertIn(SCENE,self.sent()[-1]['input'])
+        self.assertNotIn(a[0]['styleText'],self.packets[-1]['prompt'])
+        blocked,_=self.request('creative',revision(3,'omni'),Brief='Una scena')
+        self.run_request(blocked)
+        self.assertIn('ISTRUZIONI_FORMATO',self.bridge.publish_by_uuid.call_args.args[-1])
+        (self.folder/'kura_prompt.py').write_text('pass')
+        blocked,_=self.request('creative',a,Brief='Una scena')
+        self.run_request(blocked)
+        self.assertIn('ISTRUZIONI_PREPARATORE',self.bridge.publish_by_uuid.call_args.args[-1])
+        stale=dict(row)
+        for status in (sets.QUEUED,sets.queued(str(uuid.uuid4())),'Da elaborare'):
+            stale['ID richiesta']=str(uuid.uuid4())
+            stale['Stato']=status
+            self.assertEqual(queue.accept_rows(self.db,[stale],mock.Mock(side_effect=AssertionError('invalid marker'))),[])
+        withdrawn,_=self.request('creative',a,Brief='Già ritirata')
+        # Withdrawal occurs after the worker read but before its conditional write.
+        real_batch=self.sheets.spreadsheets.return_value.batchUpdate
+        def racing_withdrawal(**kwargs):
+            self.rows[-1]['Stato']='Ritirata'
+            return real_batch(**kwargs)
+        self.sheets.spreadsheets.return_value.batchUpdate=racing_withdrawal
+        self.run_request(withdrawn)
+        self.assertEqual(self.rows[-1]['Stato'],'Ritirata')
+        self.assertEqual(self.db.execute('SELECT state FROM sheet_requests WHERE request_id=?',(withdrawn,)).fetchone()[0],'withdrawn')
+        self.sheets.spreadsheets.return_value.batchUpdate=real_batch
+        held,_=self.request('creative',a,Brief='Riavvio dopo il claim')
+        self.rows[-1]['Stato']='In lavorazione · '+held
+        self.rows.reverse()
+        self.assertEqual(self.bridge.claim_selected_queue(self.sheets,held),'claimed')
+        self.assertEqual((len(self.sent()),len(self.packets)),(2,2))
+
+    def test_ready_verbatim_parametric_native_and_bad_digest(self):
+        rev=revision(1,'omni')
+        ready=' \n'+SCENE+'   \r\n'
+        (self.folder/'kura_prompt.py').write_text('pass')
+        rid,_=self.request('provided',rev,**{'Prompt già pronto':ready})
+        with self.assertRaises(AtRenderBoundary): self.run_request(rid)
+        self.assertEqual(self.packets[-1]['prompt'],ready)
+        self.simulate_completed_parent(rid)
+        child,_=self.request('inherited',rev,parent=rid,Seed='42')
+        with self.assertRaises(AtRenderBoundary): self.run_request(child)
+        self.assertEqual(self.packets[-1]['prompt'],ready)
+        self.assertEqual(self.packets[-1]['seed'],42)
+        self.assertEqual(sets.read_snapshot(self.db,child).raw,rev[1])
+        self.assertEqual(self.db.execute('SELECT prompt FROM jobs WHERE tab_id=?',('sheet:'+child,)).fetchone()[0],ready)
+        native,_=self.request('provided',rev,**{'Prompt già pronto':'SUBJECT_DEFINITIONS\nGiulia al mare'})
+        self.run_request(native)
+        self.assertIn('ISTRUZIONI_FORMATO',self.bridge.publish_by_uuid.call_args.args[-1])
+        broken=list(rev[3])
+        broken[3]='0'*64
+        with self.assertRaisesRegex(sets.InstructionError,'ISTRUZIONI_SNAPSHOT'):
+            self.request('creative',(rev[0],rev[1],rev[2],broken),Brief='Ciao')
+        self.assertEqual((self.sent(),len(self.packets)),([],2))
+
+    def test_candidate_watcher_invokes_real_adapted_preparer_with_fake_transport(self):
+        source=Path(__file__).parent.resolve()
+        shutil.copyfile(source/'kura_prompt.py',self.folder/'kura_prompt.py')
+        (self.folder/'chatgpt_models.py').write_text("def get_access_token(): return 'offline-fake-token'\n",encoding='utf-8')
+        (self.folder/'requests.py').write_text('''
+import json
+from pathlib import Path
+class Response:
+    ok=True
+    def __enter__(self): return self
+    def __exit__(self,*args): return False
+    def iter_lines(self,decode_unicode=True):
+        response={'type':'response.completed','response':{'output':[{'content':[{'type':'output_text','text':json.dumps({'prompt':%r})}]}],'model':'simulated'}}
+        yield 'data: '+json.dumps(response)
+        yield 'data: [DONE]'
+def post(url,**kwargs):
+    payload=kwargs['json']
+    with (Path(__file__).parent/'outgoing.jsonl').open('a',encoding='utf-8') as f: f.write(json.dumps(payload)+'\\n')
+    return Response()
+''' % SCENE,encoding='utf-8')
+        chosen=revision(1)
+        rid,_=self.request('creative',chosen,SRT=CUES)
+        with self.assertRaises(AtRenderBoundary): self.run_request(rid)
+        sent=self.sent()
+        self.assertEqual(len(sent),1)
+        self.assertEqual(sent[0]['instructions'],chosen[0]['creativeText'])
+        self.assertEqual(sent[0]['model'],'gpt-5.6-luna')
+        self.assertEqual(sent[0]['reasoning'],{'effort':'low'})
+        self.assertIn(CUES,sent[0]['input'][0]['content'])
+        self.assertEqual(self.packets[0]['prompt'],SCENE.replace('\nEVENT','\n\n'+chosen[0]['styleText']+'\n\nEVENT'))
+
+
+if __name__=='__main__':
+    unittest.main()
+

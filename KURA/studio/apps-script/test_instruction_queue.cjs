@@ -232,4 +232,13 @@ for (const file of candidates) {
     assert.throws(() => app.submitStudio(newJob({brief:'Barca',instructionMode:'creative',instructionRevisionId:'omni-originale@1'})),/omni/i);
     assert.equal(queue.getLastRow(),4);
   });
+  test(suite + ' — una scheda del portale già aperta può inviare un Relay durante la transizione', () => {
+    const {app,queue}=start(code);
+    app.inizializzaIstruzioni_();
+    const request=newJob({prompt:relay});
+    assert.equal(app.submitStudio(request).status,'Da elaborare');
+    assert.equal(queue.job(request.id)['Prompt già pronto'],relay);
+    assert.equal(queue.job(request.id)['Selezione istruzioni'],'');
+    assert.equal(queue.job(request.id).Stato,'Da elaborare');
+  });
 }

@@ -1,0 +1,77 @@
+import contextlib
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import pathlib
+import shutil
+import sys
+import tempfile
+import types
+import unittest
+from unittest import mock
+
+import selected_planner
+
+HERE = pathlib.Path(__file__).parent
+
+
+class FakeResponse:
+    ok = True
+    def __enter__(self): return self
+    def __exit__(self, *args): return False
+    def iter_lines(self, decode_unicode=True):
+        result = {'type':'response.completed','response':{'output':[{'content':[{'type':'output_text',
+                  'text':json.dumps({'prompt':'GLOBAL\nScene\nEVENT 0-5 | Action'})}]}],
+                  'usage':{'input_tokens':7},'model':'fixture'}}
+        yield 'data: '+json.dumps(result)
+        yield 'data: [DONE]'
+
+
+class RealPreparerOffline(unittest.TestCase):
+    def run_preparer(self, selected):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp)
+            script = path/'kura_prompt.py'
+            shutil.copyfile(HERE/'kura_prompt.py', script)
+            if selected is not None:
+                selected_planner.check_preparer(script)
+                spec = path/'selection.json'
+                spec.write_text(json.dumps({'instructions':selected,'sha256':hashlib.sha256(selected.encode()).hexdigest()}),encoding='utf-8')
+                env = {selected_planner.CONTRACT_ENV:str(spec)}
+            else:
+                env = {selected_planner.CONTRACT_ENV:''}
+            calls=[]
+            def post(*args, **kwargs):
+                calls.append(kwargs['json'])
+                return FakeResponse()
+            fake_requests=types.SimpleNamespace(post=post)
+            fake_models=types.SimpleNamespace(get_access_token=lambda:'test-token')
+            name='temporary_preparer'
+            module_spec=importlib.util.spec_from_file_location(name,script)
+            module=importlib.util.module_from_spec(module_spec)
+            with mock.patch.dict(sys.modules,{'requests':fake_requests,'chatgpt_models':fake_models}), \
+                 mock.patch.dict(os.environ,env), mock.patch('sys.stdin',io.StringIO('Brief test')), \
+                 contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
+                module_spec.loader.exec_module(module)
+                self.assertEqual(module.main(),0)
+            return calls, (path/'selection.receipt').exists(), json.loads((path/'prova_vulcano_prompt.json').read_text(encoding='utf-8'))
+
+    def test_selected_text_reaches_exactly_one_simulated_request(self):
+        chosen='Selected V1\n🌊 testo esatto'
+        calls,receipt,result=self.run_preparer(chosen)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(calls[0]['instructions'],chosen)
+        self.assertEqual(calls[0]['model'],'gpt-5.6-luna')
+        self.assertEqual(calls[0]['reasoning'],{'effort':'low'})
+        self.assertTrue(receipt)
+        self.assertEqual(result['response']['prompt'],'GLOBAL\nScene\nEVENT 0-5 | Action')
+
+    def test_legacy_request_keeps_original_instructions(self):
+        calls,receipt,_=self.run_preparer(None)
+        self.assertEqual(len(calls),1)
+        self.assertIn('Create one English ComfyUI Prompt Relay',calls[0]['instructions'])
+        self.assertFalse(receipt)
+
+if __name__=='__main__': unittest.main()

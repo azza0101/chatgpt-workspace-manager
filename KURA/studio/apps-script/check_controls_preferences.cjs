@@ -13,7 +13,7 @@ function between(source, start, end) {
 function verifyControls(app, html, assert) {
   const options = [...between(html, '<select id="duration"', '</select>')
     .matchAll(/value="(\d+)"( selected)?/g)];
-  assert.deepEqual(options.map(option => Number(option[1])), [1,2,3,4,5,6,7,8,9,10]);
+  assert.deepEqual(options.map(option => Number(option[1])), [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]);
   assert.equal(options.find(option => option[2])[1], '5');
 
   const nodes = {};
@@ -38,10 +38,10 @@ function verifyControls(app, html, assert) {
   ui.setRevisionDuration('6');
   assert.equal(byId('duration').value, '6');
 
-  byId('srt').value = '1\n00:00:01,000 --> 00:00:14,300\nMela';
+  byId('srt').value = '1\n00:00:01,000 --> 00:00:18,300\nMela';
   ui.updateEstimate();
   assert.equal(byId('duration').validity.valid, false);
-  assert.match(byId('estimateValue').textContent, /13,3/);
+  assert.match(byId('estimateValue').textContent, /17,3/);
   assert.equal(byId('duration').selectedIndex, -1);
   byId('srt').value = '1\n00:00:00,000 --> 00:00:05,100\nMela';
   ui.updateEstimate();
@@ -111,7 +111,7 @@ function verifyPreferences(app, html, assert) {
       result.hidden.sort();
       return result;
     };
-    const old = 'lab.studio.view.v1.', team = 'lab.studio.team.view.v1.';
+    const old = 'studio.view.v1.', team = 'studio.team.view.v1.';
     userMap('montatrice').set(old+'favorite.'+familyA,'1');
     userMap('proprietario').set(old+'favorite.'+familyA,'1');
     userMap('proprietario').set(old+'favorite.'+familyB,'1');

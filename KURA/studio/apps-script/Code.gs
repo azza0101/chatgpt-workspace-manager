@@ -1,5 +1,4 @@
-const KURA_SHEET_ID_ = '1FBK0-pxN35S5C3MqIUreml0HXIbukObxMSe4TJhS4JE';
-const KURA_LAB_SHEET_SHA256_ = '3b7f73a385276bf7489c7b37fab04edec21a27027cab9f5fa286e07d5f45c959';
+const KURA_SHEET_ID_ = '18Vm1I1SIF5IS3XN3CjKsuZ8rFn6tUre0Byob3P9TlHc';
 
 const KURA_FIELDS_ = {
   id: 'ID richiesta', scene: 'Scena', brief: 'Brief', srt: 'SRT',
@@ -20,7 +19,6 @@ const KURA_SCOPES_ = [
   'https://www.googleapis.com/auth/userinfo.email'
 ];
 const KURA_ACCESS_ = {
-  LAB: ['Configurazione del collaudo', 'Il foglio del laboratorio non è configurato correttamente. Avvisa chi gestisce KURA Studio TEST.'],
   CONSENT: ['Completa i permessi Google', 'Per aprire il portale servono l’identità Google e l’accesso a Fogli Google. Dopo aver autorizzato entrambi, riapri questo link.'],
   IDENTITY: ['Account da verificare', 'Google non ha comunicato l’identità dell’account. Riapri il portale con l’account Google usato per il foglio KURA.'],
   EXECUTION: ['Configurazione del portale', 'L’account di esecuzione è diverso da quello collegato. Segnala questo messaggio al proprietario del portale.'],
@@ -30,11 +28,13 @@ const KURA_ACCESS_ = {
   SERVICE: ['Verifica momentaneamente indisponibile', 'Riprova tra poco. Se il problema continua, segnala il codice mostrato al proprietario.']
 };
 
-function kuraAccessError_(code, stage) {
+function kuraAccessError_(code, stage, url) {
   console.warn('KURA access ' + code + '/' + stage);
   const error = new Error(KURA_ACCESS_[code][1] + ' (' + code + '/' + stage + ')');
   error.kuraCode = code;
   error.kuraStage = stage;
+  // The link stays in this execution and is shown only to the same visitor.
+  if (url && /^https:\/\/(accounts|script)\.google\.com\//i.test(url) && !/[\\\x00-\x20\x7f]/.test(url)) error.kuraConsentUrl = url;
   return error;
 }
 
@@ -43,38 +43,23 @@ function kuraEscapeHtml_(value) {
   return String(value).replace(/[&<>"']/g, ch => repl[ch]);
 }
 
-function kuraFavicon_(output) {
-  try { if (typeof output.setFaviconUrl === 'function') output.setFaviconUrl('https://raw.githubusercontent.com/azza0101/kura-studio/22ccaca9ba849bdb3596cd289d9153ff656b5af3/assets/kura-favicon.png'); }
-  catch (_) { /* La favicon non deve impedire l'apertura del portale. */ }
-  return output;
-}
-
 function doGet() {
-  // Let Google deliver the consent prompt before the portal's own error handling.
-  ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, KURA_SCOPES_);
   try {
     kuraSheetForUser_();
   } catch (problem) {
     const error = problem && problem.kuraCode ? problem : kuraAccessError_('SERVICE', 'START');
     const title = KURA_ACCESS_[error.kuraCode][0];
-    const html = '<main lang="it" style="max-width:36rem;margin:10vh auto;padding:1.5rem;font:1rem/1.6 system-ui;color:#20302a"><h1>KURA Studio TEST · ' +
+    const action = error.kuraConsentUrl ? '<p><a target="_top" rel="noreferrer" href="' +
+      kuraEscapeHtml_(error.kuraConsentUrl) + '">Rivedi i permessi su Google</a></p>' : '';
+    const html = '<main lang="it" style="max-width:36rem;margin:10vh auto;padding:1.5rem;font:1rem/1.6 system-ui;color:#20302a"><h1>' +
       kuraEscapeHtml_(title) + '</h1><p>' + kuraEscapeHtml_(KURA_ACCESS_[error.kuraCode][1]) + '</p>' +
-      '<small>Codice ' + kuraEscapeHtml_(error.kuraCode + '/' + error.kuraStage) + '</small></main>';
-    return kuraFavicon_(HtmlService.createHtmlOutput(html).setTitle(title).addMetaTag('viewport', 'width=device-width, initial-scale=1'));
+      action + '<small>Codice ' + kuraEscapeHtml_(error.kuraCode + '/' + error.kuraStage) + '</small></main>';
+    return HtmlService.createHtmlOutput(html).setTitle(title).addMetaTag('viewport', 'width=device-width, initial-scale=1');
   }
-  return kuraFavicon_(HtmlService.createTemplateFromFile('Studio').evaluate()
-    .setTitle('KURA Studio TEST')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1'));
-}
-
-function kuraLabSheetId_() {
-  const id = KURA_SHEET_ID_;
-  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{20,}$/.test(id))
-    throw kuraAccessError_('LAB', 'ID');
-  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, id, Utilities.Charset.UTF_8);
-  const digest = bytes.map(b => (b & 255).toString(16).padStart(2,'0')).join('');
-  if (digest !== KURA_LAB_SHEET_SHA256_) throw kuraAccessError_('LAB', 'ID');
-  return id;
+  return HtmlService.createTemplateFromFile('Studio').evaluate()
+    .setFaviconUrl('https://raw.githubusercontent.com/azza0101/kura-studio/22ccaca9ba849bdb3596cd289d9153ff656b5af3/assets/kura-favicon.png')
+    .setTitle('KURA Studio')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 function kuraSheetForUser_() {
@@ -83,7 +68,7 @@ function kuraSheetForUser_() {
     const consent = ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL, KURA_SCOPES_);
     const status = consent.getAuthorizationStatus();
     if (status === ScriptApp.AuthorizationStatus.REQUIRED)
-      throw kuraAccessError_('CONSENT', stage);
+      throw kuraAccessError_('CONSENT', stage, consent.getAuthorizationUrl());
     if (status !== ScriptApp.AuthorizationStatus.NOT_REQUIRED)
       throw kuraAccessError_('SERVICE', stage);
 
@@ -94,7 +79,7 @@ function kuraSheetForUser_() {
     if (active !== effective) throw kuraAccessError_('EXECUTION', stage);
 
     stage = 'OPEN';
-    const spreadsheet = SpreadsheetApp.openById(kuraLabSheetId_());
+    const spreadsheet = SpreadsheetApp.openById(KURA_SHEET_ID_);
     stage = 'STRUCTURE';
     const sheet = spreadsheet.getSheetByName('Richieste');
     if (!sheet || sheet.getLastColumn() < 1) throw kuraAccessError_('STRUCTURE', stage);
@@ -142,6 +127,26 @@ function kuraVideoLink_(value, rich, formula) {
     raw = link ? link[1] : '';
   }
   return /^https:\/\/(drive|docs)\.google\.com\//i.test(raw) ? raw : '';
+}
+
+function kuraComfyStatus_(spreadsheet) {
+  const unknown = (detail, checkedAt = null) => ({state: 'unknown', checkedAt, detail});
+  try {
+    const tab = spreadsheet.getSheetByName('Stato servizi');
+    if (!tab) return unknown('In attesa del monitor sul PC.');
+    const [value, checkedAt] = tab.getRange('A2:B2').getValues()[0];
+    if (checkedAt === '' && value === '') return unknown('In attesa del primo controllo dal PC.');
+    if (!Number.isSafeInteger(checkedAt) || checkedAt <= 0)
+      return unknown('Orario del controllo non valido.');
+    const age = Date.now() - checkedAt;
+    if (age < -15000) return unknown('Verifica l’orologio del PC.');
+    if (age >= 240000) return unknown('Il PC non invia aggiornamenti recenti.', checkedAt);
+    if (value === 'online') return {state: value, checkedAt, detail: 'ComfyUI risponde al controllo del PC.'};
+    if (value === 'offline') return {state: value, checkedAt, detail: 'Il PC non riesce a contattare ComfyUI.'};
+    return unknown('Il PC non ha riconosciuto una risposta valida di ComfyUI.', checkedAt);
+  } catch (error) {
+    return unknown('Impossibile leggere lo stato dal foglio.');
+  }
 }
 
 function studioSummaryRows_(sheet, index, count, width) {
@@ -215,9 +220,9 @@ function studioFailureCode_(raw) {
   return 'KURA-LAVORO';
 }
 
-const KURA_VIEW_PREFIX_ = 'lab.studio.view.v1.';
-const KURA_TEAM_VIEW_PREFIX_ = 'lab.studio.team.view.v1.';
-const KURA_VIEW_MIGRATED_ = 'lab.studio.team.migrated.v1';
+const KURA_VIEW_PREFIX_ = 'studio.view.v1.';
+const KURA_TEAM_VIEW_PREFIX_ = 'studio.team.view.v1.';
+const KURA_VIEW_MIGRATED_ = 'studio.team.migrated.v1';
 
 function kuraViewEntry_(key, prefix) {
   if (!key.startsWith(prefix)) return null;
@@ -289,7 +294,7 @@ function kuraTeamPresence_() {
     const cache = CacheService.getScriptCache();
     const now = Date.now();
     const ttlMs = KURA_PRESENCE_SECONDS_ * 1000;
-    const prefix = 'lab.studio.presence.v1.';
+    const prefix = 'studio.presence.v1.';
     cache.put(prefix + self.name, String(now + ttlMs), KURA_PRESENCE_SECONDS_);
     const expiresAt = Number(cache.get(prefix + peer.name));
     const remainingMs = Math.max(0, Math.min(ttlMs, expiresAt - now)) || 0;
@@ -303,6 +308,7 @@ function kuraTeamPresence_() {
 function kuraQueuedWithInstructions_(id) {
   return 'Da elaborare · Istruzioni · ' + id;
 }
+
 function kuraDisplayQueueStatus_(status, id) {
   if (status === kuraQueuedWithInstructions_(id)) return 'Da elaborare';
   if (status === 'In lavorazione · ' + id) return 'In lavorazione';
@@ -372,8 +378,8 @@ function loadStudio(includeViewPreferences) {
     try { viewPreferences = kuraViewPreferences_(includeViewPreferences === true); }
     catch (_) { viewPreferences = null; }
   }
-  return {jobs: jobs.reverse(), viewPreferences: viewPreferences || null, formats: KURA_FORMATS_, promptReady: index.prompt >= 0,
-    comfy: {state:'lab', detail:'Ambiente di test · nessun render'}, presence: kuraTeamPresence_()};
+  return {jobs: jobs.reverse(), viewPreferences: viewPreferences || null, formats: KURA_FORMATS_, promptReady: index.prompt >= 0, instructionSelectionReady: index.selection >= 0,
+    comfy: kuraComfyStatus_(sheet.getParent()), presence: kuraTeamPresence_()};
 }
 
 function findKuraRow_(sheet, col, value, unique = false) {
@@ -500,8 +506,7 @@ function writeKuraRequest_(table, req, retry = null) {
     if (retry) {
       // Carry the accepted revision/hash across retries, including a legacy empty selection.
       selection = sheet.getRange(retry.row,index.selection+1).getDisplayValue();
-    } else {
-      if (!req.instruction) throw new Error('Ricarica il portale e seleziona un set di istruzioni.');
+    } else if (req.instruction) {
       const parentSelection = parentRow ? sheet.getRange(parentRow,index.selection+1).getDisplayValue() : '';
       selection = JSON.stringify(kuraSelectionForJob_(sheet,req.instruction,parentSelection,Boolean(parentRow)));
     }
@@ -551,6 +556,32 @@ function kuraActionRow_(table, id) {
 }
 
 // Read only the requested version, never the full prompt history on a list refresh.
+// Optional receipt from an independently verified SQLite publisher. Never infer execution from requested values.
+function kuraExecutionReceipt_(sheet,id) {
+  const tab=sheet.getParent().getSheetByName('Dettagli generazione');
+  if(!tab||tab.getLastRow()<2)return null;
+  const header=tab.getRange(1,1,1,3).getDisplayValues()[0];
+  if(header.join('|')!=='ID richiesta|SHA-256|Dati 1')throw Error('Registro dettagli non valido.');
+  const row=findKuraRow_(tab,0,id,true);
+  if(!row)return null;
+  const cells=tab.getRange(row,1,1,tab.getLastColumn()).getDisplayValues()[0];
+  if(cells[0]!==id||!/^[a-f0-9]{64}$/.test(cells[1]))throw Error('Ricevuta non valida.');
+  const chunks=cells.slice(2);
+  while(chunks.length&&chunks[chunks.length-1]==='')chunks.pop();
+  if(!chunks.length||chunks.length>40||chunks.some(x=>typeof x!=='string'||x.length>24001||!/^~[A-Za-z0-9+/=]+$/.test(x)))throw Error('Ricevuta incompleta.');
+  const bytes=Utilities.base64Decode(chunks.map(x=>x.slice(1)).join(''));
+  if(kuraSetDigest_(bytes)!==cells[1])throw Error('Impronta non valida.');
+  const d=JSON.parse(Utilities.newBlob(bytes).getDataAsString('UTF-8'));
+  if(d.schema!==1||d.requestId!==id||d.source!=='sqlite'||typeof d.prompt!=='string'||!d.prompt.trim()||d.prompt.length>50000)throw Error('Ricevuta non valida.');
+  const config={};
+  const raw=d.config||{};
+  for(const key of ['seed','width','height','duration_seconds','actual_frames','actual_fps','steps','megapixels','aspect','sampler','model','workflow_sha256','reference_image','style_lora','tao_lora','shift_video','shift_audio','keep_percent']){
+    const v=raw[key];
+    if(typeof v==='number'&&Number.isFinite(v)||typeof v==='string'&&v.length<=250&&!/[\r\n\x00]/.test(v)&&!/(?:^[A-Za-z]:|^[/\\]|:\/\/|(?:^|[/\\])\.\.(?:[/\\]|$))/.test(v))config[key]=v;
+  }
+  return {prompt:d.prompt,config};
+}
+
 function getGenerationDetails(id) {
   const table = kuraTable_(kuraSheetForUser_());
   const {sheet,index,width} = table;
@@ -609,6 +640,8 @@ function getGenerationDetails(id) {
   // Until the PC publishes a verified receipt, all effective engine fields remain unavailable.
   result.execution=null;
   result.executionNote='Prompt effettivo e configurazione del motore non ancora sincronizzati dal PC.';
+  try {result.execution=kuraExecutionReceipt_(sheet,id);if(result.execution)result.executionNote='Ricevuta dichiarata SQLite; integrità del contenuto verificata.';}
+  catch(_){result.execution=null;result.executionNote='Ricevuta di esecuzione non leggibile o incoerente. Nessun dato sostitutivo.';}
   return result;
 }
 

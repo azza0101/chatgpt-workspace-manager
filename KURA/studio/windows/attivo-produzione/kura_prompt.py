@@ -6,6 +6,9 @@ import time
 from pathlib import Path
 import requests
 from chatgpt_models import get_access_token
+from selected_planner import send_planning_payload
+
+KURA_PLANNER_CONTRACT = 1
 
 def normalize_relay(prompt):
     prompt=re.sub(r'^\s*GLOBAL\s*:\s*', 'GLOBAL\n', prompt)
@@ -28,9 +31,11 @@ def main():
     token = get_access_token()
     start = time.monotonic()
     print('GPT_REQUEST_ATTEMPTED',file=sys.stderr,flush=True)
-    with requests.post('https://api.openai.com/v1/responses', headers={'Authorization': 'Bearer '+token},
-        json={'model':'gpt-5.6-luna','instructions':instructions,'input':[{'role':'user','content':brief+'\nRestituisci JSON.'}],'store':False,'stream':True,
-              'reasoning':{'effort':'low'},'text':{'format':{'type':'json_object'}}}, stream=True, timeout=(15,180)) as res:
+    payload={'model':'gpt-5.6-luna','instructions':instructions,'input':[{'role':'user','content':brief+'\nRestituisci JSON.'}],'store':False,'stream':True,
+              'reasoning':{'effort':'low'},'text':{'format':{'type':'json_object'}}}
+    def send(payload):
+        return requests.post('https://api.openai.com/v1/responses', headers={'Authorization': 'Bearer '+token}, json=payload, stream=True, timeout=(15,180))
+    with send_planning_payload(payload, send) as res:
         if not res.ok:
             print('Inference HTTP',res.status_code)
             try:

@@ -12,6 +12,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+import instruction_sets as sets
+import selected_planner
+from sheets_queue import validate_relay
 import uuid
 import requests
 
@@ -128,11 +131,34 @@ def ensure_studio():
     if not health.get('engine') or health.get('missing_nodes') or health.get('missing_models'):
         raise RuntimeError('Motore o componenti mancanti')
 
-def run_prompt(brief):
+def run_prompt(brief, selected=None):
+    if selected is None:
+        return _run_prompt(brief, None)
+    script=HERE/'kura_prompt.py'
+    selected_planner.check_preparer(script)
+    instructions=selected.instructions
+    with tempfile.TemporaryDirectory(prefix='kura-planner-') as tmp:
+        contract=Path(tmp)/'selection.json'
+        checksum=sets.digest(instructions.encode('utf-8'))
+        contract.write_text(json.dumps({'instructions':instructions,'sha256':checksum},ensure_ascii=False),
+                            encoding='utf-8')
+        env=dict(os.environ, PYTHONIOENCODING='utf-8', **{selected_planner.CONTRACT_ENV: str(contract)})
+        result=_run_prompt(brief, env)
+        receipt=contract.with_suffix('.receipt')
+        if not receipt.is_file() or receipt.read_text(encoding='utf-8') != checksum:
+            # A returning legacy planner may already have consumed a call. Do not resubmit.
+            error=sets.InstructionError(sets.ERR_PREPARER)
+            error.gpt_calls=1
+            _,error.saved_usage,error.saved_latency,error.saved_model=result
+            raise error
+        return result
+
+
+def _run_prompt(brief, env):
     path = HERE/'prova_vulcano_prompt.json'
     if path.exists(): path.unlink()
     result = subprocess.run([sys.executable,str(HERE/'kura_prompt.py')], input=brief,
-        text=True, encoding='utf-8', capture_output=True, timeout=240)
+        text=True, encoding='utf-8', capture_output=True, timeout=240, env=env)
     if result.returncode or not path.exists():
         details='; '.join(result.stdout.strip().splitlines())[:500]
         error=RuntimeError('Preparazione prompt non riuscita: '+(details or 'errore locale'))
@@ -167,7 +193,7 @@ def previous_visual_reference(result):
             response.raise_for_status()
             return response.json()['name']
 
-def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, story_context=None, version=1, scene_brief=None, continuity=None, scene_name=None, status_callback=None, upload_callback=None, reference_override=None, ready_prompt=None, render_stop=None, finish_callback=None, interrupt_callback=None, final_output_callback=None):
+def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, story_context=None, version=1, scene_brief=None, continuity=None, scene_name=None, status_callback=None, upload_callback=None, reference_override=None, ready_prompt=None, render_stop=None, finish_callback=None, interrupt_callback=None, final_output_callback=None, selected=None):
     # Persist before each external side effect. Never retry ambiguous generation/upload automatically.
     job_key=job_key or tab_id
     scene_name=scene_name or title
@@ -184,7 +210,12 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
         brief,gui=unpack(brief)
         if story_context:
             story_context=unpack(story_context)[0]
-        param=classify(brief) if prior else None
+        if selected is None:
+            param=classify(brief) if prior else None
+        elif selected.mode == 'inherited':
+            param={}
+        elif selected.mode == 'provided':
+            kind='provided'
         if gui and gui['action']=='modify' and not prior:
             raise RuntimeError('Non c\'è un video precedente da modificare')
         changes={k:v for k,v in (gui or {}).items() if k!='action'}
@@ -200,7 +231,7 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
         planning_brief=brief
         if prior:
             planning_brief=('Revisione del video KURA precedente. Conserva la scena e l\'identita dei personaggi, '
-                'adatta solo quanto richiesto nel feedback.\nPROMPT PRECEDENTE:\n'+prior['prompt']+
+                'adatta solo quanto richiesto nel feedback.\nPROMPT PRECEDENTE:\n'+prior.get('scene_prompt',prior['prompt'])+
                 '\nFEEDBACK:\n'+brief)
         elif story_context and parse_srt(story_context) and not re.search(r'\b\d+(?:[.,]\d+)?\s*(?:second[io]|sec|s)\b',brief,re.I):
             planning_brief=('SRT E BRIEF ORIGINALE DI QUESTA STORIA:\n'+story_context+
@@ -231,7 +262,7 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
             prompt=prior['prompt']
             config=apply_changes(prior['config'],param)
             reference=config.get('advanced',{}).get('reference_image')
-        elif ready_prompt:
+        elif ready_prompt is not None:
             prompt=ready_prompt
             calls=0
         elif cached and cached[0]:
@@ -242,11 +273,30 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
         else:
             calls=None
             record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=None,usage=None,latency=None,outcome='planning')
-            prompt, usage, latency, model=run_prompt(planning_brief)
+            if selected:
+                if selected.style.strip():
+                    planning_brief += ('\nFORMATO DI CONSEGNA: una sola scena Relay GLOBAL/EVENT. '
+                        'Descrivi soggetti, ambiente, azioni, suono e tempi. Lo stile visivo fisso '
+                        'viene aggiunto dal programma: ometti il blocco GLOBAL KURA STYLE & RULES.')
+                prompt, usage, latency, model=run_prompt(planning_brief, selected)
+            else:
+                prompt, usage, latency, model=run_prompt(planning_brief)
+                from kura_stile_fisso import apply_style
+                prompt=apply_style(prompt)
             calls=1
             record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='planning',model=model)
-            from kura_stile_fisso import apply_style
-            prompt=apply_style(prompt)
+        selected_duration=None
+        if selected:
+            if selected.mode == 'creative' and not (cached and cached[0]):
+                scene_prompt=prompt
+                prompt,selected_duration=sets.compose_scene(selected,scene_prompt,validate_relay)
+            else:
+                scene_prompt=(ready_prompt if selected.mode=='provided' else
+                              prior.get('scene_prompt') if prior and selected.mode=='inherited' else None)
+                selected_duration=sets.validate_relay_scene(prompt,validate_relay)
+            with db:
+                db.execute('UPDATE kura_request_instructions_v1 SET scene_prompt=COALESCE(?,scene_prompt), rendered_prompt=? WHERE request_id=?',
+                           (scene_prompt,prompt,tab_id))
         if kind!='parametric':
             if prior and prior.get('config'):
                 config=apply_changes(prior['config'],changes)
@@ -259,15 +309,15 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
                 config.setdefault('advanced',{})['reference_image']=reference_override
         print('Prompt pronto; consumo:',json.dumps(usage,ensure_ascii=False),flush=True)
         duration=(config.get('duration_seconds') if kind=='parametric' or 'duration_seconds' in changes
-                  else call_api('/api/duration',{'prompt':prompt}).get('seconds'))
+                  else selected_duration if selected_duration is not None else call_api('/api/duration',{'prompt':prompt}).get('seconds'))
         if duration is None or not 1 <= float(duration) <= 25:
             raise RuntimeError('Durata del prompt non valida: verifica necessaria')
         config['duration_seconds']=float(duration)
         if not call_api('/api/config').get('features',{}).get('explicit_duration'):
             raise RuntimeError('Aggiornamento Kura Studio necessario prima del render')
         record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='running',model=model)
-        update(db,job_key,state='submitting',prompt=prompt,usage=json.dumps(usage),reference=reference,config_json=json.dumps(config))
         count=param.get('variants',1) if param is not None else 1
+        update(db,job_key,state='submitting',prompt=prompt,usage=json.dumps(usage),reference=reference,config_json=json.dumps(config))
         total_render=0.0
         for variant in range(1,count+1):
             variant_config=json.loads(json.dumps(config))
@@ -384,10 +434,10 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
             usage=error.saved_usage
             latency=error.saved_latency
             model=error.saved_model
-        detail=str(error)[:500] if type(error) is RuntimeError else type(error).__name__
+        detail=str(error)[:500] if type(error) is RuntimeError or isinstance(error,sets.InstructionError) else type(error).__name__
         update(db,job_key,state='needs_review',error=detail)
         record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='needs_review',model=model,render_seconds=render_seconds)
-        try: notify_status('⚠️ Operazione interrotta; verifica necessaria prima di riprovare.')
+        try: notify_status(str(error) if isinstance(error,sets.InstructionError) else '⚠️ Operazione interrotta; verifica necessaria prima di riprovare.')
         except Exception: pass
         print('Lavoro interrotto:',detail,'- nessun reinvio automatico.',flush=True)
 

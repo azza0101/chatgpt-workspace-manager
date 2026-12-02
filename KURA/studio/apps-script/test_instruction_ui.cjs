@@ -11,9 +11,9 @@ test('catalogo, selezione congelata, bozze, bypass e copia originale', async () 
   assert.match(html,/prompt:!revision&&mode==='relay'\?byId\('prompt'\)\.value/);
   const fields = new Map(), calls = [], contents = new Map();
   const node = (tag, cls, text='') => ({
-    tag, textContent:text, value:'', hidden:false, classList:{toggle(){}}, children:[],
+    tag, textContent:text, value:'', hidden:false, classList:{toggle(){}}, children:[], options:[],
     addEventListener(){}, focus(){}, append(...items){this.children.push(...items);},
-    replaceChildren(...items){this.children=items;}
+    replaceChildren(...items){this.children=items;this.options=items;}
   });
   const byId = id => {
     if(!fields.has(id)) fields.set(id,node('field'));
@@ -46,6 +46,7 @@ test('catalogo, selezione congelata, bozze, bypass e copia originale', async () 
   const run = src => vm.runInContext(src,ui);
   run(html.slice(html.indexOf('function makeId('),html.indexOf('function serverLoad(')));
   run(html.slice(html.indexOf('function serverSend('),html.indexOf('function setView(')));
+  run('selectionAvailable=true');
   await run('refreshInstructionSets()');
   assert.equal(run('selectedSetId'),'fixed-r1');
   assert.equal(byId('instructionRadios').children[1].children[0].disabled,true);
