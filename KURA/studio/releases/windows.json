@@ -1,14 +1,44 @@
 {
   "schema": 1,
-  "version": 1,
+  "version": 2,
   "approved": true,
-  "commit": "e50702070256b2bd762c3f8e280534d6c41f5296",
+  "commit": "8a48483943ef837608ac90c2179b01e8e28e8be6",
   "files": [
     {
       "area": "watcher",
       "name": "kura_watcher.py",
       "before": "55579451808f71f5ec3cb7d85c070b7eb4768c456a840e9cf7d202551476c068",
-      "after": "55579451808f71f5ec3cb7d85c070b7eb4768c456a840e9cf7d202551476c068"
+      "after": "783b2f1aaed73634ede74142cae08202b9e731c08dbf4f1b257c26021065b1c4"
+    },
+    {
+      "area": "watcher",
+      "name": "sheets_bridge.py",
+      "before": "acb96257faa482a3e5f74ff12fc967d5aec8335ea8c6e4931d5d77a5bec23e6e",
+      "after": "eadc68883b966914c7745aa836a5356f561e042084196b0d52f5ad75302391ce"
+    },
+    {
+      "area": "watcher",
+      "name": "sheets_queue.py",
+      "before": "ee0f53f6b6bc6c0f66cb7a723131b6cbde891436e77a172f5e6011738f10f1bc",
+      "after": "6b2982762c2bcaa6959a91b3f8b095572c991d71ac73fad5e82fb5f95f92ff24"
+    },
+    {
+      "area": "watcher",
+      "name": "kura_prompt.py",
+      "before": "65d93df63d222e9b8140c2dd5a406fda3986dcf23a9d1c250c7f4abb91af6822",
+      "after": "c172f56600ec9655daae3712de8bd13377a83eaf93c868ed3ea23792da4e395e"
+    },
+    {
+      "area": "watcher",
+      "name": "instruction_sets.py",
+      "before": null,
+      "after": "e0a131b4416b36778ccd03648d0f1ab0c137cf91d9e600cb5401b4ad154b5440"
+    },
+    {
+      "area": "watcher",
+      "name": "selected_planner.py",
+      "before": null,
+      "after": "1ecb9e3415e484b189b83860fbe0a3c7801fdcf9bf0dbb72ce7fd1d07c13baa6"
     }
   ]
 }
