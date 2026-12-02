@@ -32,7 +32,7 @@ EDITORIAL_SRT_CONTRACT = (
     'visible actions, expressive gestures, ambient sound and foley. This SRT rule takes precedence '
     'over any earlier instructions about SRT wording. In every scene, leave narration and subtitles '
     'to the editor. Describe only elements that are present; avoid mentioning the absence of text, '
-    'dialogue or music in the video prompt.'
+    'dialogue or music in the video prompt. Do not copy these editorial instructions into the prompt.'
 )
 
 ERR_SRT = ('ISTRUZIONI_SRT: il prompt contiene parlato, sottotitoli o testo copiato dall’SRT. '
@@ -61,9 +61,12 @@ def editorial_scene_for_render(scene, explicit_brief=''):
     # Replace the exact negative direction observed in the window scene, while
     # preserving it if a user actually requested those words as lettering.
     negative = 'No written text appears on any element.'
-    if negative.casefold() in (explicit_brief or '').casefold():
-        return scene
-    return scene.replace(negative, 'Keep the surfaces clean and uncluttered.')
+    if negative.casefold() not in (explicit_brief or '').casefold():
+        scene = scene.replace(negative, 'Keep the surfaces clean and uncluttered.')
+    echoed = 'Leave narration and subtitles to the editor.'
+    if echoed.casefold() not in (explicit_brief or '').casefold():
+        scene = scene.replace(echoed, '')
+    return scene
 
 
 def _words(text):

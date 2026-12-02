@@ -11,6 +11,12 @@ CUES = [{'start_ms': 0, 'end_ms': 1000, 'text': '10 giorni in una'},
 
 
 class EditorialSrtTest(unittest.TestCase):
+    def test_editor_instruction_echo_does_not_block_or_reach_render(self):
+        scene = 'GLOBAL\nGiulia packs medicines. Leave narration and subtitles to the editor.\nEVENT 0-3 | She smiles.'
+        clean = selected_planner.editorial_scene_for_render(scene, 'Giulia prepara i farmaci.')
+        self.assertNotIn('Leave narration', clean)
+        self.assertIn('Giulia packs medicines', clean)
+        validate_editorial_relay(clean, [], 'Giulia prepara i farmaci.')
     def test_subtitles_are_rejected_even_without_srt(self):
         text = 'GLOBAL\nGiulia opens a window.\nEVENT 0-3 | Display subtitles showing the weather.'
         with self.assertRaises(InstructionError):
