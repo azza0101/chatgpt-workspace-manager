@@ -29,6 +29,9 @@ def save(path, data):
 def read(path, default):
     return json.loads(path.read_text(encoding='utf-8')) if path.exists() else default
 
+class StartUncertain(RuntimeError):
+    """The process may still start; don't spawn another or overwrite its files."""
+
 class WindowsUpdater:
     def __init__(self, worker, updater, data, state, source, process, engine=None, engine_dir=None):
         self.worker,self.updater,self.data,self.state=map(Path,(worker,updater,data,state))
@@ -116,11 +119,14 @@ class WindowsUpdater:
                 self.engine.stop(info)
             self.restore(journal)
             self.inflight.unlink(missing_ok=True)
-        if journal.get('engine_running') and not self.engine.is_running():
-            self.engine.start(journal['engine_executable'])
-        if journal.get('has_engine'): self.engine.unpause()
-        self.pause.unlink(missing_ok=True)
-        if journal['was_running']: self.process.start()
+        try:
+            if journal.get('engine_running') and not self.engine.is_running():
+                self.engine.start(journal['engine_executable'])
+            if journal.get('has_engine'): self.engine.unpause()
+            self.pause.unlink(missing_ok=True)
+            if journal['was_running']: self.process.start()
+        except StartUncertain:
+            journal['phase']='start_uncertain';save(self.journal,journal);raise
         state=read(self.state_file,{'installed':0,'blocked':0}); state['blocked']=journal['release']['version']
         save(self.state_file,state); self.journal.unlink(missing_ok=True)
         return 'blocked'
@@ -133,6 +139,8 @@ class WindowsUpdater:
         self.inflight.unlink(missing_ok=True)
         if journal.get('engine_running') and not self.engine.is_running():
             try: self.engine.start(journal['engine_executable'])
+            except StartUncertain:
+                journal['phase']='start_uncertain';save(self.journal,journal);raise
             except Exception:
                 if not self.engine.is_running(): return self.recover(journal)
                 raise
@@ -145,6 +153,8 @@ class WindowsUpdater:
         self.pause.unlink(missing_ok=True)
         if journal['was_running'] and not self.process.is_running():
             try: self.process.start()
+            except StartUncertain:
+                journal['phase']='start_uncertain';save(self.journal,journal);raise
             except Exception:
                 if not self.process.is_running(): return self.recover(journal)
                 raise
@@ -153,15 +163,23 @@ class WindowsUpdater:
         save(self.state_file,state); self.journal.unlink(missing_ok=True)
         return 'installed'
 
+    def resume_waiting(self,journal):
+        if journal.get('has_engine'): self.engine.unpause()
+        self.pause.unlink(missing_ok=True)
+        if journal['was_running'] and not self.process.is_running():
+            # Persist uncertainty before spawning, so a crash cannot spawn again.
+            journal['phase']='start_uncertain';save(self.journal,journal)
+            self.process.start()
+        self.journal.unlink(missing_ok=True)
+
     def tick(self,release):
         state=read(self.state_file,{'installed':0,'blocked':0})
         journal=read(self.journal,None)
+        if journal and journal['phase']=='start_uncertain': return 'blocked'
         if journal and journal['phase']=='applying': return self.recover(journal)
         if journal and journal['phase']=='applied': return self.finish(journal)
         if journal and journal['release']!=release:
-            if journal.get('has_engine'): self.engine.unpause()
-            self.pause.unlink(missing_ok=True); self.journal.unlink(missing_ok=True)
-            if journal['was_running'] and not self.process.is_running(): self.process.start()
+            self.resume_waiting(journal)
             return 'waiting'
         if not journal and isinstance(release,dict) and release.get('approved') is False:
             return 'idle'
@@ -212,8 +230,6 @@ class WindowsUpdater:
             elif journal['phase']=='waiting' and not self.process.is_running():
                 # No file was replaced: release the pause and resume the original
                 # watcher instead of leaving it stopped after a failed preflight.
-                if journal.get('has_engine'): self.engine.unpause()
-                self.pause.unlink(missing_ok=True); self.journal.unlink(missing_ok=True)
                 state['blocked']=release['version']; save(self.state_file,state)
-                if journal['was_running']: self.process.start()
+                self.resume_waiting(journal)
             raise

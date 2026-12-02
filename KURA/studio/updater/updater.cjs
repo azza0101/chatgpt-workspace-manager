@@ -140,7 +140,7 @@ async function main(){
    await status('blocked',release.version,detail);return;
   }
   if(windows.status==='waiting') {await status('available',release.version,'Aggiornamento Windows in attesa della fine del lavoro.');return}
-  if(windows.status==='blocked') {await status('blocked',release.version,'Aggiornamento Windows ripristinato; serve una nuova release.');return}
+  if(windows.status==='blocked') {await status('blocked',release.version,'Aggiornamento Windows sospeso; verifica richiesta.');return}
   if(!['disabled','idle','installed'].includes(windows.status)) {await status('blocked',release.version,'Stato aggiornamento Windows inatteso.');return}
   if(Number.isSafeInteger(release.requiresWindows) && (windows.status==='disabled'||!Number.isSafeInteger(windows.installed)||windows.installed<release.requiresWindows)) {
    await status('available',release.version,'In attesa della versione Windows richiesta.');return;

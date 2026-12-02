@@ -5,7 +5,7 @@ import unittest
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
-from windows_release import WindowsUpdater
+from windows_release import WindowsUpdater, StartUncertain
 
 def sha(b): return hashlib.sha256(b).hexdigest()
 
@@ -144,5 +144,13 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual((folder/'server.py').read_bytes(),b'old-engine')
         self.assertTrue(engine.running);self.assertEqual(engine.starts,1)
         self.assertEqual(self.process.starts,1);self.assertFalse(engine.paused)
+    def test_uncertain_start_never_spawns_a_second_worker_or_rolls_back_running_code(self):
+        self.runner.tick(self.release);self.process.running=False
+        def uncertain(): self.process.starts+=1;raise StartUncertain('unknown')
+        self.process.start=uncertain
+        with self.assertRaises(StartUncertain):self.runner.tick(self.release)
+        self.assertEqual((self.worker/'kura_names.py').read_bytes(),b'new')
+        self.assertEqual(self.runner.tick(self.release),'blocked')
+        self.assertEqual(self.process.starts,1)
 
 if __name__=='__main__': unittest.main()

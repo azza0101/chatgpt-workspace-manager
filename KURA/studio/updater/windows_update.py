@@ -10,7 +10,7 @@ import time
 import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
-from windows_release import WindowsUpdater, WATCHER_FILES, UPDATER_FILES, ENGINE_FILES, sha, read
+from windows_release import WindowsUpdater, StartUncertain, WATCHER_FILES, UPDATER_FILES, ENGINE_FILES, sha, read
 
 REF='refs/remotes/origin/codex/kura-release-channel'
 
@@ -40,7 +40,7 @@ class WorkerProcess:
             if self.is_running(): return
             if child.poll() is not None: raise RuntimeError('Watcher non avviato dopo aggiornamento')
             time.sleep(.25)
-        raise RuntimeError('Avvio watcher non confermato')
+        raise StartUncertain('Avvio watcher non confermato; verifica richiesta')
 
 class EngineProcess:
     def __init__(self,root,data): self.root,self.data=Path(root),Path(data)
@@ -101,7 +101,7 @@ class EngineProcess:
                     if self.status()['pid']==child.pid: return
                 except ValueError: pass
             time.sleep(.25)
-        raise RuntimeError('Avvio motore non confermato')
+        raise StartUncertain('Avvio motore non confermato; verifica richiesta')
 
 def main():
     cfg=json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
