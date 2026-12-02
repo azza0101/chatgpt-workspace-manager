@@ -1,20 +1,32 @@
 {
   "schema": 1,
-  "version": 4,
+  "version": 5,
   "approved": true,
   "commit": "3b1ff91afc6dc35e6c8e6926ef42c713c685295e",
   "files": [
     {
-      "area": "updater",
-      "name": "windows_release.py",
-      "before": "189b13c75935770eac585a44829367c1ba29793cd2f7c8cd548191054971a032",
-      "after": "0674003cd68b6a46ab6b9e8542fc370a6150b22d0ef701f38fca7dca2f3865f9"
+      "area": "engine",
+      "name": "server.py",
+      "before": "feffc36d1aeb3c02abeb21581c02775fc79a5db3888fb03219ebed09c26f8e2e",
+      "after": "85709961d3806e4d7693d308b7c7b01782f8b8a302be6016dee97bfcf1cad700"
     },
     {
-      "area": "updater",
-      "name": "windows_update.py",
-      "before": "01e2907deba99bffca0a0894583d0188bdd5ddcee7ae1f7493106d574b9260a5",
-      "after": "7bb87b974f3c2dd378c7cdbfc130d0a44841dcea1d93e6388168d2d6b75f7cbc"
+      "area": "engine",
+      "name": "workflow_api.json",
+      "before": "f9fe2f2562ba9dfebca1853d3a9db6822c199680d5ce52bc058fb7e2c7c8b5a5",
+      "after": "111d600c0544fa2f3e1fa5f6e66a96a013ec313c18d7f349349bfddc1513a0cb"
+    },
+    {
+      "area": "engine",
+      "name": "updater.py",
+      "before": "ae412ff060101962093b83bf015147b474992e3fa3c43f8f9a2f76111b3968e5",
+      "after": "b6ab88035acecee7a5bc3ba59f4f89335b72520f11737a566bf7ab0b22f82138"
+    },
+    {
+      "area": "engine",
+      "name": "web/index.html",
+      "before": "315d50bbf27890c69139823a7c50a21ac0c21dc73a6e6c2af33657cc8f0160ab",
+      "after": "f052319ea3d0f56978c1a236b20d4a585f9ece2b4045f0f74e89d34658f9ebe9"
     }
   ]
 }
