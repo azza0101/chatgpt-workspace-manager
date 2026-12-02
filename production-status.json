@@ -120,7 +120,7 @@
         "render_once.py": "752eb83eb5b186cce33e670f1c947fb4e7b65a17bd4581bb66f0876480f4ba07",
         "revision_parser.py": "a62ce399f65101ce4219c5ecda3657b298a945a5cfa4225de8c157469353306e",
         "revision_store.py": "281f6c54f26ca9baf7a918626a9ead5d6f205bf92e84dd4a2cf78e09240d6c78",
-        "selected_planner.py": "060d5ae4b4cd55007e98d8c3eec9b924c0a6fd0be2f4165545c0274adbe0a6dc",
+        "selected_planner.py": "a04ff4f6ffa198d57b713e03a5a132de0c10d4e105445d24b0cee2801c7ff80d",
         "sheets_bridge.py": "71727eb406436e33d39279d4ed14bf7dacd37a6cb99c8e21ed79b8ea36bd84f1",
         "sheets_queue.py": "6b2982762c2bcaa6959a91b3f8b095572c991d71ac73fad5e82fb5f95f92ff24",
         "srt_tools.py": "83e7576c241d48a95590ebd22a10ab7876f45091442aa393b486d00110d9983c",
@@ -132,6 +132,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 9
+    "installed": 10
   }
 }
