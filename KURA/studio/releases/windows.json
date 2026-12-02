@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": 1,
+  "approved": true,
+  "commit": "e50702070256b2bd762c3f8e280534d6c41f5296",
+  "files": [
+    {
+      "area": "watcher",
+      "name": "kura_watcher.py",
+      "before": "55579451808f71f5ec3cb7d85c070b7eb4768c456a840e9cf7d202551476c068",
+      "after": "55579451808f71f5ec3cb7d85c070b7eb4768c456a840e9cf7d202551476c068"
+    }
+  ]
+}
