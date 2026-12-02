@@ -1,7 +1,26 @@
 {
   "schema": 1,
   "group": "production",
-  "version": 0,
+  "version": 1,
   "approved": false,
-  "targets": []
+  "targets": [],
+  "draft": {
+    "status": "awaiting_verified_production_baseline",
+    "candidateCommit": "45473e77ac37f7ea58969c22698ab2f810a29236",
+    "candidateBranch": "codex/kura-release-001-draft",
+    "summary": [
+      "Dettagli generazione",
+      "Duplica e modifica",
+      "2D Paper Flat",
+      "2D Paper Cutout",
+      "2D Paper Handmade"
+    ],
+    "missing": [
+      "Export sorgenti realmente pubblicati per owner e kiwi",
+      "Output inspect per entrambi i deployment: baseVersion, headHash e SHA-256 file",
+      "Riconciliazione modifiche pubblicate, verifica compatibilità watcher e disponibilità ricevute SQLite",
+      "Commit finali raggiungibili dai rami già scaricati dall'installatore; targets completi"
+    ],
+    "note": "Bozza non installabile. Non impostare approved=true con targets vuoti. Nessun aggiornamento PC o LAB."
+  }
 }
