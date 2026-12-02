@@ -167,7 +167,7 @@ function kuraBuiltinSets_() {
 }
 
 // Owner setup on rollout, never runs on a page load. Idempotent after interruptions.
-function inizializzaCatalogoIstruzioni_() { return inizializzaIstruzioni_(false); }
+function inizializzaCatalogoIstruzioni_() { return inizializzaIstruzioni_(); }
 
 // Explicit user action: seed missing catalog revisions only; never activate the queue protocol.
 function installaPresetKura() {
@@ -175,7 +175,7 @@ function installaPresetKura() {
   return listInstructionSets();
 }
 
-function inizializzaIstruzioni_(includeQueueColumn=true) {
+function inizializzaIstruzioni_() {
   return withKuraQueue_(({sheet})=>{
     const book=sheet.getParent();
     const tab=book.getSheetByName(KURA_SET_TAB_) || book.insertSheet(KURA_SET_TAB_);
@@ -187,31 +187,7 @@ function inizializzaIstruzioni_(includeQueueColumn=true) {
       else if (record.locked && kuraSetRevision_(tab,index,record.revisionId).raw !== JSON.stringify(record))
         throw new Error('L’archivio OMNI originale presente nel foglio ha contenuto diverso.');
     }
-    if (!includeQueueColumn) { SpreadsheetApp.flush(); return; }
-    const width=sheet.getLastColumn(), headers=sheet.getRange(1,1,1,width).getDisplayValues()[0];
-    if (headers.indexOf(KURA_SET_COLUMN_) !== headers.lastIndexOf(KURA_SET_COLUMN_))
-      throw new Error('Intestazione Selezione istruzioni duplicata.');
-    if (!headers.includes(KURA_SET_COLUMN_)) {
-      if (width === sheet.getMaxColumns()) sheet.insertColumnsAfter(width,1);
-      sheet.getRange(1,width+1).setValues([[KURA_SET_COLUMN_]]);
-    }
+    // This release initializes only the catalog, never the queue headers.
     SpreadsheetApp.flush();
   });
-}
-
-function kuraSelectionForJob_(sheet, input, parentText, hasParent) {
-  if (!input || !['creative','provided','inherited'].includes(input.mode))
-    throw new Error('Seleziona come applicare le istruzioni.');
-  if (input.mode === 'inherited') {
-    if (!hasParent) throw new Error('Seleziona la versione da cui ereditare il prompt.');
-    const parent = parentText ? JSON.parse(parentText) : {schema:1,revisionId:null};
-    if (input.revisionId && parent.revisionId !== input.revisionId)
-      throw new Error('Per cambiare set scegli una revisione creativa.');
-    return {...parent,mode:'inherited'};
-  }
-  const tab = kuraSetTab_(sheet);
-  const {record,hash} = kuraSetRevision_(tab,kuraSetIndex_(tab),input.revisionId);
-  if (input.mode === 'creative' && record.format === 'omni')
-    throw new Error('Formato Omni nativo: il parser di produzione deve ancora essere verificato. Nessun lavoro inviato.');
-  return {schema:1,mode:input.mode,revisionId:record.revisionId,name:record.name,version:record.version,format:record.format,sha256:hash};
 }
