@@ -1,6 +1,8 @@
 import unittest
 
+import selected_planner
 from selected_planner import validate_editorial_relay
+from instruction_sets import Snapshot, compose_scene
 from instruction_sets import InstructionError
 
 
@@ -9,6 +11,27 @@ CUES = [{'start_ms': 0, 'end_ms': 1000, 'text': '10 giorni in una'},
 
 
 class EditorialSrtTest(unittest.TestCase):
+    def test_subtitles_are_rejected_even_without_srt(self):
+        text = 'GLOBAL\nGiulia opens a window.\nEVENT 0-3 | Display subtitles showing the weather.'
+        with self.assertRaises(InstructionError):
+            validate_editorial_relay(text, [], 'Giulia apre una finestra.')
+
+    def test_fixed_style_does_not_suggest_subtitles_or_use_negative_audio(self):
+        original = ('Keep the action above the frame centre, leaving the lower-middle area quiet for later subtitles.\n'
+                    'AUDIO: NO MUSIC. NO DIALOGUE. NO SPOKEN WORDS. NO VOICEOVER. NO LIP SYNC. '
+                    'Use the environmental sounds and SFX specified in the scene.')
+        self.assertTrue(hasattr(selected_planner, 'editorial_style_for_render'))
+        safe = selected_planner.editorial_style_for_render(original)
+        self.assertNotIn('subtitle', safe.lower())
+        self.assertNotIn('NO DIALOGUE', safe)
+        self.assertIn('environmental sounds and SFX', safe)
+        snap = Snapshot('creative', {}, None, {'styleText': original})
+        composed, _ = compose_scene(snap, 'GLOBAL\nGiulia.\nEVENT 0-5 | Action.', lambda _: 5,
+                                    style_for_render=safe)
+        self.assertEqual(snap.style, original)
+        self.assertIn(safe, composed)
+        self.assertNotIn('subtitle', composed.lower())
+
     def test_srt_narration_and_caption_are_rejected(self):
         bad = [
             'GLOBAL\nAudio: footsteps and the spoken Italian narration matching the subtitles.\nEVENT 0-5 | A walk.',
@@ -26,6 +49,8 @@ class EditorialSrtTest(unittest.TestCase):
     def test_sign_text_explicitly_requested_in_brief_is_allowed(self):
         text = 'GLOBAL\nA sign reads "capitale europea".\nEVENT 0-5 | Giulia shows the sign.'
         validate_editorial_relay(text, CUES, 'Un cartello con scritto "capitale europea".')
+        text = 'GLOBAL\nA sign says "SIATE RISPETTOSI".\nEVENT 0-5 | Giulia shows the sign.'
+        validate_editorial_relay(text, [], 'Un cartello con scritto "SIATE RISPETTOSI".')
 
     def test_negated_legacy_voice_description_is_not_a_positive_voice_request(self):
         for rule in ('No voice-over, subtitles, or captions.',

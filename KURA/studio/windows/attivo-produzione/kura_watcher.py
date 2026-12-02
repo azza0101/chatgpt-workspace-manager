@@ -290,8 +290,9 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
                 prompt, usage, latency, model=run_prompt(planning_brief, selected)
             else:
                 prompt, usage, latency, model=run_prompt(planning_brief)
-                from kura_stile_fisso import apply_style
-                prompt=apply_style(prompt)
+                from kura_stile_fisso import apply_style, STYLE_FILE
+                style=selected_planner.editorial_style_for_render(STYLE_FILE.read_text(encoding='utf-8'))
+                prompt=apply_style(prompt,style=style)
             calls=1
             record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='planning',model=model)
         selected_planner.validate_editorial_relay(prompt,editorial_cues,editorial_brief or scene_brief or '')
@@ -299,7 +300,8 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
         if selected:
             if selected.mode == 'creative' and not (cached and cached[0]):
                 scene_prompt=prompt
-                prompt,selected_duration=sets.compose_scene(selected,scene_prompt,validate_relay)
+                style=selected_planner.editorial_style_for_render(selected.style)
+                prompt,selected_duration=sets.compose_scene(selected,scene_prompt,validate_relay,style_for_render=style)
                 if requested_duration is not None and abs(selected_duration-float(requested_duration))>0.05:
                     raise sets.InstructionError('ISTRUZIONI_RELAY: la durata del prompt generato non coincide con quella richiesta. Nessun render avviato.')
             else:

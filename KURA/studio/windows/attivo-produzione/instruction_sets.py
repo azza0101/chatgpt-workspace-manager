@@ -151,9 +151,9 @@ def validate_relay_scene(scene, validator):
         raise InstructionError(ERR_RELAY) from exc
 
 
-def compose_scene(snapshot, scene, validator):
+def compose_scene(snapshot, scene, validator, style_for_render=None):
     duration = validate_relay_scene(scene, validator)
-    style = snapshot.style
+    style = snapshot.style if style_for_render is None else style_for_render
     if not style.strip():
         return scene, duration
     # The production entry point accepts one complete Relay prompt. Keep the scene's EVENT lines intact.

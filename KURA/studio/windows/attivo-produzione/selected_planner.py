@@ -30,10 +30,12 @@ EDITORIAL_SRT_CONTRACT = (
     'video prompt. Only exact words explicitly requested on a specific object in the separate '
     'brief or feedback may be shown. Write the final video prompt in positive descriptive terms: '
     'visible actions, expressive gestures, ambient sound and foley. This SRT rule takes precedence '
-    'over any earlier instructions about SRT wording.'
+    'over any earlier instructions about SRT wording. In every scene, leave narration and subtitles '
+    'to the editor. Describe only elements that are present; avoid mentioning the absence of text, '
+    'dialogue or music in the video prompt.'
 )
 
-ERR_SRT = ('ISTRUZIONI_SRT: il prompt contiene parlato o testo ricavato dall’SRT. '
+ERR_SRT = ('ISTRUZIONI_SRT: il prompt contiene parlato, sottotitoli o testo copiato dall’SRT. '
            'Nessun render avviato: riprova o correggi il prompt.')
 _SPEECH = re.compile(
     r'\b(?:voice[- ]?overs?|voices?|narration|narrators?|dialogues?|speech|'
@@ -43,6 +45,16 @@ _SUBTITLE = re.compile(
     r'\b(?:add|show|display|overlay|write|render|place|include|animate)\b[^\n.!?;]{0,80}\b(?:subtitles?|captions?)\b|'
     r'\b(?:subtitles?|captions?)\b[^\n.!?;]{0,80}\b(?:appears?|displays?|reads?|shown|visible|overlay)\b', re.I)
 _QUOTED = re.compile(r'"([^"\n]+)"|“([^”\n]+)”|«([^»\n]+)»')
+
+
+def editorial_style_for_render(style):
+    """Remove two production-style cues that can invite text or negative audio."""
+    style = style.replace('leaving the lower-middle area quiet for later subtitles',
+                          'keeping the lower-middle area visually calm and uncluttered')
+    style = style.replace('AUDIO: NO MUSIC. NO DIALOGUE. NO SPOKEN WORDS. NO VOICEOVER. NO LIP SYNC. '
+                          'Use the environmental sounds and SFX specified in the scene.',
+                          'AUDIO: Use the environmental sounds and SFX specified in the scene.')
+    return style
 
 
 def _words(text):
@@ -65,14 +77,23 @@ def _negated_at(text, start):
 
 def validate_editorial_relay(prompt, cues, explicit_brief=''):
     """Stop clear SRT-to-speech or SRT-to-caption leaks before rendering."""
-    if not cues:
-        return
+    allowed = _words(explicit_brief or '')
     for pattern in (_SPEECH, _SUBTITLE):
         for match in pattern.finditer(prompt):
+            if pattern is _SPEECH and match.group().casefold() in ('say', 'says', 'said', 'saying'):
+                # "A sign says ..." is lettering, not speech, when the brief explicitly supplies it.
+                before = prompt[max(0, match.start()-80):match.start()]
+                quote = _QUOTED.match(prompt[match.end():].lstrip())
+                if (re.search(r'\b(?:sign|poster|label|board|card|banner|voucher|screen|book|map)\s+(?:clearly\s+)?$', before, re.I)
+                        and quote):
+                    words = _words(next(part for part in quote.groups() if part is not None))
+                    if words and re.search(r'(?<!\w)'+re.escape(words)+r'(?!\w)', allowed):
+                        continue
             if not _negated_at(prompt, match.start()):
                 raise InstructionError(ERR_SRT)
+    if not cues:
+        return
     transcript = ' '.join(_words(cue.get('text', '')) for cue in cues)
-    allowed = _words(explicit_brief or '')
     for match in _QUOTED.finditer(prompt):
         phrase = _words(next(part for part in match.groups() if part is not None))
         if len(phrase) < 3:

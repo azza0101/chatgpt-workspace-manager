@@ -42,11 +42,12 @@ def unpack(value):
     return text, json.loads(options)
 
 
-def revision(version, fmt='relay', style_only=False):
+def revision(version, fmt='relay', style_only=False, style_text=None):
     identifier='brief@'+str(version)
     obj=dict(schema=1,setId='brief',revisionId=identifier,name='Brief '+str(version),version=version,
              format=fmt,creativeText='Regole '+str(version)+'\n🌊\n', styleText='GLOBAL KURA STYLE & RULES\nStile '+str(version),locked=False)
     if style_only: obj['creativeText']=''
+    if style_text is not None: obj['styleText']=style_text
     raw=json.dumps(obj,ensure_ascii=False).encode()
     meta={k:obj[k] for k in ('schema','revisionId','name','version','format')}
     meta['sha256']=sets.digest(raw)
@@ -303,6 +304,20 @@ def post(url,**kwargs):
         self.assertEqual(self.packets[-1]['prompt'],first_prompt)
         self.assertEqual(self.packets[-1]['seed'],42)
         self.assertEqual(len(self.sent()),1)
+
+    def test_window_scene_drops_subtitle_cue_from_render_but_preserves_original_snapshot(self):
+        original=('GLOBAL KURA STYLE & RULES\nPaper-cut style, leaving the lower-middle area quiet for later subtitles.\n'
+                  'AUDIO: NO MUSIC. NO DIALOGUE. NO SPOKEN WORDS. NO VOICEOVER. NO LIP SYNC. '
+                  'Use the environmental sounds and SFX specified in the scene.')
+        chosen=revision(1,style_text=original)
+        rid,_=self.request('creative',chosen,Brief='Giulia apre una finestra.',SRT='')
+        with self.assertRaises(AtRenderBoundary): self.run_request(rid)
+        self.assertNotIn('subtitle',self.packets[-1]['prompt'].lower())
+        self.assertNotIn('NO DIALOGUE',self.packets[-1]['prompt'])
+        self.assertIn('environmental sounds and SFX',self.packets[-1]['prompt'])
+        saved=self.db.execute('SELECT style_text,rendered_prompt FROM kura_request_instructions_v1 WHERE request_id=?',(rid,)).fetchone()
+        self.assertEqual(saved[0],original)
+        self.assertEqual(saved[1],self.packets[-1]['prompt'])
 
 
 if __name__=='__main__':
