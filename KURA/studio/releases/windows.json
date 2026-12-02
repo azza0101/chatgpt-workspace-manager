@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "version": 3,
+  "version": 4,
   "approved": true,
-  "commit": "c38528bb976cab76e0e2560100f7c95f273d0b7e",
+  "commit": "3b1ff91afc6dc35e6c8e6926ef42c713c685295e",
   "files": [
     {
       "area": "updater",
-      "name": "updater.cjs",
-      "before": "dca47f2ab95771d297039665638a9cd86cd45d0d50d8f745a3238379a103612e",
-      "after": "cb308b5c5e069afed170cdecfca7f8d143940e705e591d18e7f4f804b9503452"
+      "name": "windows_release.py",
+      "before": "189b13c75935770eac585a44829367c1ba29793cd2f7c8cd548191054971a032",
+      "after": "0674003cd68b6a46ab6b9e8542fc370a6150b22d0ef701f38fca7dca2f3865f9"
     },
     {
       "area": "updater",
-      "name": "github-status.cjs",
-      "before": "bbc21bdc4b95d2ff2678bc7453c370036d6a3d17a418a4d16977e15ce1031458",
-      "after": "9d4e24e70ecba97ab5b2f96baef25ad23d28d5ab88ace6e795f1268844c47efc"
+      "name": "windows_update.py",
+      "before": "01e2907deba99bffca0a0894583d0188bdd5ddcee7ae1f7493106d574b9260a5",
+      "after": "7bb87b974f3c2dd378c7cdbfc130d0a44841dcea1d93e6388168d2d6b75f7cbc"
     }
   ]
 }
