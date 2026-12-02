@@ -32,6 +32,15 @@ class EditorialSrtTest(unittest.TestCase):
         self.assertIn(safe, composed)
         self.assertNotIn('subtitle', composed.lower())
 
+    def test_known_negative_text_sentence_becomes_positive_direction(self):
+        self.assertTrue(hasattr(selected_planner, 'editorial_scene_for_render'))
+        scene = 'GLOBAL\nGiulia opens a window. No written text appears on any element.\nEVENT 0-3 | She looks up.'
+        safe = selected_planner.editorial_scene_for_render(scene, 'Giulia apre una finestra.')
+        self.assertNotIn('No written text', safe)
+        self.assertIn('clean and uncluttered', safe)
+        requested = 'A sign reads "No written text appears on any element."'
+        self.assertEqual(selected_planner.editorial_scene_for_render(requested, requested), requested)
+
     def test_srt_narration_and_caption_are_rejected(self):
         bad = [
             'GLOBAL\nAudio: footsteps and the spoken Italian narration matching the subtitles.\nEVENT 0-5 | A walk.',

@@ -57,6 +57,15 @@ def editorial_style_for_render(style):
     return style
 
 
+def editorial_scene_for_render(scene, explicit_brief=''):
+    # Replace the exact negative direction observed in the window scene, while
+    # preserving it if a user actually requested those words as lettering.
+    negative = 'No written text appears on any element.'
+    if negative.casefold() in (explicit_brief or '').casefold():
+        return scene
+    return scene.replace(negative, 'Keep the surfaces clean and uncluttered.')
+
+
 def _words(text):
     return ' '.join(re.findall(r'\w+', text.casefold(), flags=re.UNICODE))
 

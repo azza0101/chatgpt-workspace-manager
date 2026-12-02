@@ -288,8 +288,10 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
                         'Descrivi soggetti, ambiente, azioni, suono e tempi. Lo stile visivo fisso '
                         'viene aggiunto dal programma: ometti il blocco GLOBAL KURA STYLE & RULES.')
                 prompt, usage, latency, model=run_prompt(planning_brief, selected)
+                prompt=selected_planner.editorial_scene_for_render(prompt,editorial_brief or scene_brief or '')
             else:
                 prompt, usage, latency, model=run_prompt(planning_brief)
+                prompt=selected_planner.editorial_scene_for_render(prompt,editorial_brief or scene_brief or '')
                 from kura_stile_fisso import apply_style, STYLE_FILE
                 style=selected_planner.editorial_style_for_render(STYLE_FILE.read_text(encoding='utf-8'))
                 prompt=apply_style(prompt,style=style)

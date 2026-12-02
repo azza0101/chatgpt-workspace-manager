@@ -311,8 +311,12 @@ def post(url,**kwargs):
                   'Use the environmental sounds and SFX specified in the scene.')
         chosen=revision(1,style_text=original)
         rid,_=self.request('creative',chosen,Brief='Giulia apre una finestra.',SRT='')
-        with self.assertRaises(AtRenderBoundary): self.run_request(rid)
+        scene=('GLOBAL\nGiulia opens a window. No written text appears on any element.\n'
+               'EVENT 0-5 | She looks upward.')
+        with mock.patch.object(self.worker,'run_prompt',return_value=(scene,None,None,'fixture')):
+            with self.assertRaises(AtRenderBoundary): self.run_request(rid)
         self.assertNotIn('subtitle',self.packets[-1]['prompt'].lower())
+        self.assertNotIn('No written text',self.packets[-1]['prompt'])
         self.assertNotIn('NO DIALOGUE',self.packets[-1]['prompt'])
         self.assertIn('environmental sounds and SFX',self.packets[-1]['prompt'])
         saved=self.db.execute('SELECT style_text,rendered_prompt FROM kura_request_instructions_v1 WHERE request_id=?',(rid,)).fetchone()
