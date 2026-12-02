@@ -3,7 +3,7 @@
   "group": "production",
   "channels": {
     "owner": {
-      "version": 20,
+      "version": 22,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
       "files": [
         {
@@ -14,12 +14,12 @@
         {
           "name": "Code",
           "type": "SERVER_JS",
-          "sha256": "565ea528f0aa3935c085ef2ef41149b3529bb5f1c585e69af87c39fb20d56e69"
+          "sha256": "4203408eb9371058e228e6f5847e785acd6bbe62306e73a824086ef36d2c5acc"
         },
         {
           "name": "Istruzioni",
           "type": "SERVER_JS",
-          "sha256": "8152a0fa6cc228dbcad517b0ed5b5efa5bd0d0aa0ebae8c188e4120cd17d000f"
+          "sha256": "b534a53637e7300b1c1664a4ecc0a24920ec1061e10ffbb082bf755956688420"
         },
         {
           "name": "IstruzioniOriginali",
@@ -34,7 +34,7 @@
         {
           "name": "Studio",
           "type": "HTML",
-          "sha256": "acf0417e47067d80ede3db4183dcdccc899a4c35b63da23ef43ed57dd221f11b"
+          "sha256": "9ea7640665c764bebc96edc792d6e9150d2e93c14cf795a0823963abc75b47a5"
         },
         {
           "name": "appsscript",
