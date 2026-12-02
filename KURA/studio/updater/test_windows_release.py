@@ -18,6 +18,17 @@ class FakeProcess:
         if self.running: raise ValueError('occupied')
         yield
 
+class FakeEngine:
+    def __init__(self): self.running=True;self.ready=False;self.stops=0;self.starts=0;self.paused=False
+    def is_running(self): return self.running
+    def pause(self): self.paused=True
+    def unpause(self): self.paused=False
+    def status(self): return {'ready':self.ready,'pid':123,'executable':'python.exe'}
+    def stop(self,info):
+        if not self.ready: raise ValueError('busy')
+        self.running=False;self.stops+=1
+    def start(self,executable): self.running=True;self.starts+=1
+
 class ReleaseTest(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(); self.root=Path(self.tmp.name)
@@ -64,6 +75,14 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(self.runner.tick(self.release),'idle')
         self.assertFalse((self.data/'windows-update-pause').exists())
         self.assertEqual((self.worker/'kura_names.py').read_bytes(),b'old')
+    def test_changed_release_cancels_wait_and_restarts_original_worker(self):
+        self.assertEqual(self.runner.tick(self.release),'waiting')
+        self.process.running=False
+        draft=dict(self.release,version=2,approved=False)
+        self.assertEqual(self.runner.tick(draft),'waiting')
+        self.assertFalse((self.data/'windows-update-pause').exists())
+        self.assertEqual((self.worker/'kura_names.py').read_bytes(),b'old')
+        self.assertEqual(self.process.starts,1)
     def test_stopped_worker_stays_stopped(self):
         self.process.running=False
         self.assertEqual(self.runner.tick(self.release),'installed')
@@ -85,5 +104,45 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual((self.worker/'kura_names.py').read_bytes(),b'old')
         self.assertEqual((self.worker/'kura_watcher.py').read_bytes(),b'old-watcher')
         self.assertEqual(self.process.starts,1)
+    def test_engine_update_waits_for_comfy_and_restarts_both_services(self):
+        folder=self.root/'engine';folder.mkdir();(folder/'server.py').write_bytes(b'old-engine')
+        self.release['files'].append({'area':'engine','name':'server.py','before':sha(b'old-engine'),'after':sha(b'new')})
+        engine=FakeEngine()
+        self.runner=WindowsUpdater(self.worker,self.updater,self.data,self.state,lambda *_:b'new',self.process,engine,folder)
+        self.assertEqual(self.runner.tick(self.release),'waiting')
+        self.process.running=False
+        self.assertEqual(self.runner.tick(self.release),'waiting')
+        self.assertEqual((folder/'server.py').read_bytes(),b'old-engine')
+        self.assertTrue(engine.paused);self.assertEqual(engine.stops,0)
+        engine.ready=True
+        self.assertEqual(self.runner.tick(self.release),'installed')
+        self.assertEqual((folder/'server.py').read_bytes(),b'new')
+        self.assertEqual((engine.stops,engine.starts,self.process.starts),(1,1,1))
+        self.assertFalse(engine.paused)
+    def test_engine_offline_stays_offline(self):
+        folder=self.root/'engine';folder.mkdir();(folder/'server.py').write_bytes(b'old-engine')
+        self.release['files']=[{'area':'engine','name':'server.py','before':sha(b'old-engine'),'after':sha(b'new')}]
+        engine=FakeEngine();engine.running=False;self.process.running=False
+        runner=WindowsUpdater(self.worker,self.updater,self.data,self.state,lambda *_:b'new',self.process,engine,folder)
+        self.assertEqual(runner.tick(self.release),'installed');self.assertEqual(engine.starts,0)
+    def test_interrupted_engine_update_restores_files_and_both_services(self):
+        folder=self.root/'engine';folder.mkdir();(folder/'server.py').write_bytes(b'old-engine')
+        self.release['files'].append({'area':'engine','name':'server.py','before':sha(b'old-engine'),'after':sha(b'new')})
+        engine=FakeEngine();engine.ready=True
+        runner=WindowsUpdater(self.worker,self.updater,self.data,self.state,lambda *_:b'new',self.process,engine,folder)
+        runner.tick(self.release);self.process.running=False
+        import windows_release
+        original=windows_release.os.replace
+        def crash(src,dst):
+            if Path(dst)==folder/'server.py': raise KeyboardInterrupt()
+            return original(src,dst)
+        with patch.object(windows_release.os,'replace',side_effect=crash):
+            with self.assertRaises(KeyboardInterrupt):runner.tick(self.release)
+        self.assertFalse(engine.running)
+        self.assertEqual(runner.tick(self.release),'blocked')
+        self.assertEqual((self.worker/'kura_names.py').read_bytes(),b'old')
+        self.assertEqual((folder/'server.py').read_bytes(),b'old-engine')
+        self.assertTrue(engine.running);self.assertEqual(engine.starts,1)
+        self.assertEqual(self.process.starts,1);self.assertFalse(engine.paused)
 
 if __name__=='__main__': unittest.main()
