@@ -102,19 +102,21 @@
         "execution_receipts.py": "3e03864f7b6d40cf80fa4e61431cfe11ca03e4863065c882623eef3559dd068c",
         "google_queue.py": "555b8629d1623a8844a353ccf92b982bc505bcdd4dc95c5a9ce832ba29ddf320",
         "gui_protocol.py": "417fe5226052f340d311cd0b6b82fe685addf3a0c02c0e78816837ac5d157327",
+        "instruction_sets.py": "e0a131b4416b36778ccd03648d0f1ab0c137cf91d9e600cb5401b4ad154b5440",
         "kura_comfy_status.py": "96011f2eaa70a2370e519ca804dfaf49580c6ad06822a7d9d4ffe8e897a3a82a",
         "kura_names.py": "21a4896888b59c96fba3836c993d2dad25e0d5cda2294c3a47abf72f17e345f8",
-        "kura_prompt.py": "65d93df63d222e9b8140c2dd5a406fda3986dcf23a9d1c250c7f4abb91af6822",
+        "kura_prompt.py": "c172f56600ec9655daae3712de8bd13377a83eaf93c868ed3ea23792da4e395e",
         "kura_render_stop.py": "f44b4615aae48b6c76553d516425b4657552f6cca580f4469bc8707ae094d891",
         "kura_stile_fisso.py": "4b85d3a57678e83382a374317a11eb427581369c04fe6320bde0b2f7f23326f0",
-        "kura_watcher.py": "55579451808f71f5ec3cb7d85c070b7eb4768c456a840e9cf7d202551476c068",
+        "kura_watcher.py": "783b2f1aaed73634ede74142cae08202b9e731c08dbf4f1b257c26021065b1c4",
         "parametrics.py": "656f5ad59a6e9857b916f2849341d11f51c3288b64eb98593b8d61f34f06aa70",
         "queue_store.py": "89c97772b5c63c8fe39e72dd80a4b48184e8d7df523a208424ffc713fea4683c",
         "render_once.py": "752eb83eb5b186cce33e670f1c947fb4e7b65a17bd4581bb66f0876480f4ba07",
         "revision_parser.py": "a62ce399f65101ce4219c5ecda3657b298a945a5cfa4225de8c157469353306e",
         "revision_store.py": "281f6c54f26ca9baf7a918626a9ead5d6f205bf92e84dd4a2cf78e09240d6c78",
-        "sheets_bridge.py": "acb96257faa482a3e5f74ff12fc967d5aec8335ea8c6e4931d5d77a5bec23e6e",
-        "sheets_queue.py": "ee0f53f6b6bc6c0f66cb7a723131b6cbde891436e77a172f5e6011738f10f1bc",
+        "selected_planner.py": "1ecb9e3415e484b189b83860fbe0a3c7801fdcf9bf0dbb72ce7fd1d07c13baa6",
+        "sheets_bridge.py": "eadc68883b966914c7745aa836a5356f561e042084196b0d52f5ad75302391ce",
+        "sheets_queue.py": "6b2982762c2bcaa6959a91b3f8b095572c991d71ac73fad5e82fb5f95f92ff24",
         "srt_tools.py": "83e7576c241d48a95590ebd22a10ab7876f45091442aa393b486d00110d9983c",
         "stile_kura_05.txt": "890f5d001d063b5ac68da1ac2050d07f2ee41d93ea700ad27ee0845248ec45a9",
         "stop_integration.py": "601df839d06245ab4a396217035bc8a5cbf909291e3b3b29aba665302ec5c7bf",
@@ -124,6 +126,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 1
+    "installed": 2
   }
 }
