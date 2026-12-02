@@ -1,104 +1,79 @@
 {
   "schema": 1,
   "group": "production",
-  "version": 1,
+  "version": 2,
   "approved": true,
+  "requiresWindows": 2,
   "targets": [
     {
       "channel": "owner",
-      "baseVersion": 18,
+      "baseVersion": 20,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
-      "commit": "95e87c0ec322ba40eca7050fe18d5240ab00fa6b",
+      "commit": "8a48483943ef837608ac90c2179b01e8e28e8be6",
       "files": [
         {
           "name": "Code",
           "type": "SERVER_JS",
           "path": "KURA/studio/apps-script/Code.gs",
-          "after": "565ea528f0aa3935c085ef2ef41149b3529bb5f1c585e69af87c39fb20d56e69",
-          "before": "cf8e7f98c36d718669f8d3adf70915f8e474b1d0c8f4905a6aecdfb41e1764bd"
+          "before": "565ea528f0aa3935c085ef2ef41149b3529bb5f1c585e69af87c39fb20d56e69",
+          "after": "4203408eb9371058e228e6f5847e785acd6bbe62306e73a824086ef36d2c5acc"
         },
         {
           "name": "Studio",
           "type": "HTML",
           "path": "KURA/studio/apps-script/Studio.html",
-          "after": "acf0417e47067d80ede3db4183dcdccc899a4c35b63da23ef43ed57dd221f11b",
-          "before": "2239dbb00d2550083a935d5b9d396e5bd76e72b2a4deda83ef995fbff3cd6162"
+          "before": "acf0417e47067d80ede3db4183dcdccc899a4c35b63da23ef43ed57dd221f11b",
+          "after": "9ea7640665c764bebc96edc792d6e9150d2e93c14cf795a0823963abc75b47a5"
         },
         {
           "name": "Istruzioni",
           "type": "SERVER_JS",
           "path": "KURA/studio/apps-script/Istruzioni.gs",
-          "after": "8152a0fa6cc228dbcad517b0ed5b5efa5bd0d0aa0ebae8c188e4120cd17d000f",
-          "before": null
-        },
-        {
-          "name": "IstruzioniOriginali",
-          "type": "SERVER_JS",
-          "path": "KURA/studio/apps-script/IstruzioniOriginali.gs",
-          "after": "6c9a2a0f1007398a341e29684f82d274dd90fe991c88c5eb40ab97192d1a7f9b",
-          "before": null
+          "before": "8152a0fa6cc228dbcad517b0ed5b5efa5bd0d0aa0ebae8c188e4120cd17d000f",
+          "after": "b534a53637e7300b1c1664a4ecc0a24920ec1061e10ffbb082bf755956688420"
         }
       ]
     },
     {
       "channel": "kiwi",
-      "baseVersion": 19,
+      "baseVersion": 21,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
-      "commit": "95e87c0ec322ba40eca7050fe18d5240ab00fa6b",
+      "commit": "8a48483943ef837608ac90c2179b01e8e28e8be6",
       "files": [
         {
           "name": "Code",
           "type": "SERVER_JS",
           "path": "KURA/studio/apps-script/Code.gs",
-          "after": "565ea528f0aa3935c085ef2ef41149b3529bb5f1c585e69af87c39fb20d56e69",
-          "before": "cf8e7f98c36d718669f8d3adf70915f8e474b1d0c8f4905a6aecdfb41e1764bd"
+          "before": "565ea528f0aa3935c085ef2ef41149b3529bb5f1c585e69af87c39fb20d56e69",
+          "after": "4203408eb9371058e228e6f5847e785acd6bbe62306e73a824086ef36d2c5acc"
         },
         {
           "name": "Studio",
           "type": "HTML",
           "path": "KURA/studio/apps-script/Studio.html",
-          "after": "acf0417e47067d80ede3db4183dcdccc899a4c35b63da23ef43ed57dd221f11b",
-          "before": "2239dbb00d2550083a935d5b9d396e5bd76e72b2a4deda83ef995fbff3cd6162"
+          "before": "acf0417e47067d80ede3db4183dcdccc899a4c35b63da23ef43ed57dd221f11b",
+          "after": "9ea7640665c764bebc96edc792d6e9150d2e93c14cf795a0823963abc75b47a5"
         },
         {
           "name": "Istruzioni",
           "type": "SERVER_JS",
           "path": "KURA/studio/apps-script/Istruzioni.gs",
-          "after": "8152a0fa6cc228dbcad517b0ed5b5efa5bd0d0aa0ebae8c188e4120cd17d000f",
-          "before": null
-        },
-        {
-          "name": "IstruzioniOriginali",
-          "type": "SERVER_JS",
-          "path": "KURA/studio/apps-script/IstruzioniOriginali.gs",
-          "after": "6c9a2a0f1007398a341e29684f82d274dd90fe991c88c5eb40ab97192d1a7f9b",
-          "before": null
+          "before": "8152a0fa6cc228dbcad517b0ed5b5efa5bd0d0aa0ebae8c188e4120cd17d000f",
+          "after": "b534a53637e7300b1c1664a4ecc0a24920ec1061e10ffbb082bf755956688420"
         }
       ]
     }
   ],
   "notes": {
-    "status": "ready_for_owner_approval",
-    "verifiedBaseline": "83497abb1db172585605c2426a5aab178eecf8a2",
-    "candidateCommit": "95e87c0ec322ba40eca7050fe18d5240ab00fa6b",
     "summary": [
-      "Dettagli generazione su richiesta",
-      "Duplica e modifica",
-      "Catalogo versionato e tre preset 2D Paper Flat, Cutout, Handmade",
-      "Aggiunta esplicita dello stile ai Relay, senza GPT",
-      "Controllo link Reference Drive"
+      "Selezione versionata per ogni lavoro",
+      "Revisioni parametriche e Relay senza GPT",
+      "Preferenze condivise",
+      "Dettagli da SQLite e preset 2D conservati"
     ],
     "limitations": [
-      "Prompt effettivi storici e parametri avanzati disponibili solo quando esiste una ricevuta SQLite sincronizzata; il publisher Windows non fa parte di questo rilascio.",
-      "Selezione automatica dei set nei brief e OMNI nativo non abilitati; coda legacy preservata.",
-      "Nessun collaudo di render reale; controlli offline sui sorgenti e fixture."
-    ],
-    "verified": [
-      "Impronte SHA-256 dei file di partenza e dei quattro sorgenti finali",
-      "Due target completi con versioni e headHash da inspect",
-      "Sintassi, catalogo e preset, copia seed 0 e SRT, anti duplicazione stile Relay, validazione reference",
-      "Autenticazione, caricamento lavori, scrittura coda, annullamento, stop e codice updater invariati",
-      "15 secondi e favicon preservati"
+      "Omni nativo resta non supportato per la generazione",
+      "Nessun render né chiamata GPT di collaudo"
     ]
   }
 }
