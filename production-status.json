@@ -114,13 +114,13 @@
         "kura_prompt.py": "c172f56600ec9655daae3712de8bd13377a83eaf93c868ed3ea23792da4e395e",
         "kura_render_stop.py": "f44b4615aae48b6c76553d516425b4657552f6cca580f4469bc8707ae094d891",
         "kura_stile_fisso.py": "4b85d3a57678e83382a374317a11eb427581369c04fe6320bde0b2f7f23326f0",
-        "kura_watcher.py": "783b2f1aaed73634ede74142cae08202b9e731c08dbf4f1b257c26021065b1c4",
+        "kura_watcher.py": "2e965dbc9722ad9dd9898b028a4b53a6f2dc25ad50907524405aff67bd04d0c2",
         "parametrics.py": "656f5ad59a6e9857b916f2849341d11f51c3288b64eb98593b8d61f34f06aa70",
         "queue_store.py": "89c97772b5c63c8fe39e72dd80a4b48184e8d7df523a208424ffc713fea4683c",
         "render_once.py": "752eb83eb5b186cce33e670f1c947fb4e7b65a17bd4581bb66f0876480f4ba07",
         "revision_parser.py": "a62ce399f65101ce4219c5ecda3657b298a945a5cfa4225de8c157469353306e",
         "revision_store.py": "281f6c54f26ca9baf7a918626a9ead5d6f205bf92e84dd4a2cf78e09240d6c78",
-        "selected_planner.py": "1ecb9e3415e484b189b83860fbe0a3c7801fdcf9bf0dbb72ce7fd1d07c13baa6",
+        "selected_planner.py": "2760a27179be502f5751e8dee89858392bd394b6be16784695b77c38e56b8b2f",
         "sheets_bridge.py": "eadc68883b966914c7745aa836a5356f561e042084196b0d52f5ad75302391ce",
         "sheets_queue.py": "6b2982762c2bcaa6959a91b3f8b095572c991d71ac73fad5e82fb5f95f92ff24",
         "srt_tools.py": "83e7576c241d48a95590ebd22a10ab7876f45091442aa393b486d00110d9983c",
@@ -132,6 +132,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 6
+    "installed": 7
   }
 }
