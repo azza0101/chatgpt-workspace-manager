@@ -1,26 +1,20 @@
 {
   "schema": 1,
-  "version": 6,
+  "version": 7,
   "approved": true,
-  "commit": "1a0525bb9ac04d22b067a726a671557c91207e6a",
+  "commit": "e1cb01b299b83f08ca42a1538f05d7d8e36a8d2f",
   "files": [
     {
-      "area": "updater",
-      "name": "windows_release.py",
-      "before": "0674003cd68b6a46ab6b9e8542fc370a6150b22d0ef701f38fca7dca2f3865f9",
-      "after": "033e27917992726c9b4cc6ee8970311da0c5272d3b565e0139f992da4f110379"
+      "area": "watcher",
+      "name": "kura_watcher.py",
+      "before": "783b2f1aaed73634ede74142cae08202b9e731c08dbf4f1b257c26021065b1c4",
+      "after": "2e965dbc9722ad9dd9898b028a4b53a6f2dc25ad50907524405aff67bd04d0c2"
     },
     {
-      "area": "updater",
-      "name": "windows_update.py",
-      "before": "7bb87b974f3c2dd378c7cdbfc130d0a44841dcea1d93e6388168d2d6b75f7cbc",
-      "after": "ea5049a07dd4840f0257f52e64d7f30467a45b68cc5f69e1c0398915ffc66405"
-    },
-    {
-      "area": "updater",
-      "name": "updater.cjs",
-      "before": "cb308b5c5e069afed170cdecfca7f8d143940e705e591d18e7f4f804b9503452",
-      "after": "f08be57ef19799e16f0185ba57b3abab1d7bdb716e05785c88a57bd04b4447b6"
+      "area": "watcher",
+      "name": "selected_planner.py",
+      "before": "1ecb9e3415e484b189b83860fbe0a3c7801fdcf9bf0dbb72ce7fd1d07c13baa6",
+      "after": "2760a27179be502f5751e8dee89858392bd394b6be16784695b77c38e56b8b2f"
     }
   ]
 }
