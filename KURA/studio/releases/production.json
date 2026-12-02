@@ -2,7 +2,7 @@
   "schema": 1,
   "group": "production",
   "version": 1,
-  "approved": false,
+  "approved": true,
   "targets": [
     {
       "channel": "owner",
