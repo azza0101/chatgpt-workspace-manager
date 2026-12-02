@@ -561,6 +561,32 @@ function kuraActionRow_(table, id) {
 }
 
 // Read only the requested version, never the full prompt history on a list refresh.
+// Optional receipt from an independently verified SQLite publisher. Never infer execution from requested values.
+function kuraExecutionReceipt_(sheet,id) {
+  const tab=sheet.getParent().getSheetByName('Dettagli generazione');
+  if(!tab||tab.getLastRow()<2)return null;
+  const header=tab.getRange(1,1,1,3).getDisplayValues()[0];
+  if(header.join('|')!=='ID richiesta|SHA-256|Dati 1')throw Error('Registro dettagli non valido.');
+  const row=findKuraRow_(tab,0,id,true);
+  if(!row)return null;
+  const cells=tab.getRange(row,1,1,tab.getLastColumn()).getDisplayValues()[0];
+  if(cells[0]!==id||!/^[a-f0-9]{64}$/.test(cells[1]))throw Error('Ricevuta non valida.');
+  const chunks=cells.slice(2);
+  while(chunks.length&&chunks[chunks.length-1]==='')chunks.pop();
+  if(!chunks.length||chunks.length>40||chunks.some(x=>typeof x!=='string'||x.length>24001||!/^~[A-Za-z0-9+/=]+$/.test(x)))throw Error('Ricevuta incompleta.');
+  const bytes=Utilities.base64Decode(chunks.map(x=>x.slice(1)).join(''));
+  if(kuraSetDigest_(bytes)!==cells[1])throw Error('Impronta non valida.');
+  const d=JSON.parse(Utilities.newBlob(bytes).getDataAsString('UTF-8'));
+  if(d.schema!==1||d.requestId!==id||d.source!=='sqlite'||typeof d.prompt!=='string'||!d.prompt.trim()||d.prompt.length>50000)throw Error('Ricevuta non valida.');
+  const config={};
+  const raw=d.config||{};
+  for(const key of ['seed','width','height','duration_seconds','actual_frames','actual_fps','steps','megapixels','aspect','sampler','model','workflow_sha256','reference_image','style_lora','tao_lora','shift_video','shift_audio','keep_percent']){
+    const v=raw[key];
+    if(typeof v==='number'&&Number.isFinite(v)||typeof v==='string'&&v.length<=250&&!/[\r\n\x00]/.test(v))config[key]=v;
+  }
+  return {prompt:d.prompt,config};
+}
+
 function getGenerationDetails(id) {
   const table = kuraTable_(kuraSheetForUser_());
   const {sheet,index,width} = table;
@@ -619,6 +645,8 @@ function getGenerationDetails(id) {
   // Until the PC publishes a verified receipt, all effective engine fields remain unavailable.
   result.execution=null;
   result.executionNote='Prompt effettivo e configurazione del motore non ancora sincronizzati dal PC.';
+  try {result.execution=kuraExecutionReceipt_(sheet,id);if(result.execution)result.executionNote='Ricevuta SQLite sincronizzata; impronta verificata.';}
+  catch(_){result.execution=null;result.executionNote='Ricevuta di esecuzione non leggibile o incoerente. Nessun dato sostitutivo.';}
   return result;
 }
 

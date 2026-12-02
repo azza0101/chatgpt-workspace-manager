@@ -129,6 +129,19 @@ function saveInstructionSet(input) {
   });
 }
 
+function kuraPaperPresets_(sceneRules) {
+  const base=KURA_TESTED_STYLE_;
+  const first=base.indexOf('\n\n');
+  if(first<0||!base.startsWith('GLOBAL KURA STYLE & RULES\n')) throw new Error('Stile 05 non disponibile.');
+  return [["2d-paper-flat","2D Paper Flat","Grafica più piatta, pulita e leggibile. Carta stampata e silhouette semplici.","Flat two-dimensional printed-paper illustration. Build all characters and scenery from bold hand-cut silhouettes and broad solid colour fields, aligned on a single graphic plane. Use crisp imperfect scissor edges, fine matte paper fibres and restrained flat overlapping shapes. A tiny hard contact edge distinguishes overlapping pieces. Light is even and graphic, preserving the flat colours of the reference. Keep generous negative space and a clear silhouette for each requested action."],["2d-paper-cutout","2D Paper Cutout","Ritagli di carta più evidenti, stratificazione grafica e montaggio a incastro.","Hand-cut coloured construction paper collage, assembled from large distinct cut-paper shapes. Use visible cut edges, matte paper grain, occasional small registration offsets and a few thin flat overlapping paper layers. All pieces retain graphic planar silhouettes. Use narrow crisp contact shadows at touching edges, with even printed colour fields across their faces. Scene transitions feel like individual paper shapes sliding into position on a flat tabletop."],["2d-paper-handmade","2D Paper Handmade","Carta molto materica, animazione manuale a pose scandite, sempre 2D.","Handmade two-dimensional paper puppet stop-motion, with tangible matte paper fibres, slightly irregular hand-cut outlines and gently uneven printed colours. Build the subjects as flat articulated paper pieces, with deliberate discrete hand-positioned poses and small natural registration shifts. Hold readable poses between short movements. Use even diffuse illumination and minimal hard contact edges between adjacent flat paper pieces. Preserve clean graphic silhouettes, simple composition and the exact reference palette."]].map(([setId,name,description,opening])=>{
+    let style='GLOBAL KURA STYLE & RULES\n'+opening+base.slice(first);
+    // Keep the tested identity, reference roles, continuity and audio rules.
+    if(setId==='2d-paper-handmade')
+      style=style.replace('Use deliberate hand-positioned stop-motion poses, small registration shifts and selective gentle stepped camera movements.','Use clearly held hand-positioned paper-puppet poses, short stepped movements, subtle registration shifts and simple graphic camera moves.');
+    return [setId,name,description,'relay',sceneRules+" Prepara una scena Relay con GLOBAL e blocchi EVENT temporizzati. Nel GLOBAL descrivi soltanto il contesto specifico, i soggetti, le azioni, la camera e il suono. Lo stile visivo viene aggiunto separatamente dal programma. Mantieni i riferimenti spaziali, la continuità fra EVENT e le durate richieste.",style,false];
+  });
+}
+
 function kuraBuiltinSets_() {
   const files = KURA_OMNI_FILES_;
   const text = file => Utilities.newBlob(Utilities.base64Decode(file.base64)).getDataAsString('UTF-8');
@@ -146,6 +159,7 @@ function kuraBuiltinSets_() {
     ['stile-fisso-kura','Stile fisso KURA','Scena Relay con lo stile 05 delle prove KURA del 1 dicembre.','relay',
       sceneRules + ' Prepara una scena Relay con GLOBAL e blocchi EVENT temporizzati. Nel GLOBAL descrivi il contesto specifico della scena; il portale applica lo stile fisso separatamente.',KURA_TESTED_STYLE_,false]
   ];
+  defs.push(...kuraPaperPresets_(sceneRules));
   return defs.map(([setId,name,description,format,creativeText,styleText,locked])=>({
     schema:1,setId,revisionId:setId+'@1',version:1,name,description,format,creativeText,styleText,locked,
     ...(locked ? {origin:KURA_SET_SOURCE_,sourceFiles:files} : {})
@@ -154,6 +168,12 @@ function kuraBuiltinSets_() {
 
 // Owner setup on rollout, never runs on a page load. Idempotent after interruptions.
 function inizializzaCatalogoIstruzioni_() { return inizializzaIstruzioni_(false); }
+
+// Explicit user action: seed missing catalog revisions only; never activate the queue protocol.
+function installaPresetKura() {
+  inizializzaCatalogoIstruzioni_();
+  return listInstructionSets();
+}
 
 function inizializzaIstruzioni_(includeQueueColumn=true) {
   return withKuraQueue_(({sheet})=>{

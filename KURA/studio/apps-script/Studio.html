@@ -278,6 +278,7 @@ details.version-row {margin-bottom:0}
     <div class="instruction-menu">
       <label for="editSetChoice">Apri set</label><select id="editSetChoice"></select>
       <button class="textbutton" type="button" id="refreshSets">Aggiorna elenco</button>
+      <button class="refresh" type="button" id="installPaperPresets">Aggiungi preset 2D</button>
     </div>
     <p class="notice" id="setNotice" role="status"></p>
     <form id="setForm" hidden>
@@ -306,7 +307,7 @@ details.version-row {margin-bottom:0}
   <div id="generationBody"></div>
   <p id="generationNotice" class="notice" role="status"></p>
   <textarea id="generationFallback" class="small" readonly hidden aria-label="Dettagli generazione da copiare"></textarea>
-  <div class="links"><button type="button" id="generationCopy" disabled>Copia tutti i dati</button><button type="button" id="generationReuse" hidden>Riusa prompt e seed</button></div>
+  <div class="links"><button type="button" id="generationCopy" disabled>Copia tutti i dati</button><button type="button" id="generationReuse" hidden>Riusa prompt e seed</button><button type="button" id="generationDuplicate" disabled>Duplica e modifica</button></div>
 </dialog>
 <script>
 'use strict';
@@ -681,7 +682,7 @@ async function refreshInstructionSets() {
     menu.value = duplicateSource ? '' : editBase?.revisionId || '';
     if (selectedSetId && !rows.some(set=>set.revisionId===selectedSetId) && selectedSetId!==revision?.instruction?.revisionId)
       selectedSetId='';
-    if (firstLoad && !selectedSetId && !revision)
+    if (firstLoad && !selectedSetId && !revision && !byId('scene').value.trim())
       selectedSetId=rows.find(set=>set.setId==='stile-fisso-kura' && set.format==='relay')?.revisionId || '';
     if (activeView==='instructions' && !editBase && byId('setForm').hidden)
       setEditorNotice(rows.length ? 'Scegli un set da aprire oppure creane uno.' : 'Nessun set disponibile.');
@@ -716,6 +717,13 @@ byId('duplicateSet').onclick=()=>{
   fillSetEditor(editBase,true);byId('setName').focus();
 };
 byId('refreshSets').onclick=()=>refreshInstructionSets();
+byId('installPaperPresets').onclick=async()=>{
+  if(editorSaving||!confirmDiscardSet())return;
+  const button=byId('installPaperPresets');button.disabled=true;
+  try {await instructionCall('installaPresetKura');await refreshInstructionSets();setEditorNotice('Preset mancanti aggiunti; versioni esistenti conservate.');}
+  catch(_){setEditorNotice('Impossibile inizializzare il catalogo. Nessuna modifica alla coda.',true);}
+  finally{button.disabled=false;}
+};
 byId('exportSet').onclick=async()=>{
   const base=editBase;
   if (!base) return;
@@ -1025,6 +1033,54 @@ function failureCard(job) {
   return card;
 }
 
+function generationDuplicateDraft(data) {
+  const prompt=typeof data.execution?.prompt==='string' && data.execution.prompt.trim() ? data.execution.prompt : (data.prompt||'');
+  const relay=typeof prompt==='string'&&/^GLOBAL\s*(?:\r?\n|$)/.test(prompt.trim())&&/^EVENT\s+/m.test(prompt);
+  const brief=data.originalBrief||data.brief||'';
+  const srt=data.originalSrt||data.srt||'';
+  const seed=data.actualSeed!==''&&data.actualSeed!=null?String(data.actualSeed):String(data.seed??'');
+  const reference=data.reference||'';
+  return {scene:String(data.scene||'Scena').slice(0,186)+' — copia',brief,srt,prompt:relay?prompt:'',
+    mode:relay?'relay':'brief',seed:/^\d+$/.test(seed)&&Number(seed)<=MAX_SEED?seed:'',
+    reference:kuraReferenceError_(reference)?'':reference,referenceOmitted:Boolean(kuraReferenceError_(reference)),
+    format:['9:16','16:9','1:1'].includes(data.format)?data.format:'9:16',
+    duration: Number.isInteger(Number(data.duration))&&Number(data.duration)>=1&&Number(data.duration)<=15?String(Number(data.duration)):'',
+    set:data.set||null,hasInput:Boolean(relay||brief.trim()||srt.trim())};
+}
+function duplicateGeneration(data) {
+  if(sending)return;
+  const draft=generationDuplicateDraft(data);
+  if(!draft.hasInput){byId('generationNotice').textContent='Brief e prompt non registrati: non posso duplicarli.';return;}
+  if(byId('scene').value.trim()||byId('brief').value.trim()||byId('prompt').value.trim()||byId('srt').value.trim()||byId('feedback').value.trim()) {
+    if(!confirm('Sostituire il contenuto attuale di Componi con questa copia?'))return;
+  }
+  byId('generationDialog').close();
+  resetForm();
+  byId('scene').value=draft.scene;
+  byId('brief').value=draft.brief;
+  byId('srt').value=draft.srt;
+  byId('prompt').value=draft.prompt;
+  byId('seed').value=draft.seed;
+  byId('format').value=draft.format;
+  byId('reference').value=draft.reference;
+  byId('extra').open=Boolean(draft.reference);
+  mode=draft.mode==='relay'&&canRelay?'relay':'brief';
+  durationIsManual=true;updateEstimate();
+  byId('duration').value=draft.duration;
+  updateReferenceValidity();updateSeedControls();
+  // Never silently substitute the latest revision for a historical set.
+  if(selectionAvailable) {
+    selectedSetId=draft.set&&instructionSets.some(s=>s.revisionId===draft.set.revisionId)&&
+      (mode==='relay'||draft.set.format==='relay')?draft.set.revisionId:'';
+  }
+  syncMode();updateInstructionForm(true);
+  message('Copia modificabile; nessun invio eseguito. '+(mode==='relay'?'Prompt completo conservato. Cambia in Brief creativo per rielaborarlo. ':'Il prompt effettivo non è disponibile o non è Relay: usa il brief recuperato. ')+
+    (selectionAvailable&&!selectedSetId?'Scegli esplicitamente il set di istruzioni. ':'')+
+    (draft.referenceOmitted?'Reference storica non valida: sostituiscila se necessaria. ':'')+
+    (!draft.duration?'Scegli una durata valida. ':'')+
+    'I parametri avanzati non vengono riprodotti da questa copia.');
+}
+
 let generationDialogEpoch=0;
 function generationValue(value) {return value===null || value===undefined || value==='' ? 'Non registrato' : String(value);}
 function generationField(label,value,expanded=false) {
@@ -1047,6 +1103,8 @@ function generationDialogContent(data) {
   parts.push(['Istruzioni creative del set registrato',s?.creativeText],['Stile fisso del set registrato',s?.styleText],['Prompt Relay fornito',data.prompt],['Prompt effettivo inviato al motore',data.execution?.prompt],['Workflow e parametri effettivi',data.execution?.config ? JSON.stringify(data.execution.config,null,2) : data.executionNote]);
   for(const [label,value] of parts) body.append(generationField(label,value,label==='Brief di questa richiesta' && Boolean(value)));
   const report=['KURA Studio — '+data.scene+' · '+data.version,'ID: '+data.id,'Formato: '+generationValue(data.format),'Durata: '+generationValue(data.duration),'Seed effettivo: '+generationValue(data.actualSeed),data.setNote,...parts.map(([k,v])=>k+'\n'+generationValue(v))].join('\n\n');
+  byId('generationDuplicate').disabled=!generationDuplicateDraft(data).hasInput;
+  byId('generationDuplicate').onclick=()=>duplicateGeneration(data);
   byId('generationCopy').disabled=false;
   byId('generationCopy').onclick=async()=>{
     try {if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(report);byId('generationNotice').textContent='Dettagli copiati.';}
@@ -1060,6 +1118,8 @@ async function openGenerationDetails(job) {
   body.replaceChildren(element('p','meta','Caricamento dei dati salvati…'));
   byId('generationNotice').textContent='';
   byId('generationCopy').disabled=true;
+  byId('generationDuplicate').disabled=true;
+  byId('generationDuplicate').onclick=null;
   const area=byId('generationFallback');area.hidden=true;area.value='';
   const reuse=byId('generationReuse');
   reuse.hidden=job.status!=='Pronto'||!job.versionId||job.actualSeed==null||job.actualSeed==='';
