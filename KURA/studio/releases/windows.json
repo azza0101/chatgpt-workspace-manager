@@ -1,14 +1,20 @@
 {
   "schema": 1,
-  "version": 10,
+  "version": 11,
   "approved": true,
-  "commit": "33e66e0c4b9404e9f09b25e50b22788621eea9a7",
+  "commit": "4b6df8b95993b7936fc94cdf6306abcfeafebd23",
   "files": [
     {
       "area": "watcher",
+      "name": "kura_watcher.py",
+      "before": "166af64a761f9c1fab83371ac435b877ced9f0f9256e4e4c0627719d85e9e2a4",
+      "after": "9484871964c0124a379042033280c645d84bbc9514a025f582079bf5a741be5a"
+    },
+    {
+      "area": "watcher",
       "name": "selected_planner.py",
-      "before": "060d5ae4b4cd55007e98d8c3eec9b924c0a6fd0be2f4165545c0274adbe0a6dc",
-      "after": "a04ff4f6ffa198d57b713e03a5a132de0c10d4e105445d24b0cee2801c7ff80d"
+      "before": "a04ff4f6ffa198d57b713e03a5a132de0c10d4e105445d24b0cee2801c7ff80d",
+      "after": "2331c737a716c74f048fb28443b6e0376b590b4b47ff0b2d6a6d6fd0821ed75c"
     }
   ]
 }
