@@ -2,13 +2,14 @@
 
 A locally inspected kura_prompt.py calls send_planning_payload(payload, send) instead
 of send(payload). The caller retains ownership of the model, endpoint and transport.
-For unselected jobs this wrapper is transparent. The watcher will not run selected
-jobs until the local script declares the adapter and calls it explicitly.
+All creative jobs receive the shared SRT editorial rule. The watcher will not run
+selected jobs until the local script declares the adapter and calls it explicitly.
 """
 import ast
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 
 from instruction_sets import ERR_PREPARER, InstructionError, digest
@@ -21,6 +22,64 @@ RELAY_OUTPUT_CONTRACT = (
     'Use the requested video duration in seconds and end the final EVENT at that duration. '
     'The fixed visual style is applied separately by the program.'
 )
+EDITORIAL_SRT_CONTRACT = (
+    '\n\nFor this production, an SRT is editorial reference only: use its timecodes and meaning '
+    'to plan the visible actions and movements requested in the separate scene brief. '
+    'The editor adds the existing narration and subtitles during editing. Never reproduce SRT '
+    'wording as spoken dialogue, narration, subtitles, captions, signs, or on-screen text in the '
+    'video prompt. Only exact words explicitly requested on a specific object in the separate '
+    'brief or feedback may be shown. Write the final video prompt in positive descriptive terms: '
+    'visible actions, expressive gestures, ambient sound and foley. This SRT rule takes precedence '
+    'over any earlier instructions about SRT wording.'
+)
+
+ERR_SRT = ('ISTRUZIONI_SRT: il prompt contiene parlato o testo ricavato dall’SRT. '
+           'Nessun render avviato: riprova o correggi il prompt.')
+_SPEECH = re.compile(
+    r'\b(?:voice[- ]?overs?|voices?|narration|narrators?|dialogues?|speech|'
+    r'spoken\s+(?:\w+\s+){0,3}(?:words?|text|narration|dialogue)|speaks?|speaking|'
+    r'talks?|talking|say|says|said|saying|sings?|singing|reads?\s+aloud|conversations?)\b', re.I)
+_SUBTITLE = re.compile(
+    r'\b(?:add|show|display|overlay|write|render|place|include|animate)\b[^\n.!?;]{0,80}\b(?:subtitles?|captions?)\b|'
+    r'\b(?:subtitles?|captions?)\b[^\n.!?;]{0,80}\b(?:appears?|displays?|reads?|shown|visible|overlay)\b', re.I)
+_QUOTED = re.compile(r'"([^"\n]+)"|“([^”\n]+)”|«([^»\n]+)»')
+
+
+def _words(text):
+    return ' '.join(re.findall(r'\w+', text.casefold(), flags=re.UNICODE))
+
+
+def _negated_at(text, start):
+    # Legacy prompts may already say "no dialogue". Reject positive requests,
+    # rather than treating an existing prohibition as a demand for speech.
+    prefix = re.split(r'[.!?;\n|]', text[:start])[-1]
+    match = re.search(r'\b(?:no|without|avoid|omit|exclude)\b([^.!?;\n|]*)$', prefix, re.I)
+    if not match:
+        return False
+    allowed = {'additional','any','audible','captions','caption','dialogue','dialogues',
+               'human','logos','logo','music','narration','narrator','no','or','and','recorded',
+               'spoken','speech','subtitles','subtitle','text','visible','voice','voices',
+               'voiceover','over','words','word','written'}
+    return all(word in allowed for word in re.findall(r'\w+', match.group(1).casefold()))
+
+
+def validate_editorial_relay(prompt, cues, explicit_brief=''):
+    """Stop clear SRT-to-speech or SRT-to-caption leaks before rendering."""
+    if not cues:
+        return
+    for pattern in (_SPEECH, _SUBTITLE):
+        for match in pattern.finditer(prompt):
+            if not _negated_at(prompt, match.start()):
+                raise InstructionError(ERR_SRT)
+    transcript = ' '.join(_words(cue.get('text', '')) for cue in cues)
+    allowed = _words(explicit_brief or '')
+    for match in _QUOTED.finditer(prompt):
+        phrase = _words(next(part for part in match.groups() if part is not None))
+        if len(phrase) < 3:
+            continue
+        bounded = r'(?<!\w)' + re.escape(phrase) + r'(?!\w)'
+        if re.search(bounded, transcript) and not re.search(bounded, allowed):
+            raise InstructionError(ERR_SRT)
 
 
 def check_preparer(script):
@@ -44,7 +103,7 @@ def send_planning_payload(payload, send):
     """Call this once on the final provider payload; return the transport's original result."""
     contract = os.environ.get(CONTRACT_ENV)
     if not contract:
-        return send(payload)
+        return send(dict(payload, instructions=payload['instructions']+EDITORIAL_SRT_CONTRACT))
     path = Path(contract)
     spec = json.loads(path.read_text(encoding='utf-8'))
     text = spec['instructions']
@@ -60,7 +119,7 @@ def send_planning_payload(payload, send):
         raise InstructionError(ERR_PREPARER)
     # Keep the selected text byte-for-byte, and retain the preparer's output
     # protocol after it. Otherwise a set can accidentally remove the JSON schema.
-    outgoing = dict(payload, instructions=text+RELAY_OUTPUT_CONTRACT)
+    outgoing = dict(payload, instructions=text+RELAY_OUTPUT_CONTRACT+EDITORIAL_SRT_CONTRACT)
     # Exclusive creation also stops an unnoticed second send in this selected job.
     try:
         with path.with_suffix('.receipt').open('x', encoding='utf-8') as receipt:

@@ -275,6 +275,35 @@ def post(url,**kwargs):
         self.assertEqual(self.packets,[])
         self.assertEqual(self.db.execute('SELECT state FROM sheet_requests WHERE request_id=?',(rid,)).fetchone()[0],'needs_review')
 
+    def test_srt_narration_is_stopped_before_render(self):
+        chosen=revision(1)
+        rid,_=self.request('creative',chosen,Brief='Giulia cammina.',SRT=CUES)
+        self.worker.parse_srt=lambda text: ([{'start_ms':0,'end_ms':5000,'text':'Arrivo alla spiaggia'}]
+                                           if '00:00:00,000' in text else [])
+        bad=('GLOBAL\nAudio: gentle footsteps and the spoken Italian narration matching the subtitles.\n'
+             'EVENT 0-5 | Giulia walks.')
+        with mock.patch.object(self.worker,'run_prompt',return_value=(bad,None,None,'fixture')):
+            try: self.run_request(rid)
+            except AtRenderBoundary: self.fail('La narrazione SRT ha raggiunto il render')
+        self.assertEqual(self.packets,[])
+        self.assertEqual(self.db.execute('SELECT state FROM sheet_requests WHERE request_id=?',(rid,)).fetchone()[0],'needs_review')
+        self.assertIn('ISTRUZIONI_SRT',self.db.execute('SELECT error FROM jobs WHERE tab_id=?',('sheet:'+rid,)).fetchone()[0])
+
+    def test_srt_parametric_revision_preserves_prompt_without_another_planner_call(self):
+        chosen=revision(1)
+        self.worker.parse_srt=lambda text: ([{'start_ms':0,'end_ms':5000,'text':'Arrivo alla spiaggia'}]
+                                           if '00:00:00,000' in text else [])
+        parent,_=self.request('creative',chosen,Brief='Giulia cammina.',SRT=CUES)
+        with self.assertRaises(AtRenderBoundary): self.run_request(parent)
+        first_prompt=self.packets[-1]['prompt']
+        self.assertEqual(len(self.sent()),1)
+        self.simulate_completed_parent(parent)
+        child,_=self.request('inherited',chosen,parent=parent,Seed='42')
+        with self.assertRaises(AtRenderBoundary): self.run_request(child)
+        self.assertEqual(self.packets[-1]['prompt'],first_prompt)
+        self.assertEqual(self.packets[-1]['seed'],42)
+        self.assertEqual(len(self.sent()),1)
+
 
 if __name__=='__main__':
     unittest.main()

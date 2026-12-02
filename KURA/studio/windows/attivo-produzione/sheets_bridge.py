@@ -420,6 +420,7 @@ def execute_request(db,sheets,drive,worker,rid,render_stop=None,journal=None):
                 if kind=='creative' and current_input['SRT']!=previous_input['SRT']:
                     brief+='\nSRT AGGIORNATO:\n'+current_input['SRT']
         else:
+            current_input=snap
             kind='generation';changes=first_options(snap)
             brief=snap['Brief']+('\n\nSRT:\n'+snap['SRT'] if snap['SRT'].strip() else '')
         if selected and selected.mode == 'inherited':
@@ -466,7 +467,9 @@ def execute_request(db,sheets,drive,worker,rid,render_stop=None,journal=None):
         worker.process(db,None,drive,rid,scene,request,job_key=key,prior=prior,version=version,scene_name=scene,
                        status_callback=notify,upload_callback=uploader,reference_override=reference,ready_prompt=ready_prompt,
                        render_stop=render_stop,finish_callback=finish if journal and single_variant else None,interrupt_callback=interrupted,
-                       final_output_callback=final_video_from_history, **({'selected':selected} if selected else {}))
+                       final_output_callback=final_video_from_history,editorial_srt=current_input.get('SRT',''),
+                       editorial_brief=current_input.get('Brief','')+'\n'+snap.get('Feedback',''),
+                       **({'selected':selected} if selected else {}))
         job=db.execute('SELECT state,output,error FROM jobs WHERE tab_id=?',(key,)).fetchone()
         state=('done' if job[0]=='done' else 'interrupted' if job[0]=='interrupted' else
                'running' if job[0]=='rendering' else 'upload_retry' if job[1] else 'needs_review')

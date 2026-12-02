@@ -193,7 +193,7 @@ def previous_visual_reference(result):
             response.raise_for_status()
             return response.json()['name']
 
-def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, story_context=None, version=1, scene_brief=None, continuity=None, scene_name=None, status_callback=None, upload_callback=None, reference_override=None, ready_prompt=None, render_stop=None, finish_callback=None, interrupt_callback=None, final_output_callback=None, selected=None):
+def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, story_context=None, version=1, scene_brief=None, continuity=None, scene_name=None, status_callback=None, upload_callback=None, reference_override=None, ready_prompt=None, render_stop=None, finish_callback=None, interrupt_callback=None, final_output_callback=None, selected=None, editorial_srt=None, editorial_brief=None):
     # Persist before each external side effect. Never retry ambiguous generation/upload automatically.
     job_key=job_key or tab_id
     scene_name=scene_name or title
@@ -228,6 +228,8 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
             calls=0
         record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=None,latency=None,outcome='planning')
         cues=parse_srt(brief)
+        editorial_cues=(parse_srt(editorial_srt) if editorial_srt is not None else
+                        (cues or (parse_srt(story_context) if story_context else [])))
         ensure_studio()
         update(db,job_key,state='planning')
         cached=db.execute('SELECT prompt,usage FROM jobs WHERE tab_id=?',(job_key,)).fetchone()
@@ -292,6 +294,7 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
                 prompt=apply_style(prompt)
             calls=1
             record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='planning',model=model)
+        selected_planner.validate_editorial_relay(prompt,editorial_cues,editorial_brief or scene_brief or '')
         selected_duration=None
         if selected:
             if selected.mode == 'creative' and not (cached and cached[0]):

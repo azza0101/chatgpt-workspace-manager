@@ -83,4 +83,13 @@ class RealPreparerOffline(unittest.TestCase):
         self.assertIn('EVENT',calls[0]['instructions'])
         self.assertTrue(receipt)
 
+    def test_srt_is_editorial_only_with_selected_and_legacy_instructions(self):
+        for selected in ('Regole creative selezionate.', None):
+            calls, _, _ = self.run_preparer(selected)
+            instructions = calls[0]['instructions'].lower()
+            self.assertIn('srt is editorial reference only', instructions)
+            self.assertIn('visible actions', instructions)
+            self.assertIn('ambient sound and foley', instructions)
+            self.assertIn('never reproduce', instructions)
+
 if __name__=='__main__': unittest.main()
