@@ -176,7 +176,7 @@ class OfflineInstructions(unittest.TestCase):
         self.assertNotIn(a[0]['styleText'],self.packets[-1]['prompt'])
         blocked,_=self.request('creative',revision(3,'omni'),Brief='Una scena')
         self.run_request(blocked)
-        self.assertIn('ISTRUZIONI_FORMATO',self.bridge.publish_by_uuid.call_args.args[-1])
+        self.assertIn('ISTRUZIONI_OMNI',self.bridge.publish_by_uuid.call_args.args[-1])
         (self.folder/'kura_prompt.py').write_text('pass')
         blocked,_=self.request('creative',a,Brief='Una scena')
         self.run_request(blocked)
@@ -201,7 +201,9 @@ class OfflineInstructions(unittest.TestCase):
         self.rows[-1]['Stato']='In lavorazione · '+held
         self.rows.reverse()
         self.assertEqual(self.bridge.claim_selected_queue(self.sheets,held),'claimed')
-        self.assertEqual((len(self.sent()),len(self.packets)),(2,2))
+        # Two extra planning attempts returned the wrong format for the Omni job;
+        # neither was sent to the renderer.
+        self.assertEqual((len(self.sent()),len(self.packets)),(4,2))
 
     def test_ready_verbatim_parametric_native_and_bad_digest(self):
         rev=revision(1,'omni')
@@ -219,7 +221,7 @@ class OfflineInstructions(unittest.TestCase):
         self.assertEqual(self.db.execute('SELECT prompt FROM jobs WHERE tab_id=?',('sheet:'+child,)).fetchone()[0],ready)
         native,_=self.request('provided',rev,**{'Prompt già pronto':'SUBJECT_DEFINITIONS\nGiulia al mare'})
         self.run_request(native)
-        self.assertIn('ISTRUZIONI_FORMATO',self.bridge.publish_by_uuid.call_args.args[-1])
+        self.assertIn('ISTRUZIONI_OMNI',self.bridge.publish_by_uuid.call_args.args[-1])
         broken=list(rev[3])
         broken[3]='0'*64
         with self.assertRaisesRegex(sets.InstructionError,'ISTRUZIONI_SNAPSHOT'):

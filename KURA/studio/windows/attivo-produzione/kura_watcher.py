@@ -140,7 +140,9 @@ def run_prompt(brief, selected=None):
     with tempfile.TemporaryDirectory(prefix='kura-planner-') as tmp:
         contract=Path(tmp)/'selection.json'
         checksum=sets.digest(instructions.encode('utf-8'))
-        contract.write_text(json.dumps({'instructions':instructions,'sha256':checksum},ensure_ascii=False),
+        contract.write_text(json.dumps({'instructions':instructions,'sha256':checksum,
+                            'format':selected.meta.get('format','relay'),
+                            'styleSeparate':bool(selected.style.strip())},ensure_ascii=False),
                             encoding='utf-8')
         env=dict(os.environ, PYTHONIOENCODING='utf-8', **{selected_planner.CONTRACT_ENV: str(contract)})
         result=_run_prompt(brief, env)
@@ -172,7 +174,7 @@ def _run_prompt(brief, env):
             error.saved_latency=data.get('seconds')
             error.saved_model=data.get('model')
             error.retryable_planning=(error.gpt_calls==1 and isinstance(data.get('response'),dict) and
-                'Risposta salvata, ma prompt Relay da correggere.' in result.stdout)
+                bool(re.search(r'Risposta salvata, ma prompt (?:Relay|Omni) da correggere\.', result.stdout)))
         raise error
     data=json.loads(path.read_text(encoding='utf-8'))
     return data['response']['prompt'], data.get('usage'), data.get('seconds'), data.get('model')
@@ -280,19 +282,22 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
         else:
             calls=None
             record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=None,usage=None,latency=None,outcome='planning')
+            native_omni = bool(selected and selected.meta.get('format') == 'omni')
             if requested_duration is not None:
                 seconds=format(float(requested_duration),'.3f').rstrip('0').rstrip('.')
-                planning_brief+=('\nDURATA OBBLIGATORIA DEL VIDEO: '+seconds+' secondi. '
-                    'Fai iniziare gli EVENT a 0 e terminare l’ultimo EVENT esattamente a '+seconds+' secondi.')
+                planning_brief+=('\nDURATA OBBLIGATORIA DEL VIDEO: '+seconds+' secondi. ' +
+                    ('Indica questa durata nella summary e normalizza i tempi della scena a partire da 0.' if native_omni else
+                     'Fai iniziare gli EVENT a 0 e terminare l’ultimo EVENT esattamente a '+seconds+' secondi.'))
             if selected:
                 if selected.style.strip():
-                    planning_brief += ('\nFORMATO DI CONSEGNA: una sola scena Relay GLOBAL/EVENT. '
+                    planning_brief += (('\nFORMATO DI CONSEGNA: una sola scena Omni nelle sei sezioni native. ' if native_omni else
+                        '\nFORMATO DI CONSEGNA: una sola scena Relay GLOBAL/EVENT. ') +
                         'Descrivi soggetti, ambiente, azioni, suono e tempi. Lo stile visivo fisso '
                         'viene aggiunto dal programma: ometti il blocco GLOBAL KURA STYLE & RULES.')
             attempts=[]
             retry_feedback=('\nCORREZIONE TECNICA: ricrea la stessa scena dalle indicazioni originali '
-                'con sole azioni visibili e suoni ambientali. Rispetta esattamente la durata richiesta '
-                'e il formato GLOBAL/EVENT nel campo JSON prompt.')
+                'con sole azioni visibili e suoni ambientali. Rispetta esattamente la durata richiesta e ' +
+                ('le sei sezioni Omni native' if native_omni else 'il formato GLOBAL/EVENT') + ' nel campo JSON prompt.')
             for attempt in range(2):
                 try:
                     result=run_prompt(planning_brief, selected) if selected else run_prompt(planning_brief)
@@ -328,11 +333,12 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
                 try:
                     selected_planner.validate_editorial_relay(prompt,editorial_cues,editorial_brief or scene_brief or '')
                     if selected:
-                        parsed_duration=sets.validate_relay_scene(prompt,validate_relay)
+                        parsed_duration=sets.validate_scene(selected,prompt,validate_relay,
+                            require_global=not (native_omni and bool(selected.style.strip())))
                         if requested_duration is not None and abs(parsed_duration-float(requested_duration))>0.05:
-                            raise sets.InstructionError('ISTRUZIONI_RELAY: la durata del prompt generato non coincide con quella richiesta. Nessun render avviato.')
+                            raise sets.InstructionError(('ISTRUZIONI_OMNI' if native_omni else 'ISTRUZIONI_RELAY')+': la durata del prompt generato non coincide con quella richiesta. Nessun render avviato.')
                 except sets.InstructionError as error:
-                    if attempt or not str(error).startswith(('ISTRUZIONI_SRT','ISTRUZIONI_RELAY')):
+                    if attempt or not str(error).startswith(('ISTRUZIONI_SRT','ISTRUZIONI_RELAY','ISTRUZIONI_OMNI')):
                         raise
                     planning_brief += retry_feedback
                     continue
@@ -347,13 +353,16 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
             if selected.mode == 'creative' and not (cached and cached[0]):
                 scene_prompt=prompt
                 style=selected_planner.editorial_style_for_render(selected.style)
-                prompt,selected_duration=sets.compose_scene(selected,scene_prompt,validate_relay,style_for_render=style)
+                if selected.meta.get('format') == 'omni':
+                    prompt,selected_duration=sets.compose_omni_scene(selected,scene_prompt,style_for_render=style)
+                else:
+                    prompt,selected_duration=sets.compose_scene(selected,scene_prompt,validate_relay,style_for_render=style)
                 if requested_duration is not None and abs(selected_duration-float(requested_duration))>0.05:
-                    raise sets.InstructionError('ISTRUZIONI_RELAY: la durata del prompt generato non coincide con quella richiesta. Nessun render avviato.')
+                    raise sets.InstructionError(('ISTRUZIONI_OMNI' if selected.meta.get('format')=='omni' else 'ISTRUZIONI_RELAY')+': la durata del prompt generato non coincide con quella richiesta. Nessun render avviato.')
             else:
                 scene_prompt=(ready_prompt if selected.mode=='provided' else
                               prior.get('scene_prompt') if prior and selected.mode=='inherited' else None)
-                selected_duration=sets.validate_relay_scene(prompt,validate_relay)
+                selected_duration=sets.validate_scene(None,prompt,validate_relay)
             with db:
                 db.execute('UPDATE kura_request_instructions_v1 SET scene_prompt=COALESCE(?,scene_prompt), rendered_prompt=? WHERE request_id=?',
                            (scene_prompt,prompt,tab_id))

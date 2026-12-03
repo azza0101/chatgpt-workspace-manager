@@ -75,8 +75,8 @@ def accept_rows(db, rows, catalog_reader=None):
                 raise sets.InstructionError(sets.ERR_MODE)
         ready=snapshot['Prompt già pronto'].strip()
         legacy=snapshot['Brief'].strip()
-        if not selected and ready: validate_relay(ready)
-        elif not selected and re.match(r'^GLOBAL(?:\s|:|\||$)',legacy,re.I): validate_relay(legacy)
+        if not selected and ready: sets.validate_scene(None,ready,validate_relay)
+        elif not selected and re.match(r'^GLOBAL(?:\s|:|\||$)',legacy,re.I): sets.validate_scene(None,legacy,validate_relay)
         if not parent and not legacy and not ready and not (selected and selected.mode == 'creative' and snapshot['SRT'].strip()):
             raise ValueError('Inserire un brief, un SRT o un prompt già pronto')
         with db:

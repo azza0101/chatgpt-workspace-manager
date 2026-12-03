@@ -208,7 +208,7 @@ function kuraRoots_(jobs, byId, predecessor) {
 
 function studioFailureCode_(raw) {
   const message = String(raw || '').slice(0, 8000);
-  const instructionCode = message.match(/\bISTRUZIONI_(?:SNAPSHOT|FORMATO|MODALITA|STILE|PREPARATORE|RELAY)\b/);
+  const instructionCode = message.match(/\bISTRUZIONI_(?:SNAPSHOT|FORMATO|MODALITA|STILE|PREPARATORE|RELAY|OMNI)\b/);
   if (instructionCode) return instructionCode[0];
   if (/formato (?:video )?non valido|invalid (?:aspect ratio|video format)/i.test(message)) return 'KURA-FORMATO';
   if (/cuda(?: error:)? out of memory|cuda\.OutOfMemoryError|torch\.OutOfMemoryError/i.test(message)) return 'KURA-VRAM';
@@ -441,11 +441,18 @@ function kuraRequest_(input) {
       throw new Error('La modalità delle istruzioni non è compatibile con il contenuto della richiesta.');
   }
   if (req.prompt.trim()) {
-    if (/^GLOBAL KURA STYLE & RULES/i.test(req.prompt.trimStart()) || /^subject_definitions\s*:/im.test(req.prompt))
-      throw new Error('Il formato Omni nativo richiede un parser verificato. Nessun render avviato.');
-    const lines = req.prompt.replace(/\r\n?/g, '\n').trim().split('\n');
-    if (lines[0].trim() !== 'GLOBAL' || !lines.some(line => /^EVENT\s+/.test(line)))
-      throw new Error('Controlla il prompt pronto: servono GLOBAL sulla prima riga e una o più righe EVENT.');
+    const text=req.prompt.replace(/\r\n?/g, '\n').trim();
+    if (/^GLOBAL KURA STYLE\s*&\s*RULES\b/i.test(text) || /^subject_definitions\s*:/im.test(text)) {
+      const expected=['subject_definitions','summary','retention_analysis','detailed_description','overall_soundscape','non_diegetic_music'];
+      const headings=Array.from(text.matchAll(/^\s*(subject_definitions|summary|retention_analysis|detailed_description|overall_soundscape|non_diegetic_music)\s*:/gim),m=>m[1].toLowerCase());
+      if (!/^GLOBAL KURA STYLE\s*&\s*RULES\b/i.test(text) || headings.join('|')!==expected.join('|') ||
+          !/\[reference generation\]/i.test(text) || !/^\s*\[Shot\s+1\]/im.test(text))
+        throw new Error('Controlla il prompt Omni: servono GLOBAL KURA e tutte le sei sezioni con almeno uno shot.');
+    } else {
+      const lines=text.split('\n');
+      if (lines[0].trim() !== 'GLOBAL' || !lines.some(line => /^EVENT\s+/.test(line)))
+        throw new Error('Controlla il prompt pronto: servono GLOBAL sulla prima riga e una o più righe EVENT.');
+    }
   }
   return req;
 }

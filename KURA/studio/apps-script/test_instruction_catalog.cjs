@@ -43,12 +43,37 @@ function runtime(tabs) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,name),'utf8'),app);
   return app;
 }
+test('preset OMNI positivo predefinito e selezionabile conserva il catalogo esistente',()=>{
+  const tabs={Richieste:new Sheet()};
+  tabs.Richieste.rows=[['ID richiesta','Stop render']];
+  const app=runtime(tabs);
+  app.inizializzaIstruzioni_();
+  const set=app.getInstructionSet('omni-kura-positivo@1');
+  assert.equal(set.format,'omni');
+  assert.match(set.styleText,/GLOBAL KURA STYLE & RULES/);
+  assert.match(set.creativeText,/KURA VIAGGI/);
+  assert.equal(app.kuraSelectionForJob_(tabs.Richieste,{mode:'creative',revisionId:set.revisionId},null,null).format,'omni');
+  assert.equal(app.getInstructionSet('omni-originale@1').locked,true);
+});
+test('migrazione idempotente del catalogo esistente senza sostituire le versioni',()=>{
+  const tabs={Richieste:new Sheet()};
+  tabs.Richieste.rows=[['ID richiesta','Stop render']];
+  const app=runtime(tabs);
+  app.inizializzaIstruzioni_();
+  const before=app.exportInstructionSet('omni-originale@1');
+  tabs.Istruzioni.rows=tabs.Istruzioni.rows.filter(row=>row[0]!=='omni-kura-positivo@1');
+  assert.ok(app.listInstructionSets().some(set=>set.revisionId==='omni-kura-positivo@1'));
+  const length=tabs.Istruzioni.rows.length;
+  app.listInstructionSets();
+  assert.equal(tabs.Istruzioni.rows.length,length);
+  assert.equal(app.exportInstructionSet('omni-originale@1'),before);
+});
 test('Archivio locale, duplicazione, scritture concorrenti, snapshot e riavvio',()=>{
   const tabs={Richieste:new Sheet()};
   tabs.Richieste.rows=[['ID richiesta','Stop render']];
   let app=runtime(tabs);
   app.inizializzaIstruzioni_(); app.inizializzaIstruzioni_();
-  assert.equal(app.listInstructionSets().length,6);
+  assert.equal(app.listInstructionSets().length,7);
   for (const id of ['2d-paper-flat@1','2d-paper-cutout@1','2d-paper-handmade@1'])
     assert.ok(app.getInstructionSet(id));
   const original=app.getInstructionSet('omni-originale@1');
@@ -70,8 +95,8 @@ test('Archivio locale, duplicazione, scritture concorrenti, snapshot e riavvio',
   assert.equal(JSON.parse(exported).creativeText,opts.creativeText);
   assert.equal(JSON.parse(exported).styleText,opts.styleText);
   assert.equal(crypto.createHash('sha256').update(exported).digest('hex'),selected.sha256);
-  assert.equal(app.listInstructionSets().length,7);
-  assert.throws(()=>app.kuraSelectionForJob_(tabs.Richieste,{mode:'creative',revisionId:original.revisionId},null,null),/omni/i);
+  assert.equal(app.listInstructionSets().length,8);
+  assert.equal(app.kuraSelectionForJob_(tabs.Richieste,{mode:'creative',revisionId:original.revisionId},null,null).format,'omni');
   const inherited=app.kuraSelectionForJob_(tabs.Richieste,{mode:'inherited',revisionId:null},JSON.stringify(selected),true);
   assert.equal(inherited.sha256,selected.sha256);
   assert.equal(inherited.mode,'inherited');

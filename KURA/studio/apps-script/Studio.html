@@ -227,9 +227,9 @@ details.version-row {margin-bottom:0}
       <form id="jobForm">
         <label class="field"><span>Nome della scena</span><input id="scene" maxlength="200" required placeholder="Es. Baku, arrivo in città"></label>
         <div id="newContent">
-          <div class="modes" aria-label="Tipo di istruzioni"><button id="modeBrief" class="choice" type="button" aria-pressed="true">Brief creativo</button><button id="modeRelay" class="choice" type="button" aria-pressed="false" disabled>Avanzato · Prompt Relay</button></div>
+          <div class="modes" aria-label="Tipo di istruzioni"><button id="modeBrief" class="choice" type="button" aria-pressed="true">Brief creativo</button><button id="modeRelay" class="choice" type="button" aria-pressed="false" disabled>Avanzato · Prompt pronto</button></div>
           <label class="field" id="briefGroup"><span>Cosa succede nella scena?</span><textarea id="brief" placeholder="Es. Una mela rossa rotola sul tavolo e si ferma davanti a Giulia. Sfondo chiaro, colori piatti e inquadratura fissa."></textarea></label>
-          <label class="field" id="relayGroup" hidden><span>Prompt Relay già pronto</span><textarea id="prompt" placeholder="Incolla il prompt completo con GLOBAL e gli EVENT temporizzati."></textarea></label>
+          <label class="field" id="relayGroup" hidden><span>Prompt OMNI o Relay già pronto</span><textarea id="prompt" placeholder="Incolla il prompt OMNI completo oppure il Relay con GLOBAL e EVENT."></textarea></label>
           <div id="relayStyleTools" class="instruction-actions" hidden><label for="relayPreset">Stile fisso (facoltativo)</label><select id="relayPreset" aria-label="Preset stile Relay"><option value="">Scegli un set…</option></select><button class="refresh" type="button" id="applyRelayPreset" disabled>Aggiungi stile al Relay</button><p class="meta">Aggiunge il testo dello stile al GLOBAL, senza GPT. Il prompt già completo rimane invariato se non premi il pulsante. Se non trovi i preset, apri Stile e istruzioni.</p></div>
           <label class="field"><span>Sottotitoli SRT · facoltativi</span><textarea id="srt" class="small" aria-describedby="estimateBox" placeholder="Incolla i sottotitoli per stimare la durata della scena."></textarea></label>
           <div class="estimate" id="estimateBox" hidden>
@@ -286,7 +286,7 @@ details.version-row {margin-bottom:0}
       <label class="field"><span>Nome del set</span><input id="setName" maxlength="120" required></label>
       <label class="field"><span>Descrizione</span><input id="setDescription" maxlength="500" placeholder="Quando usare questo set"></label>
       <label class="field"><span>Formato del prompt</span><select id="setFormat" required aria-describedby="setFormatHelp"></select></label>
-      <p class="meta" id="setFormatHelp">Il percorso video attivo accetta Relay. I set Omni nativi sono disponibili per consultazione e modifica delle copie.</p>
+      <p class="meta" id="setFormatHelp">Scegli il formato del prompt: OMNI nativo o Relay.</p>
       <label class="field"><span>Istruzioni creative · per GPT</span><textarea id="setCreative" aria-describedby="creativeHelp"></textarea><small id="creativeHelp">Guidano la trasformazione di brief e SRT in una scena.</small></label>
       <label class="field"><span>Stile fisso · per ComfyUI</span><textarea id="setStyle" aria-describedby="styleHelp"></textarea><small id="styleHelp">Viene applicato al prompt generato per il video. Un Relay già pronto conserva il proprio stile.</small></label>
       <div class="instruction-actions">
@@ -572,8 +572,6 @@ function instructionSelection() {
     const message = catalogueState === 'failed' ? catalogueError : 'Seleziona un set di istruzioni.';
     return {ok:false,mode:modeForJob,message};
   }
-  if (modeForJob === 'creative' && item.format !== 'relay')
-    return {ok:false,mode:modeForJob,message:'Il render supporta il formato Relay. Seleziona un set Relay per questa scena.'};
   return {ok:true,mode:modeForJob,id:item.revisionId};
 }
 
@@ -598,7 +596,7 @@ function updateInstructionForm(rebuild=false) {
       const radio = document.createElement('input');
       radio.type='radio';radio.name='instructionChoice';radio.value=set.revisionId;
       radio.checked = selectedSetId === set.revisionId;
-      radio.disabled = selection.mode === 'creative' && set.format !== 'relay';
+      radio.disabled = false;
       radio.onchange = () => {selectedSetId=radio.value;syncMode();};
       const status = radio.disabled ? ' · formato non supportato per il render' : '';
       const text = (keep ? 'Mantieni ' : '') + instructionLabel(set) + ' · ' +
@@ -617,11 +615,11 @@ function updateInstructionForm(rebuild=false) {
     note = parent?.revisionId ? 'Eredita il prompt finale di ' + instructionLabel(parent) + '.'
       : 'Eredita il prompt della versione storica. Il set di origine non è registrato.';
     note += ' Con i soli parametri il prompt viene riutilizzato senza chiamare GPT.';
-  } else if (selection.providedWithoutSet) note = 'Il Relay viene inviato invariato senza GPT; il catalogo non è disponibile.';
+  } else if (selection.providedWithoutSet) note = 'Il prompt pronto viene inviato invariato senza GPT; il catalogo non è disponibile.';
   else if (catalogueState === 'loading' && !instructionSets.length) note = 'Caricamento dei set…';
   else if (catalogueState === 'failed') note = catalogueError;
   else if (!instructionSets.length && !parent) note = 'Il catalogo è vuoto. Crea un set nella sezione Istruzioni.';
-  else if (selection.mode === 'provided') note = 'Incolla un prompt completo in formato Relay. Il set viene registrato per tracciabilità. Il prompt conserva il proprio stile, senza usare GPT.';
+  else if (selection.mode === 'provided') note = 'Incolla un prompt completo in formato OMNI o Relay. Il prompt conserva il proprio stile, senza usare GPT.';
   else if (revision) note = 'Il prompt viene rigenerato con GPT usando il set selezionato.';
   else note = 'La versione scelta fissa sia le istruzioni per GPT sia lo stile applicato al prompt finale.';
   if (byId('instructionHint').textContent !== note) byId('instructionHint').textContent = note;
@@ -687,7 +685,7 @@ async function refreshInstructionSets() {
     menu.replaceChildren(new Option('Scegli un set…',''),...options);
     menu.value = duplicateSource ? '' : editBase?.revisionId || '';
     if (selectedSetId && !rows.some(set=>set.revisionId===selectedSetId) && selectedSetId!==revision?.instruction?.revisionId) selectedSetId='';
-    if (firstLoad && !selectedSetId && !revision) selectedSetId=rows.find(set=>set.setId==='stile-fisso-kura' && set.format==='relay')?.revisionId || '';
+    if (firstLoad && !selectedSetId && !revision) selectedSetId=rows.find(set=>set.setId==='omni-kura-positivo' && set.format==='omni')?.revisionId || rows.find(set=>set.setId==='stile-fisso-kura' && set.format==='relay')?.revisionId || '';
     if (activeView==='instructions' && !editBase && byId('setForm').hidden)
       setEditorNotice(rows.length ? 'Scegli un set da aprire oppure creane uno.' : 'Nessun set disponibile.');
   } catch (err) {
@@ -864,7 +862,7 @@ function resetForm(view='compose'){
   byId('duration').querySelector('option[data-inherited]')?.remove();
   byId('duration').required=true;
   durationIsManual=false;updateEstimate();updateSeedControls();
-  mode='brief';selectedSetId=instructionSets.find(set=>set.setId==='stile-fisso-kura' && set.format==='relay')?.revisionId || '';
+  mode='brief';selectedSetId=instructionSets.find(set=>set.setId==='omni-kura-positivo' && set.format==='omni')?.revisionId || instructionSets.find(set=>set.setId==='stile-fisso-kura' && set.format==='relay')?.revisionId || '';
   updateInstructionForm(true);syncMode();setView(view);
 }
 function editRevision(job){
@@ -875,7 +873,7 @@ function editRevision(job){
   byId('seed').value=job.actualSeed !== '' && job.actualSeed != null ? job.actualSeed : (job.seed ?? '');
   updateSeedControls();
   byId('parentLabel').textContent='Da '+(job.scene||'Scena')+' · '+job.versionId;
-  selectedSetId=job.instruction?.format==='relay'?job.instruction.revisionId:'';
+  selectedSetId=job.instruction?.revisionId || '';
   updateInstructionForm(true);message('');syncMode();setView('compose');byId('feedback').focus();
 }
 function element(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
@@ -1004,11 +1002,12 @@ function renderControl(job, kind, section, links, busy) {
 }
 const failureDescriptions = new Map([
   ['ISTRUZIONI_SNAPSHOT', ['Copia delle istruzioni non disponibile', 'Il testo registrato manca oppure non corrisponde alla versione scelta. Invia il debug a chi gestisce il registro.']],
-  ['ISTRUZIONI_FORMATO', ['Formato Omni nativo non supportato', 'Il percorso video attivo accetta Relay. Seleziona un set Relay oppure fornisci un prompt Relay completo.']],
+  ['ISTRUZIONI_FORMATO', ['Formato istruzioni non supportato', 'Scegli un set OMNI o Relay e controlla il prompt.']],
   ['ISTRUZIONI_MODALITA', ['Tipo di revisione da verificare', 'La scelta delle istruzioni e il tipo di revisione non corrispondono. Controlla il feedback e il set di questa versione.']],
   ['ISTRUZIONI_STILE', ['Stile duplicato o incompatibile', 'Il prompt contiene già uno stile in conflitto con il set. Apri le istruzioni e controlla quale stile applicare.']],
   ['ISTRUZIONI_PREPARATORE', ['Preparatore del PC da aggiornare', 'Il PC non ha confermato la preparazione del prompt con il set selezionato. Invia il debug a chi gestisce KURA Studio.']],
   ['ISTRUZIONI_RELAY', ['Prompt Relay non valido', 'Verifica la sezione GLOBAL e gli intervalli degli EVENT del prompt.']],
+  ['ISTRUZIONI_OMNI', ['Prompt OMNI non valido', 'Controlla il GLOBAL KURA, le sei sezioni e la durata indicata nella summary.']],
   ['KURA-FORMATO', ['Formato non valido', 'Controlla il formato della richiesta. Sono disponibili 9:16, 16:9 e 1:1.']],
   ['KURA-VRAM', ['Memoria video esaurita', 'La GPU ha esaurito la memoria. Invia il debug a chi gestisce il PC prima di riprovare.']],
   ['KURA-COMFY', ['ComfyUI irraggiungibile', 'Il PC ha segnalato un problema di connessione a ComfyUI. Controlla l’indicatore prima di riprovare.']],
@@ -1133,7 +1132,7 @@ function generationDialogContent(data) {
   parts.push(['Reference richiesta',data.reference || 'Campo vuoto (reference effettiva da verificare sul PC)'],['Seed richiesto',data.seed]);
   const s=data.set;
   body.append(element('p','meta',s ? s.name+' · v'+s.version+' — '+data.setNote : data.setNote));
-  parts.push(['Istruzioni creative del set registrato',s?.creativeText],['Stile fisso del set registrato',s?.styleText],['Prompt Relay fornito',data.prompt],['Prompt effettivo inviato al motore',data.execution?.prompt],['Workflow e parametri effettivi',data.execution?.config ? data.executionNote+'\n'+JSON.stringify(data.execution.config,null,2) : data.executionNote]);
+  parts.push(['Istruzioni creative del set registrato',s?.creativeText],['Stile fisso del set registrato',s?.styleText],['Prompt fornito',data.prompt],['Prompt effettivo inviato al motore',data.execution?.prompt],['Workflow e parametri effettivi',data.execution?.config ? data.executionNote+'\n'+JSON.stringify(data.execution.config,null,2) : data.executionNote]);
   for(const [label,value] of parts) body.append(generationField(label,value,label==='Brief di questa richiesta' && Boolean(value)));
   const report=['KURA Studio — '+data.scene+' · '+data.version,'ID: '+data.id,'Formato: '+generationValue(data.format),'Durata: '+generationValue(data.duration),'Seed effettivo: '+generationValue(data.actualSeed),data.setNote,...parts.map(([k,v])=>k+'\n'+generationValue(v))].join('\n\n');
   byId('generationDuplicate').disabled=!generationDuplicateDraft(data).hasInput;
@@ -1464,7 +1463,7 @@ byId('jobForm').onsubmit=async event=>{
   const val=id=>byId(id).value.trim();
   if(!val('scene')){message('Inserisci il nome della scena.',true);return;}
   if(!revision && mode==='brief' && !val('brief') && !val('srt')){message('Descrivi la scena o incolla i sottotitoli SRT.',true);return;}
-  if(!revision && mode==='relay' && !val('prompt')){message('Inserisci il prompt Relay completo.',true);return;}
+  if(!revision && mode==='relay' && !val('prompt')){message('Inserisci il prompt OMNI o Relay completo.',true);return;}
   if(!revision&&val('reference')){
     const referenceError=updateReferenceValidity();
     if(referenceError){byId('extra').open=true;message(referenceError,true);byId('reference').focus();return;}

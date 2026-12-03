@@ -229,8 +229,10 @@ for (const file of candidates) {
     assert.equal(queue.job(ready.id).Stato,pending(ready.id));
     assert.throws(() => app.submitStudio({...ready,id:crypto.randomUUID(),prompt:'GLOBAL KURA STYLE & RULES\nsubject_definitions: cane'}),/omni/i);
     assert.throws(() => app.submitStudio({...ready,id:crypto.randomUUID(),prompt:'Nessun blocco EVENT'}),/GLOBAL/);
-    assert.throws(() => app.submitStudio(newJob({brief:'Barca',instructionMode:'creative',instructionRevisionId:'omni-originale@1'})),/omni/i);
-    assert.equal(queue.getLastRow(),4);
+    const native=newJob({brief:'Barca',instructionMode:'creative',instructionRevisionId:'omni-originale@1'});
+    app.submitStudio(native);
+    assert.equal(selection(queue.job(native.id)).format,'omni');
+    assert.equal(queue.getLastRow(),5);
   });
   test(suite + ' — una scheda del portale già aperta può inviare un Relay durante la transizione', () => {
     const {app,queue}=start(code);
@@ -240,5 +242,14 @@ for (const file of candidates) {
     assert.equal(queue.job(request.id)['Prompt già pronto'],relay);
     assert.equal(queue.job(request.id)['Selezione istruzioni'],'');
     assert.equal(queue.job(request.id).Stato,'Da elaborare');
+  });
+  test(suite + ' — prompt OMNI completo conservato letteralmente', () => {
+    const {app,queue}=start(code);
+    app.inizializzaIstruzioni_();
+    const prompt='GLOBAL KURA STYLE & RULES\nCarta.\n\nsubject_definitions:\nGiulia.\nsummary:\n[reference generation] 5 seconds.\nretention_analysis:\nGiulia.\ndetailed_description:\n[Shot 1] Giulia cammina.\noverall_soundscape:\nPassi.\nnon_diegetic_music:\nSilent.';
+    const request=newJob({prompt,instructionMode:'provided',instructionRevisionId:'omni-kura-positivo@1'});
+    app.submitStudio(request);
+    assert.equal(queue.job(request.id)['Prompt già pronto'],prompt);
+    assert.equal(selection(queue.job(request.id)).format,'omni');
   });
 }

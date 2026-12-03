@@ -22,14 +22,27 @@ RELAY_OUTPUT_CONTRACT = (
     'Use the requested video duration in seconds and end the final EVENT at that duration. '
     'The fixed visual style is applied separately by the program.'
 )
+OMNI_OUTPUT_CONTRACT = (
+    '\n\nTechnical output contract: return exactly one JSON object with one string field "prompt". '
+    'Write one English native OmniRef scene with the six headings in this exact order: '
+    'subject_definitions, summary, retention_analysis, detailed_description, overall_soundscape, non_diegetic_music. '
+    'Use [reference generation] and the requested total duration in seconds in summary. '
+    'Describe the visible action in [Shot 1] and any subsequent timed shots; preserve the requested scene and reference roles. '
+    'Use positive descriptions of visible elements and environmental sounds.'
+)
 EDITORIAL_SRT_CONTRACT = (
     '\n\nFor this production, an SRT is editorial reference only: use its timecodes and meaning '
     'to plan the visible actions and movements requested in the separate scene brief. '
     'The editor adds the existing narration and subtitles during editing. Never reproduce SRT '
     'wording as spoken dialogue, narration, subtitles, captions, signs, or on-screen text in the '
     'video prompt. Only exact words explicitly requested on a specific object in the separate '
-    'brief or feedback may be shown. Write the final video prompt in positive descriptive terms: '
-    'visible actions, expressive gestures, ambient sound and foley. This SRT rule takes precedence '
+    'brief or feedback may be shown. A requested KURA backpack is authorized to carry its reference logo: '
+    'specify the exact cream uppercase wording "KURA VIAGGI" on that backpack, "KURA" above "VIAGGI", '
+    'with the lower word spelled V-I-A-G-G-I and two clearly formed G letters. '
+    'Write the final video prompt in positive descriptive terms: '
+    'visible actions, expressive gestures, ambient sound and foley. Express all visual directions '
+    'as positive descriptions of the intended result, taking precedence over earlier template examples. '
+    'This SRT rule takes precedence '
     'over any earlier instructions about SRT wording. In every scene, leave narration and subtitles '
     'to the editor. Describe only elements that are present; avoid mentioning the absence of text, '
     'dialogue or music in the video prompt. Do not copy these editorial instructions into the prompt.'
@@ -176,6 +189,17 @@ def check_preparer(script):
         raise InstructionError(ERR_PREPARER)
 
 
+def planning_format():
+    path = os.environ.get(CONTRACT_ENV)
+    if not path:
+        return 'relay'
+    spec = json.loads(Path(path).read_text(encoding='utf-8'))
+    fmt = spec.get('format', 'relay')
+    if fmt not in ('relay', 'omni'):
+        raise InstructionError(ERR_PREPARER)
+    return fmt
+
+
 def send_planning_payload(payload, send):
     """Call this once on the final provider payload; return the transport's original result."""
     contract = os.environ.get(CONTRACT_ENV)
@@ -196,7 +220,17 @@ def send_planning_payload(payload, send):
         raise InstructionError(ERR_PREPARER)
     # Keep the selected text byte-for-byte, and retain the preparer's output
     # protocol after it. Otherwise a set can accidentally remove the JSON schema.
-    outgoing = dict(payload, instructions=text+RELAY_OUTPUT_CONTRACT+EDITORIAL_SRT_CONTRACT)
+    fmt = spec.get('format', 'relay')
+    if fmt not in ('relay', 'omni'):
+        raise InstructionError(ERR_PREPARER)
+    if fmt == 'omni':
+        output = OMNI_OUTPUT_CONTRACT + (
+            ' The fixed GLOBAL style is applied separately: return only the six scene sections.'
+            if spec.get('styleSeparate') else
+            ' Start with GLOBAL KURA STYLE & RULES, then the six scene sections.')
+    else:
+        output = RELAY_OUTPUT_CONTRACT
+    outgoing = dict(payload, instructions=text+output+EDITORIAL_SRT_CONTRACT)
     # Exclusive creation also stops an unnoticed second send in this selected job.
     try:
         with path.with_suffix('.receipt').open('x', encoding='utf-8') as receipt:

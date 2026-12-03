@@ -6,7 +6,8 @@ import time
 from pathlib import Path
 import requests
 from chatgpt_models import get_access_token
-from selected_planner import send_planning_payload
+from selected_planner import send_planning_payload, planning_format
+from instruction_sets import validate_omni_scene, InstructionError
 
 KURA_PLANNER_CONTRACT = 1
 
@@ -64,13 +65,22 @@ def main():
     text = ''.join(c.get('text','') for x in result.get('output',[]) for c in x.get('content',[]) if c.get('type') == 'output_text')
     parsed = json.loads(text)
     prompt = parsed.get('prompt')
-    if isinstance(prompt, str):
+    fmt = planning_format()
+    if isinstance(prompt, str) and fmt == 'relay':
         prompt = normalize_relay(prompt)
         parsed['prompt'] = prompt
     output = {'brief':brief,'response':parsed,'usage':result.get('usage'),'model':result.get('model'),'seconds':round(time.monotonic()-start,2)}
     Path(__file__).with_name('prova_vulcano_prompt.json').write_text(json.dumps(output,ensure_ascii=False,indent=2),encoding='utf-8')
-    if not isinstance(prompt,str) or not prompt.strip().startswith('GLOBAL') or 'EVENT' not in prompt:
-        print('Risposta salvata, ma prompt Relay da correggere.')
+    valid = isinstance(prompt, str) and bool(prompt.strip())
+    if valid and fmt == 'omni':
+        try:
+            validate_omni_scene(prompt, require_global=bool(re.match(r'^\s*GLOBAL KURA STYLE', prompt, re.I)))
+        except InstructionError:
+            valid = False
+    elif valid:
+        valid = prompt.strip().startswith('GLOBAL') and 'EVENT' in prompt
+    if not valid:
+        print('Risposta salvata, ma prompt '+('Omni' if fmt == 'omni' else 'Relay')+' da correggere.')
         print(json.dumps({'usage':result.get('usage'),'seconds':output['seconds']},ensure_ascii=False))
         return 1
     print(json.dumps({'usage':result.get('usage'),'seconds':round(time.monotonic()-start,2)},ensure_ascii=False))

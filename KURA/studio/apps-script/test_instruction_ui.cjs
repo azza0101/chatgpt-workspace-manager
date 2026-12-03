@@ -22,7 +22,8 @@ test('catalogo, selezione congelata, bozze, bypass e copia originale', async () 
   const base = {name:'Stile fisso KURA',setId:'stile-fisso-kura',revisionId:'fixed-r1',version:1,
     format:'relay',locked:true,description:'Stile carta',creativeText:'Regole\r\nper il brief',styleText:'Carta'};
   const native = {...base,setId:'omni-originale',revisionId:'omni-r1',name:'OMNI originale',format:'omni'};
-  let catalog = [base,native], rejectSave=false, loseReply=false;
+  const positive = {...native,setId:'omni-kura-positivo',revisionId:'positive-r1',name:'OMNI KURA',locked:false};
+  let catalog = [base,native,positive], rejectSave=false, loseReply=false;
   const savedOperations=new Map();
   catalog.forEach(item=>contents.set(item.revisionId,item));
   const rpc = {withSuccessHandler(ok){return {withFailureHandler(fail){return {
@@ -48,11 +49,11 @@ test('catalogo, selezione congelata, bozze, bypass e copia originale', async () 
   run(html.slice(html.indexOf('function serverSend('),html.indexOf('function setView(')));
   run('selectionAvailable=true');
   await run('refreshInstructionSets()');
-  assert.equal(run('selectedSetId'),'fixed-r1');
-  assert.equal(byId('instructionRadios').children[1].children[0].disabled,true);
+  assert.equal(run('selectedSetId'),'positive-r1');
+  assert.equal(byId('instructionRadios').children[1].children[0].disabled,false);
   assert.equal(byId('instructionRadios').children[0].children[1].children[0].textContent,'Stile carta');
   await run('serverSend({id:"a"})');
-  assert.equal(calls.at(-1)[1].instructionRevisionId,'fixed-r1');
+  assert.equal(calls.at(-1)[1].instructionRevisionId,'positive-r1');
   assert.equal(calls.at(-1)[1].instructionMode,'creative');
 
   run('mode="relay"');await run('serverSend({id:"b",prompt:"GLOBAL\\nEVENT intero"})');
@@ -62,8 +63,8 @@ test('catalogo, selezione congelata, bozze, bypass e copia originale', async () 
   await run('serverSend({id:"traced-native",prompt:"GLOBAL\\nEVENT intero"})');
   assert.equal(calls.at(-1)[1].instructionRevisionId,'omni-r1');
   run('mode="brief"');
-  await assert.rejects(run('serverSend({id:"unsupported"})'),/Relay/);
-  assert.ok(!calls.some(call=>call[1]?.id==='unsupported'));
+  await run('serverSend({id:"native-creative"})');
+  assert.equal(calls.at(-1)[1].instructionRevisionId,'omni-r1');
 
   ui.revision={instruction:{...base,revisionId:'fixed-old',version:0}};
   byId('feedback').value='';run('selectedSetId="omni-r1"');
@@ -124,4 +125,24 @@ test('SRT senza brief avvia la creatività, il prompt pronto richiede il testo R
   await submit();assert.equal(sent.length,1);assert.equal(sent[0].srt,fields.srt);assert.equal(sent[0].brief,'');
   fields.srt='  ';await submit();assert.equal(sent.length,1);assert.match(messages.at(-1),/SRT/);
   fields.srt='Sottotitoli';ui.mode='relay';await submit();assert.equal(sent.length,1);assert.match(messages.at(-1),/Relay/);
+});
+
+test('ogni nuova scena usa OMNI e una revisione conserva il set OMNI della versione scelta',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'Studio.html'),'utf8');
+  const fields=new Map();
+  const byId=id=>{
+    if(!fields.has(id)) fields.set(id,{value:'',open:false,querySelector:()=>null,focus(){},reset(){}});
+    return fields.get(id);
+  };
+  const ui=vm.createContext({byId,revision:null,requestId:'',mode:'brief',selectedSetId:'',durationIsManual:false,
+    sending:false,instructionSets:[{setId:'stile-fisso-kura',format:'relay',revisionId:'r1'},
+      {setId:'omni-kura-positivo',format:'omni',revisionId:'o1'}],
+    updateReferenceValidity(){},updateRelayPresetMenu(){},updateEstimate(){},updateSeedControls(){},
+    updateInstructionForm(){},syncMode(){},setView(){},message(){},setRevisionDuration(){}});
+  vm.runInContext(html.slice(html.indexOf('function resetForm('),html.indexOf('function element(')),ui);
+  vm.runInContext('resetForm()',ui);
+  assert.equal(ui.selectedSetId,'o1');
+  ui.job={scene:'Lisbona',versionId:'v1',duration:'5',format:'9:16',instruction:{format:'omni',revisionId:'o1'}};
+  vm.runInContext('editRevision(job)',ui);
+  assert.equal(ui.selectedSetId,'o1');
 });

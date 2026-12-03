@@ -386,7 +386,7 @@ def execute_request(db,sheets,drive,worker,rid,render_stop=None,journal=None):
         selected=sets.read_snapshot(db,rid)
         if sets.COLUMN in snap and not selected:
             raise sets.InstructionError(sets.ERR_SNAPSHOT)
-        if selected and selected.mode == 'creative' and selected.meta['format'] != 'relay':
+        if selected and selected.mode == 'creative' and selected.meta['format'] not in ('relay','omni'):
             raise sets.InstructionError(sets.ERR_FORMAT)
         if selected and selected.mode == 'creative':
             if re.search(r'(?mi)^\s*EVENT\b', selected.style):
@@ -424,13 +424,13 @@ def execute_request(db,sheets,drive,worker,rid,render_stop=None,journal=None):
             kind='generation';changes=first_options(snap)
             brief=snap['Brief']+('\n\nSRT:\n'+snap['SRT'] if snap['SRT'].strip() else '')
         if selected and selected.mode == 'inherited':
-            sets.validate_relay_scene(prior['prompt'],validate_relay)
+            sets.validate_scene(None,prior['prompt'],validate_relay)
         supplied=snap.get('Prompt già pronto','')
         ready_prompt=supplied if selected and selected.mode=='provided' else supplied.strip()
         if not selected and not ready_prompt and not parent and re.match(r'^GLOBAL(?:\s|:|\||$)',snap['Brief'].lstrip(),re.I):
             ready_prompt=snap['Brief'].strip()
         if ready_prompt:
-            relay_duration=sets.validate_relay_scene(ready_prompt, validate_relay) if selected else validate_relay(ready_prompt)
+            relay_duration=sets.validate_scene(None,ready_prompt,validate_relay)
             if not changes.get('duration_seconds') and not parent: changes['duration_seconds']=relay_duration
             brief=ready_prompt
             if parent: kind='creative'

@@ -19,18 +19,19 @@ HERE = pathlib.Path(__file__).parent
 
 class FakeResponse:
     ok = True
+    def __init__(self, prompt='GLOBAL\nScene\nEVENT 0-5 | Action'): self.prompt=prompt
     def __enter__(self): return self
     def __exit__(self, *args): return False
     def iter_lines(self, decode_unicode=True):
         result = {'type':'response.completed','response':{'output':[{'content':[{'type':'output_text',
-                  'text':json.dumps({'prompt':'GLOBAL\nScene\nEVENT 0-5 | Action'})}]}],
+                  'text':json.dumps({'prompt':self.prompt})}]}],
                   'usage':{'input_tokens':7},'model':'fixture'}}
         yield 'data: '+json.dumps(result)
         yield 'data: [DONE]'
 
 
 class RealPreparerOffline(unittest.TestCase):
-    def run_preparer(self, selected):
+    def run_preparer(self, selected, fmt='relay', prompt=None, style_separate=False):
         with tempfile.TemporaryDirectory() as tmp:
             path = pathlib.Path(tmp)
             script = path/'kura_prompt.py'
@@ -38,14 +39,15 @@ class RealPreparerOffline(unittest.TestCase):
             if selected is not None:
                 selected_planner.check_preparer(script)
                 spec = path/'selection.json'
-                spec.write_text(json.dumps({'instructions':selected,'sha256':hashlib.sha256(selected.encode()).hexdigest()}),encoding='utf-8')
+                spec.write_text(json.dumps({'instructions':selected,'sha256':hashlib.sha256(selected.encode()).hexdigest(),
+                                            'format':fmt,'styleSeparate':style_separate}),encoding='utf-8')
                 env = {selected_planner.CONTRACT_ENV:str(spec)}
             else:
                 env = {selected_planner.CONTRACT_ENV:''}
             calls=[]
             def post(*args, **kwargs):
                 calls.append(kwargs['json'])
-                return FakeResponse()
+                return FakeResponse(prompt) if prompt is not None else FakeResponse()
             fake_requests=types.SimpleNamespace(post=post)
             fake_models=types.SimpleNamespace(get_access_token=lambda:'test-token')
             name='temporary_preparer'
@@ -91,5 +93,14 @@ class RealPreparerOffline(unittest.TestCase):
             self.assertIn('visible actions', instructions)
             self.assertIn('ambient sound and foley', instructions)
             self.assertIn('never reproduce', instructions)
+
+    def test_native_omni_uses_real_preparer_and_preserves_returned_sections(self):
+        from test_omni_pipeline import OMNI_SCENE
+        calls, receipt, result = self.run_preparer('Regole OMNI.', fmt='omni', prompt=OMNI_SCENE, style_separate=True)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(receipt)
+        self.assertIn('subject_definitions', calls[0]['instructions'])
+        self.assertNotIn('timed EVENT start-end', calls[0]['instructions'])
+        self.assertEqual(result['response']['prompt'], OMNI_SCENE)
 
 if __name__=='__main__': unittest.main()

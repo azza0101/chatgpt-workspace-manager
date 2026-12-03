@@ -59,7 +59,18 @@ function kuraSetMeta_(r) {
 
 function listInstructionSets() {
   const tab = kuraSetTab_(kuraSheetForUser_());
-  const index = kuraSetIndex_(tab), latest = new Map();
+  let index = kuraSetIndex_(tab);
+  // Add the new default once under the same queue lock used for edits.
+  // Existing versions and the archived original remain untouched.
+  if (!Array.from(index.values()).some(entry=>entry.setId==='omni-kura-positivo')) {
+    withKuraQueue_(({sheet})=>{
+      const current=kuraSetTab_(sheet), entries=kuraSetIndex_(current);
+      if (!Array.from(entries.values()).some(entry=>entry.setId==='omni-kura-positivo'))
+        kuraAppendSet_(current,kuraBuiltinSets_().find(record=>record.setId==='omni-kura-positivo'));
+    });
+    index = kuraSetIndex_(tab);
+  }
+  const latest = new Map();
   for (const [id,entry] of index) {
     const prev = latest.get(entry.setId);
     if (!prev || entry.version > prev.version) latest.set(entry.setId,{id,version:entry.version});
@@ -152,10 +163,26 @@ function kuraBuiltinSets_() {
     + 'Usa indicazioni visive positive. Per ciascuna scritta richiesta indica le parole esatte tra virgolette e su quale elemento della scena compaiono. '
     + 'Se manca il testo esatto o il supporto, segnala il dettaglio da chiarire. '
     + 'Mantieni per ogni reference il ruolo assegnato a quella scena. Usa Giulia come identità quando è la protagonista e come riferimento di stile quando è indicata per la direzione artistica.';
+  const omniStyle = `GLOBAL KURA STYLE & RULES
+Rough handmade 2D layered paper-cut animation. Characters, props and scenery are built from bold irregular geometric cut-paper shapes and visibly stacked flat sheets. Coarse paper fibres, slightly torn edges, uneven scissor cuts, subtle creases and imperfect printed colours create a handcrafted illustration. Keep the composition graphic and flat, using uniform colour fields and orthographic front-facing paper shapes. Separate layers with thin, hard-edged contact shadows in one solid darker tone. Each element stays sharply defined as cut paper, with slightly desaturated colours and small printing misregistration.
+
+Every surface is flat uniform-colour printed paper with visible grain, coarse fibres and slight crease lines. Edges have crisp scissor-cut contours with slight handmade irregularities. Background, midground and foreground are separate sharply focused sheets of printed paper. Narrative viewpoints use redrawn flat compositions. At the opening, the ground, setting, relevant props and characters slide or hinge into place as separate paper pieces, forming one coherent scene. Motion uses deliberate hand-positioned stop-motion poses, small registration shifts and clear readable gestures. The requested camera movement guides attention with simple, steady repositioning.
+
+Place the essential action slightly above the centre and keep the lower-middle area visually calm. Preserve each character's identity, face, hair, clothes, proportions and colours throughout. The supplied picture has its assigned reference role. Preserve ownership, colours and placement of objects, along with entrances, gestures, gazes and actions in narrative order. Render the scene in the same flat illustration style as the supplied art-direction picture: the same graphic simplification, cut-paper construction, contours, paper texture, colour treatment and contact shadows.
+
+Every character's eyes are small solid dark oval marks directly on the face-coloured paper; eyebrows and mouth shapes carry expression. When an emotional change is part of a scene, show it clearly through facial expression. The soundscape consists of environmental effects and paper-like foley; communication is expressed through visible gestures and facial expressions.`;
+  const omniRules = sceneRules + ' Crea una sola scena in formato OmniRef con le sei sezioni native in ordine. '
+    + 'Usa gli indizi e i tempi dell’SRT per progettare azioni visibili, normalizzando i tempi dalla scena selezionata. '
+    + 'Conserva durata, personaggi, luoghi, oggetti e correzioni richieste. Indica inquadratura e azioni concrete per ogni shot. '
+    + 'Quando Giulia è presente usa <Subject 1> in <Picture 1> per la sua identità e per la direzione artistica; '
+    + 'quando è assente usa <Picture 1> solo per lo stile e conserva le identità dei personaggi richiesti. '
+    + 'Lo stile fisso viene aggiunto dal programma una volta sola. Per uno zaino KURA richiesto, specifica il logo esatto KURA VIAGGI: '
+    + 'KURA sopra VIAGGI, con la parola inferiore V-I-A-G-G-I e due G distinte, come nella reference.';
   const defs = [
     ['omni-originale','OMNI originale','Archivio del plugin Omni 2.5.7. Copia originale bloccata e duplicabile.','omni',originalText,'',true],
     ['omni-short','OMNI short','Variante breve modificabile, in formato Omni nativo.','omni',
       sceneRules + ' Prepara una scena nel formato Omni: GLOBAL KURA STYLE & RULES e le sezioni subject_definitions, summary, retention_analysis, detailed_description, overall_soundscape e non_diegetic_music.','',false],
+    ['omni-kura-positivo','OMNI KURA','Formato Omni con lo stile KURA positivo delle prove approvate.','omni',omniRules,omniStyle,false],
     ['stile-fisso-kura','Stile fisso KURA','Scena Relay con lo stile 05 delle prove KURA del 1 dicembre.','relay',
       sceneRules + ' Prepara una scena Relay con GLOBAL e blocchi EVENT temporizzati. Nel GLOBAL descrivi il contesto specifico della scena; il portale applica lo stile fisso separatamente.',KURA_TESTED_STYLE_,false]
   ];
@@ -212,7 +239,5 @@ function kuraSelectionForJob_(sheet, input, parentText, hasParent) {
   }
   const tab = kuraSetTab_(sheet);
   const {record,hash} = kuraSetRevision_(tab,kuraSetIndex_(tab),input.revisionId);
-  if (input.mode === 'creative' && record.format === 'omni')
-    throw new Error('Formato Omni nativo: il parser di produzione deve ancora essere verificato. Nessun lavoro inviato.');
   return {schema:1,mode:input.mode,revisionId:record.revisionId,name:record.name,version:record.version,format:record.format,sha256:hash};
 }
