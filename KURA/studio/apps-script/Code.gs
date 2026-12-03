@@ -222,6 +222,7 @@ function studioFailureCode_(raw) {
 
 const KURA_VIEW_PREFIX_ = 'studio.view.v1.';
 const KURA_TEAM_VIEW_PREFIX_ = 'studio.team.view.v1.';
+const KURA_VERSION_VIEW_PREFIX_ = 'studio.team.version.v1.';
 const KURA_VIEW_MIGRATED_ = 'studio.team.migrated.v1';
 
 function kuraViewEntry_(key, prefix) {
@@ -255,10 +256,12 @@ function kuraMigrateView_(shared) {
 function kuraViewPreferences_(firstRead) {
   const shared = PropertiesService.getScriptProperties();
   if (firstRead) kuraMigrateView_(shared);
-  const result = {favorite: [], hidden: []};
+  const result = {favorite: [], hidden: [], versionFavorite: [], versionHidden: []};
   for (const [key,value] of Object.entries(shared.getProperties())) {
     const parsed = kuraViewEntry_(key, KURA_TEAM_VIEW_PREFIX_);
     if (value === '1' && parsed) result[parsed[0]].push(parsed[1]);
+    const version=kuraViewEntry_(key,KURA_VERSION_VIEW_PREFIX_);
+    if(value==='1'&&version)result[version[0]==='favorite'?'versionFavorite':'versionHidden'].push(version[1]);
   }
   return result;
 }
@@ -271,6 +274,17 @@ function setStudioViewPreference(id, kind, enabled) {
     kuraActionRow_(table, id);
     // Explicit removals survive lazy migration from another member's older view.
     PropertiesService.getScriptProperties().setProperty(KURA_TEAM_VIEW_PREFIX_ + kind + '.' + id, enabled ? '1' : '0');
+    return enabled;
+  });
+}
+
+function setStudioVersionPreference(id,kind,enabled) {
+  if(typeof id!=='string'||!KURA_REQUEST_UUID_.test(id)||!['favorite','hidden'].includes(kind)||typeof enabled!=='boolean')throw Error('Preferenza versione non valida.');
+  return withKuraQueue_(table=>{
+    const row=kuraActionRow_(table,id);
+    if(enabled&&table.sheet.getRange(row,table.index.status+1).getDisplayValue()!=='Pronto')throw Error('Puoi selezionare soltanto un video pronto.');
+    const props=PropertiesService.getScriptProperties(),key=KURA_VERSION_VIEW_PREFIX_+kind+'.'+id;
+    if(enabled)props.setProperty(key,'1');else props.deleteProperty(key);
     return enabled;
   });
 }
