@@ -3,7 +3,7 @@
   "group": "production",
   "channels": {
     "owner": {
-      "version": 26,
+      "version": 28,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
       "files": [
         {
@@ -19,7 +19,7 @@
         {
           "name": "Istruzioni",
           "type": "SERVER_JS",
-          "sha256": "0145588dfc2a6bb7d03df069f344431eebd881741752eb555e3eb408df3b574a"
+          "sha256": "4b4dd431b9dc24aaf927dc93399861f1a9c38189a26cc0b7294a3a3b07a961cf"
         },
         {
           "name": "IstruzioniOriginali",
@@ -34,7 +34,7 @@
         {
           "name": "Studio",
           "type": "HTML",
-          "sha256": "68a2005bf857533cb9731303d491d34f292f2a8a6c23141918470e6f7365f2e5"
+          "sha256": "6ba2de82368f2a944ce93d8b6fa0e8dd1ccf22a6fe31e6bff685d17ee8c4cdb4"
         },
         {
           "name": "appsscript",
@@ -44,7 +44,7 @@
       ]
     },
     "kiwi": {
-      "version": 27,
+      "version": 29,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
       "files": [
         {
@@ -60,7 +60,7 @@
         {
           "name": "Istruzioni",
           "type": "SERVER_JS",
-          "sha256": "0145588dfc2a6bb7d03df069f344431eebd881741752eb555e3eb408df3b574a"
+          "sha256": "4b4dd431b9dc24aaf927dc93399861f1a9c38189a26cc0b7294a3a3b07a961cf"
         },
         {
           "name": "IstruzioniOriginali",
@@ -75,7 +75,7 @@
         {
           "name": "Studio",
           "type": "HTML",
-          "sha256": "68a2005bf857533cb9731303d491d34f292f2a8a6c23141918470e6f7365f2e5"
+          "sha256": "6ba2de82368f2a944ce93d8b6fa0e8dd1ccf22a6fe31e6bff685d17ee8c4cdb4"
         },
         {
           "name": "appsscript",
@@ -96,8 +96,8 @@
       "updater": {
         "deploy-core.cjs": "4e8f4d3c48f97d675e4337d86dc289fde56f65ab5a6381f6b5cd7250f04ffa7e",
         "deployment-confirm.cjs": "6ea481886499344554f2d1378e2d05625ac9583e833f79fccb175e9b1efd93da",
-        "github-status.cjs": "9d4e24e70ecba97ab5b2f96baef25ad23d28d5ab88ace6e795f1268844c47efc",
-        "updater.cjs": "4304bea0ee2559dd021f0fcfaabd846c0e271ee4326440c00711a3cffd73de32",
+        "github-status.cjs": "097d8b7aaee8261bcf638c7824415c05940b77486327539ae54b5be70a885a7c",
+        "updater.cjs": "e279312d5913ea25f1990ad1ef5946ee1dcefbc987f46429bf957e411b55475a",
         "windows_release.py": "953e319e901818594badf515e71edaf6f0ac59ad0bf327fb595bb25a83192ee7",
         "windows_update.py": "ea5049a07dd4840f0257f52e64d7f30467a45b68cc5f69e1c0398915ffc66405"
       },
@@ -134,6 +134,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 22
+    "installed": 23
   }
 }
