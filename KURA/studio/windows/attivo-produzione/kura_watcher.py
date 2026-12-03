@@ -1,6 +1,5 @@
 """Manual KURA watcher. A standalone ** line submits one request per Docs tab."""
 import json
-import hashlib
 import os
 import sqlite3
 import subprocess
@@ -112,28 +111,6 @@ def call_api(path, body=None, timeout=30):
     req = urllib.request.Request(API+path, data=payload, headers={'Content-Type':'application/json'})
     with urllib.request.urlopen(req,timeout=timeout) as response:
         return json.load(response)
-
-def default_visual_reference():
-    """Use the verified single-character asset when installed; never replace another input."""
-    asset = HERE/'kura_giulia_reference_pulita.png'
-    if not asset.is_file():
-        print('Reference pulita non disponibile: uso la reference originale.',flush=True)
-        return 'IMG_0326.JPG'
-    data=asset.read_bytes()
-    expected=hashlib.sha256(data).hexdigest()
-    name='kura_giulia_pulita_'+expected[:16]+'.png'
-    def view():
-        return requests.get('http://127.0.0.1:8188/view',params={'filename':name,'type':'input'},timeout=15)
-    current=view()
-    if current.status_code==404:
-        uploaded=requests.post(API+'/api/upload',files={'image':(name,data,'image/png')},timeout=60)
-        uploaded.raise_for_status()
-        if uploaded.json().get('name')!=name:
-            raise RuntimeError('Reference pulita caricata con nome inatteso')
-        current=view()
-    if current.status_code!=200 or hashlib.sha256(current.content).hexdigest()!=expected:
-        raise RuntimeError('Reference pulita non verificabile: il file esistente non viene sostituito')
-    return name
 
 def ensure_studio():
     try:
@@ -272,9 +249,8 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
             planning_brief=('SRT E INDICAZIONI PER LA STORIA:\n'+brief+
                             '\nGenera ora soltanto la prima scena descritta nelle indicazioni. '
                             'Usa gli indizi del parlato per trovare il tratto pertinente e converti il tempo a partire da 0.')
-        reuse_continuity=bool(kind!='parametric' and continuity and re.search(r'\b(?:stess[oaie]|precedente|precedenti|same|previous|come prima|di prima)\b',brief,re.I))
-        reference=reference_override or ('IMG_0326.JPG' if prior or reuse_continuity else default_visual_reference())
-        if reuse_continuity:
+        reference=reference_override or 'IMG_0326.JPG'
+        if kind!='parametric' and continuity and re.search(r'\b(?:stess[oaie]|precedente|precedenti|same|previous|come prima|di prima)\b',brief,re.I):
             if not continuity.get('prompt') or not continuity.get('output'):
                 raise RuntimeError('Reference della versione precedente non disponibile')
             planning_brief=('REFERENZA VISIVA: il fotogramma fornito proviene dal video precedente. '
