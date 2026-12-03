@@ -1,26 +1,14 @@
 {
   "schema": 1,
-  "version": 12,
+  "version": 13,
   "approved": true,
   "commit": "33d7235be78a399a99ef1c3c008af0c19701ac93",
   "files": [
     {
-      "area": "updater",
-      "name": "deploy-core.cjs",
-      "before": "70613c4e5b66ecd3060c537b1d2a7dc908a54cc512d1f43a9aa90e2e9b976c6d",
-      "after": "4e8f4d3c48f97d675e4337d86dc289fde56f65ab5a6381f6b5cd7250f04ffa7e"
-    },
-    {
-      "area": "updater",
-      "name": "updater.cjs",
-      "before": "f08be57ef19799e16f0185ba57b3abab1d7bdb716e05785c88a57bd04b4447b6",
-      "after": "4304bea0ee2559dd021f0fcfaabd846c0e271ee4326440c00711a3cffd73de32"
-    },
-    {
-      "area": "updater",
-      "name": "windows_release.py",
-      "before": "033e27917992726c9b4cc6ee8970311da0c5272d3b565e0139f992da4f110379",
-      "after": "5ae384cc673dac9879a440a33b288c210fc2ed302ce9193e37546418a8e55e3a"
+      "area": "watcher",
+      "name": "kura_launcher.py",
+      "before": null,
+      "after": "bb483594d8d6424dc2ed7b11ae661fcdde8a58475f8a476efdf221f966353e31"
     }
   ]
 }
