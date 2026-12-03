@@ -108,7 +108,7 @@
         "execution_receipts.py": "3e03864f7b6d40cf80fa4e61431cfe11ca03e4863065c882623eef3559dd068c",
         "google_queue.py": "555b8629d1623a8844a353ccf92b982bc505bcdd4dc95c5a9ce832ba29ddf320",
         "gui_protocol.py": "417fe5226052f340d311cd0b6b82fe685addf3a0c02c0e78816837ac5d157327",
-        "instruction_sets.py": "50a1f44a8021f1e6d4a25b67987abaee93d223a61fa7a9214dadd5e98c609544",
+        "instruction_sets.py": "361bade195021d0d6f42fe7eba3ec849c42477285ceb7981c66373e95a021289",
         "kura_comfy_status.py": "96011f2eaa70a2370e519ca804dfaf49580c6ad06822a7d9d4ffe8e897a3a82a",
         "kura_giulia_reference_pulita.png": "2a6800fe8f4c7c77b4eebe1f15b23de488b932a18addf67bae2fc274fd8ffad7",
         "kura_launcher.py": "bb483594d8d6424dc2ed7b11ae661fcdde8a58475f8a476efdf221f966353e31",
@@ -122,7 +122,7 @@
         "render_once.py": "752eb83eb5b186cce33e670f1c947fb4e7b65a17bd4581bb66f0876480f4ba07",
         "revision_parser.py": "a62ce399f65101ce4219c5ecda3657b298a945a5cfa4225de8c157469353306e",
         "revision_store.py": "281f6c54f26ca9baf7a918626a9ead5d6f205bf92e84dd4a2cf78e09240d6c78",
-        "selected_planner.py": "205f7094c61bc432e60591ab30b276010737e7d56b321a3a8f1548b5fe101a63",
+        "selected_planner.py": "94910deae4678bb7741ed6f685d096a999a702075a12166c541c71007b7a6419",
         "sheets_bridge.py": "0ef080aa67a94ea4b86f3b3e6b3d1b11c5d95939d7bd976e64d49ade532769ff",
         "sheets_queue.py": "43de9cbcb7a7ff0c514c13ed495652d31760bd35494fd0f8d931e6ae46f63ebb",
         "srt_tools.py": "83e7576c241d48a95590ebd22a10ab7876f45091442aa393b486d00110d9983c",
@@ -134,6 +134,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 20
+    "installed": 21
   }
 }
