@@ -3,7 +3,7 @@
   "group": "production",
   "channels": {
     "owner": {
-      "version": 22,
+      "version": 24,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
       "files": [
         {
@@ -14,12 +14,12 @@
         {
           "name": "Code",
           "type": "SERVER_JS",
-          "sha256": "4203408eb9371058e228e6f5847e785acd6bbe62306e73a824086ef36d2c5acc"
+          "sha256": "ff6e0831f2be9ef9f6ca8d97b12a0fcde33340946f8de532969eefac0b39b412"
         },
         {
           "name": "Istruzioni",
           "type": "SERVER_JS",
-          "sha256": "b534a53637e7300b1c1664a4ecc0a24920ec1061e10ffbb082bf755956688420"
+          "sha256": "0145588dfc2a6bb7d03df069f344431eebd881741752eb555e3eb408df3b574a"
         },
         {
           "name": "IstruzioniOriginali",
@@ -34,7 +34,7 @@
         {
           "name": "Studio",
           "type": "HTML",
-          "sha256": "9ea7640665c764bebc96edc792d6e9150d2e93c14cf795a0823963abc75b47a5"
+          "sha256": "58efefc4c70adaddfd19674523cc4e1ebbae4faa55a40829c8ba7a214e1e6db6"
         },
         {
           "name": "appsscript",
@@ -44,7 +44,7 @@
       ]
     },
     "kiwi": {
-      "version": 23,
+      "version": 25,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
       "files": [
         {
@@ -55,12 +55,12 @@
         {
           "name": "Code",
           "type": "SERVER_JS",
-          "sha256": "4203408eb9371058e228e6f5847e785acd6bbe62306e73a824086ef36d2c5acc"
+          "sha256": "ff6e0831f2be9ef9f6ca8d97b12a0fcde33340946f8de532969eefac0b39b412"
         },
         {
           "name": "Istruzioni",
           "type": "SERVER_JS",
-          "sha256": "b534a53637e7300b1c1664a4ecc0a24920ec1061e10ffbb082bf755956688420"
+          "sha256": "0145588dfc2a6bb7d03df069f344431eebd881741752eb555e3eb408df3b574a"
         },
         {
           "name": "IstruzioniOriginali",
@@ -75,7 +75,7 @@
         {
           "name": "Studio",
           "type": "HTML",
-          "sha256": "9ea7640665c764bebc96edc792d6e9150d2e93c14cf795a0823963abc75b47a5"
+          "sha256": "58efefc4c70adaddfd19674523cc4e1ebbae4faa55a40829c8ba7a214e1e6db6"
         },
         {
           "name": "appsscript",
@@ -108,22 +108,22 @@
         "execution_receipts.py": "3e03864f7b6d40cf80fa4e61431cfe11ca03e4863065c882623eef3559dd068c",
         "google_queue.py": "555b8629d1623a8844a353ccf92b982bc505bcdd4dc95c5a9ce832ba29ddf320",
         "gui_protocol.py": "417fe5226052f340d311cd0b6b82fe685addf3a0c02c0e78816837ac5d157327",
-        "instruction_sets.py": "9acde8aa825aa936d6daf8d4fdcd1ffd202383b3054db8c6c046559d09712a1b",
+        "instruction_sets.py": "3cd33e39313ec1c031eec003414c2f45e628a728e1494a1ea3c8b5ba3b36683c",
         "kura_comfy_status.py": "96011f2eaa70a2370e519ca804dfaf49580c6ad06822a7d9d4ffe8e897a3a82a",
         "kura_launcher.py": "bb483594d8d6424dc2ed7b11ae661fcdde8a58475f8a476efdf221f966353e31",
         "kura_names.py": "21a4896888b59c96fba3836c993d2dad25e0d5cda2294c3a47abf72f17e345f8",
-        "kura_prompt.py": "c172f56600ec9655daae3712de8bd13377a83eaf93c868ed3ea23792da4e395e",
+        "kura_prompt.py": "4acc54956c78c54b65cd6b01be025821520960cb6d2c4d1dd80ebd85d4da92c5",
         "kura_render_stop.py": "f44b4615aae48b6c76553d516425b4657552f6cca580f4469bc8707ae094d891",
         "kura_stile_fisso.py": "4b85d3a57678e83382a374317a11eb427581369c04fe6320bde0b2f7f23326f0",
-        "kura_watcher.py": "9484871964c0124a379042033280c645d84bbc9514a025f582079bf5a741be5a",
+        "kura_watcher.py": "fd01d98f187a231ba2cc3d7faaec99d8d75d895cfac00a9b379877d71c3f5928",
         "parametrics.py": "656f5ad59a6e9857b916f2849341d11f51c3288b64eb98593b8d61f34f06aa70",
         "queue_store.py": "89c97772b5c63c8fe39e72dd80a4b48184e8d7df523a208424ffc713fea4683c",
         "render_once.py": "752eb83eb5b186cce33e670f1c947fb4e7b65a17bd4581bb66f0876480f4ba07",
         "revision_parser.py": "a62ce399f65101ce4219c5ecda3657b298a945a5cfa4225de8c157469353306e",
         "revision_store.py": "281f6c54f26ca9baf7a918626a9ead5d6f205bf92e84dd4a2cf78e09240d6c78",
-        "selected_planner.py": "2331c737a716c74f048fb28443b6e0376b590b4b47ff0b2d6a6d6fd0821ed75c",
-        "sheets_bridge.py": "71727eb406436e33d39279d4ed14bf7dacd37a6cb99c8e21ed79b8ea36bd84f1",
-        "sheets_queue.py": "6b2982762c2bcaa6959a91b3f8b095572c991d71ac73fad5e82fb5f95f92ff24",
+        "selected_planner.py": "34a865e6c07688c22bc9562d286273ac2ea2b4700eba5f6155ed776b1b0b4059",
+        "sheets_bridge.py": "0ef080aa67a94ea4b86f3b3e6b3d1b11c5d95939d7bd976e64d49ade532769ff",
+        "sheets_queue.py": "43de9cbcb7a7ff0c514c13ed495652d31760bd35494fd0f8d931e6ae46f63ebb",
         "srt_tools.py": "83e7576c241d48a95590ebd22a10ab7876f45091442aa393b486d00110d9983c",
         "stile_kura_05.txt": "890f5d001d063b5ac68da1ac2050d07f2ee41d93ea700ad27ee0845248ec45a9",
         "stop_integration.py": "601df839d06245ab4a396217035bc8a5cbf909291e3b3b29aba665302ec5c7bf",
@@ -133,6 +133,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 13
+    "installed": 14
   }
 }
