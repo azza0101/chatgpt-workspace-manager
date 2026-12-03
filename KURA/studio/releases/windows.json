@@ -1,14 +1,26 @@
 {
   "schema": 1,
-  "version": 18,
+  "version": 19,
   "approved": true,
   "commit": "8915d099dd41e24fafca151b234fb38388f6ff00",
   "files": [
     {
-      "area": "updater",
-      "name": "windows_release.py",
-      "before": "5ae384cc673dac9879a440a33b288c210fc2ed302ce9193e37546418a8e55e3a",
-      "after": "953e319e901818594badf515e71edaf6f0ac59ad0bf327fb595bb25a83192ee7"
+      "area": "watcher",
+      "name": "kura_watcher.py",
+      "before": "fd01d98f187a231ba2cc3d7faaec99d8d75d895cfac00a9b379877d71c3f5928",
+      "after": "37c988860ccb4df20c5e03a2e05965ff07737907cec91ba4790b01def4765a86"
+    },
+    {
+      "area": "watcher",
+      "name": "selected_planner.py",
+      "before": "205f7094c61bc432e60591ab30b276010737e7d56b321a3a8f1548b5fe101a63",
+      "after": "85dd45416ff5039c91ae1ff99a021ec1ceadbd7737a1281b727c792f6a336f5b"
+    },
+    {
+      "area": "watcher",
+      "name": "kura_giulia_reference_pulita.png",
+      "before": null,
+      "after": "2a6800fe8f4c7c77b4eebe1f15b23de488b932a18addf67bae2fc274fd8ffad7"
     }
   ]
 }
