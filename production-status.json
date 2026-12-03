@@ -108,7 +108,7 @@
         "execution_receipts.py": "3e03864f7b6d40cf80fa4e61431cfe11ca03e4863065c882623eef3559dd068c",
         "google_queue.py": "555b8629d1623a8844a353ccf92b982bc505bcdd4dc95c5a9ce832ba29ddf320",
         "gui_protocol.py": "417fe5226052f340d311cd0b6b82fe685addf3a0c02c0e78816837ac5d157327",
-        "instruction_sets.py": "04a43c5c76cfadb560ba5765a4a233759cbbbc2db14bdd598262f7f7f5a95cfb",
+        "instruction_sets.py": "50a1f44a8021f1e6d4a25b67987abaee93d223a61fa7a9214dadd5e98c609544",
         "kura_comfy_status.py": "96011f2eaa70a2370e519ca804dfaf49580c6ad06822a7d9d4ffe8e897a3a82a",
         "kura_launcher.py": "bb483594d8d6424dc2ed7b11ae661fcdde8a58475f8a476efdf221f966353e31",
         "kura_names.py": "21a4896888b59c96fba3836c993d2dad25e0d5cda2294c3a47abf72f17e345f8",
@@ -133,6 +133,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 16
+    "installed": 17
   }
 }
