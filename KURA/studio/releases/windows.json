@@ -1,44 +1,14 @@
 {
   "schema": 1,
-  "version": 14,
+  "version": 15,
   "approved": true,
-  "commit": "8238d026bd57bb7dd97cb010da83e8caf7d72a80",
+  "commit": "903a43a6ea572f6d8e57584536deeda9cc3435d3",
   "files": [
     {
-      "area": "watcher",
-      "name": "instruction_sets.py",
-      "before": "9acde8aa825aa936d6daf8d4fdcd1ffd202383b3054db8c6c046559d09712a1b",
-      "after": "3cd33e39313ec1c031eec003414c2f45e628a728e1494a1ea3c8b5ba3b36683c"
-    },
-    {
-      "area": "watcher",
-      "name": "kura_prompt.py",
-      "before": "c172f56600ec9655daae3712de8bd13377a83eaf93c868ed3ea23792da4e395e",
-      "after": "4acc54956c78c54b65cd6b01be025821520960cb6d2c4d1dd80ebd85d4da92c5"
-    },
-    {
-      "area": "watcher",
-      "name": "kura_watcher.py",
-      "before": "9484871964c0124a379042033280c645d84bbc9514a025f582079bf5a741be5a",
-      "after": "fd01d98f187a231ba2cc3d7faaec99d8d75d895cfac00a9b379877d71c3f5928"
-    },
-    {
-      "area": "watcher",
-      "name": "selected_planner.py",
-      "before": "2331c737a716c74f048fb28443b6e0376b590b4b47ff0b2d6a6d6fd0821ed75c",
-      "after": "34a865e6c07688c22bc9562d286273ac2ea2b4700eba5f6155ed776b1b0b4059"
-    },
-    {
-      "area": "watcher",
-      "name": "sheets_bridge.py",
-      "before": "71727eb406436e33d39279d4ed14bf7dacd37a6cb99c8e21ed79b8ea36bd84f1",
-      "after": "0ef080aa67a94ea4b86f3b3e6b3d1b11c5d95939d7bd976e64d49ade532769ff"
-    },
-    {
-      "area": "watcher",
-      "name": "sheets_queue.py",
-      "before": "6b2982762c2bcaa6959a91b3f8b095572c991d71ac73fad5e82fb5f95f92ff24",
-      "after": "43de9cbcb7a7ff0c514c13ed495652d31760bd35494fd0f8d931e6ae46f63ebb"
+      "area": "updater",
+      "name": "deployment-confirm.cjs",
+      "before": "3fa61b97cfbe9e0839d236fccd389e8fef170e84b1667e6cf1328641508bcbf5",
+      "after": "6ea481886499344554f2d1378e2d05625ac9583e833f79fccb175e9b1efd93da"
     }
   ]
 }
