@@ -167,6 +167,22 @@ def normalize_generated_omni(scene):
     scene = re.sub(pattern, heading, scene)
     scene = re.sub(r'(?i)\[Shot\s+(\d+)\s*[—–|:-]\s*([^\]\n]+)\]',
                    lambda match: '[Shot '+match.group(1)+'] '+match.group(2).strip(), scene)
+    # Repair unambiguous generated reference labels while preserving literal quoted lettering.
+    parts = re.split(r'("[^"\n]*"|“[^”\n]*”|«[^»\n]*»)', scene)
+    for index in range(0, len(parts), 2):
+        parts[index] = re.sub(r'(?i)\[(Picture|Subject)\s+([1-9]\d*)\]',
+            lambda match: '<'+match.group(1).capitalize()+' '+match.group(2)+'>', parts[index])
+    scene = ''.join(parts)
+    # A sole explicit "the subject is" definition has an unambiguous first-subject label.
+    definition = re.search(r'(?mis)(^subject_definitions:\s*)(.*?)(^summary:)', scene)
+    if definition:
+        text = definition.group(2)
+        pieces = re.split(r'("[^"\n]*"|“[^”\n]*”|«[^»\n]*»)', text)
+        candidates = sum(len(re.findall(r'(?i)\bthe subject is\b', pieces[i])) for i in range(0,len(pieces),2))
+        if candidates == 1 and not re.search(r'<Subject\s+\d+>', text, re.I):
+            for index in range(0,len(pieces),2):
+                pieces[index] = re.sub(r'(?i)\bthe subject is\b', '<Subject 1> is', pieces[index], count=1)
+            scene = scene[:definition.start(2)] + ''.join(pieces) + scene[definition.end(2):]
     # KURA's approved Omni format uses environmental foley and a silent music track.
     music = re.search(r'(?mi)^[ \t]*non_diegetic_music:', scene)
     scene = scene[:music.start()] + 'non_diegetic_music:\nSilent.'

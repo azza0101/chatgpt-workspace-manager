@@ -43,6 +43,33 @@ class OmniIntegration(existing.OfflineInstructions):
             with self.assertRaises(sets.InstructionError):
                 sets.validate_omni_scene(sets.normalize_generated_omni(bad), require_global=False)
 
+    def test_generated_reference_tags_are_normalized_without_changing_shot_tags(self):
+        generated = OMNI_SCENE.replace('<Subject 1>', '[Subject 1]').replace('<Picture 1>', '[Picture 1]')
+        normalized = sets.normalize_generated_omni(generated)
+        self.assertIn('<Picture 1>', normalized)
+        self.assertIn('<Subject 1>', normalized)
+        self.assertNotIn('[Picture 1]', normalized)
+        self.assertIn('[Shot 1]', normalized)
+        self.assertIn('[reference generation]', normalized)
+        quoted = generated.replace('walks and smiles.', 'walks past a sign reading "[Picture 1]".')
+        self.assertIn('"[Picture 1]"', sets.normalize_generated_omni(quoted))
+
+    def test_creative_contract_requires_native_tags_and_faithful_actions(self):
+        import selected_planner as planner
+        self.assertIn('<Picture 1>', planner.OMNI_OUTPUT_CONTRACT)
+        self.assertIn('<Subject 1>', planner.OMNI_OUTPUT_CONTRACT)
+        self.assertIn('held, carried or moved', planner.OMNI_OUTPUT_CONTRACT)
+
+    def test_unambiguous_single_subject_definition_gets_native_tag(self):
+        generated = OMNI_SCENE.replace('<Subject 1> is Giulia in <Picture 1>.',
+            '[Picture 1] guides style. The subject is Giulia with dark hair.')
+        normalized = sets.normalize_generated_omni(generated)
+        self.assertIn('<Picture 1> guides style. <Subject 1> is Giulia', normalized)
+        ambiguous = generated.replace('The subject is Giulia with dark hair.',
+            'The subject is Giulia. The subject is another person.')
+        self.assertIn('The subject is Giulia. The subject is another person.',
+            sets.normalize_generated_omni(ambiguous))
+
     def test_creative_srt_reaches_planner_and_native_prompt_reaches_renderer(self):
         selected = existing.revision(10, fmt='omni', style_text='GLOBAL KURA STYLE & RULES\nFlat paper illustration.')
         script = existing.STUB_PREPARER.replace(repr(existing.SCENE), repr(OMNI_SCENE))
