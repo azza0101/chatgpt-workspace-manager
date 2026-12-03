@@ -116,4 +116,13 @@ class RealPreparerOffline(unittest.TestCase):
         self.assertIn('subject_definitions:', calls[0]['instructions'])
         self.assertIn('non_diegetic_music: Silent.', calls[0]['instructions'])
 
+    def test_native_omni_pipe_timing_and_inline_music_are_supported(self):
+        from test_omni_pipeline import OMNI_SCENE
+        variant = OMNI_SCENE.replace('[Shot 1] A medium', '[Shot 1 | 0.0–5.0s] A medium')
+        variant = variant.replace('non_diegetic_music:\nSilent.', 'non_diegetic_music: Silent')
+        _, _, result = self.run_preparer('Regole OMNI.', fmt='omni', prompt=variant, style_separate=True)
+        prompt = result['response']['prompt']
+        self.assertIn('[Shot 1] 0.0–5.0s A medium', prompt)
+        self.assertIn('non_diegetic_music:\nSilent.', prompt)
+
 if __name__=='__main__': unittest.main()
