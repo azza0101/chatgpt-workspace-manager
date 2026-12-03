@@ -1,78 +1,48 @@
 {
   "schema": 1,
   "group": "production",
-  "version": 3,
+  "version": 4,
   "approved": true,
-  "requiresWindows": 14,
+  "requiresWindows": 20,
   "targets": [
     {
       "channel": "owner",
-      "baseVersion": 22,
+      "baseVersion": 24,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
-      "commit": "8238d026bd57bb7dd97cb010da83e8caf7d72a80",
+      "commit": "f6451714479fe7962ff1e3c5301b33cafc5db92d",
       "files": [
-        {
-          "name": "Code",
-          "type": "SERVER_JS",
-          "path": "KURA/studio/apps-script/Code.gs",
-          "before": "4203408eb9371058e228e6f5847e785acd6bbe62306e73a824086ef36d2c5acc",
-          "after": "ff6e0831f2be9ef9f6ca8d97b12a0fcde33340946f8de532969eefac0b39b412"
-        },
-        {
-          "name": "Istruzioni",
-          "type": "SERVER_JS",
-          "path": "KURA/studio/apps-script/Istruzioni.gs",
-          "before": "b534a53637e7300b1c1664a4ecc0a24920ec1061e10ffbb082bf755956688420",
-          "after": "0145588dfc2a6bb7d03df069f344431eebd881741752eb555e3eb408df3b574a"
-        },
         {
           "name": "Studio",
           "type": "HTML",
           "path": "KURA/studio/apps-script/Studio.html",
-          "before": "9ea7640665c764bebc96edc792d6e9150d2e93c14cf795a0823963abc75b47a5",
-          "after": "58efefc4c70adaddfd19674523cc4e1ebbae4faa55a40829c8ba7a214e1e6db6"
+          "before": "58efefc4c70adaddfd19674523cc4e1ebbae4faa55a40829c8ba7a214e1e6db6",
+          "after": "68a2005bf857533cb9731303d491d34f292f2a8a6c23141918470e6f7365f2e5"
         }
       ]
     },
     {
       "channel": "kiwi",
-      "baseVersion": 23,
+      "baseVersion": 25,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
-      "commit": "8238d026bd57bb7dd97cb010da83e8caf7d72a80",
+      "commit": "f6451714479fe7962ff1e3c5301b33cafc5db92d",
       "files": [
-        {
-          "name": "Code",
-          "type": "SERVER_JS",
-          "path": "KURA/studio/apps-script/Code.gs",
-          "before": "4203408eb9371058e228e6f5847e785acd6bbe62306e73a824086ef36d2c5acc",
-          "after": "ff6e0831f2be9ef9f6ca8d97b12a0fcde33340946f8de532969eefac0b39b412"
-        },
-        {
-          "name": "Istruzioni",
-          "type": "SERVER_JS",
-          "path": "KURA/studio/apps-script/Istruzioni.gs",
-          "before": "b534a53637e7300b1c1664a4ecc0a24920ec1061e10ffbb082bf755956688420",
-          "after": "0145588dfc2a6bb7d03df069f344431eebd881741752eb555e3eb408df3b574a"
-        },
         {
           "name": "Studio",
           "type": "HTML",
           "path": "KURA/studio/apps-script/Studio.html",
-          "before": "9ea7640665c764bebc96edc792d6e9150d2e93c14cf795a0823963abc75b47a5",
-          "after": "58efefc4c70adaddfd19674523cc4e1ebbae4faa55a40829c8ba7a214e1e6db6"
+          "before": "58efefc4c70adaddfd19674523cc4e1ebbae4faa55a40829c8ba7a214e1e6db6",
+          "after": "68a2005bf857533cb9731303d491d34f292f2a8a6c23141918470e6f7365f2e5"
         }
       ]
     }
   ],
   "notes": {
     "summary": [
-      "OMNI KURA predefinito e selezionabile",
-      "Relay e revisioni senza GPT conservati",
-      "Logo KURA VIAGGI esplicito sullo zaino richiesto"
+      "Selettore compatto con KURA Base e alternative funzionanti",
+      "Storico dei set e revisioni preservato"
     ],
     "limitations": [
-      "Il modello video puo cambiare le lettere; verifica visiva necessaria",
-      "Il primo lavoro creativo reale verifica il comportamento GPT integrato"
+      "Il GLOBAL corrente rimane invariato mentre le nuove prove sono in corso"
     ]
   }
 }
