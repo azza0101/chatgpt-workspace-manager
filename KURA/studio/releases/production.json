@@ -1,71 +1,52 @@
 {
   "schema": 1,
   "group": "production",
-  "version": 6,
+  "version": 7,
   "approved": true,
   "requiresWindows": 23,
   "targets": [
     {
       "channel": "owner",
-      "baseVersion": 28,
+      "baseVersion": 30,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
-      "commit": "a67d788ee56e0a6ea2e35eb0c71fda2d3bfbcbbc",
+      "commit": "ac14d19e2c500de9214af40fdbffaf0a7999ab8f",
       "files": [
-        {
-          "name": "Code",
-          "type": "SERVER_JS",
-          "path": "KURA/studio/apps-script/Code.gs",
-          "before": "ff6e0831f2be9ef9f6ca8d97b12a0fcde33340946f8de532969eefac0b39b412",
-          "after": "e16c4eed2d54b25b7e4ec2b8b0d11a48aead66bcad6d1c929bca69af6138d1df"
-        },
         {
           "name": "Studio",
           "type": "HTML",
           "path": "KURA/studio/apps-script/Studio.html",
-          "before": "6ba2de82368f2a944ce93d8b6fa0e8dd1ccf22a6fe31e6bff685d17ee8c4cdb4",
-          "after": "ef30d06d1a41faca4d4040fa3b147a6585503ffd1f9f4bd7d7e420bb9e014167"
+          "before": "ef30d06d1a41faca4d4040fa3b147a6585503ffd1f9f4bd7d7e420bb9e014167",
+          "after": "0d17396fab507b423e5eb73c6d70bbbd94bfb192c65392612149c0fd03b7d006"
         }
       ]
     },
     {
       "channel": "kiwi",
-      "baseVersion": 29,
+      "baseVersion": 31,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
-      "commit": "a67d788ee56e0a6ea2e35eb0c71fda2d3bfbcbbc",
+      "commit": "ac14d19e2c500de9214af40fdbffaf0a7999ab8f",
       "files": [
-        {
-          "name": "Code",
-          "type": "SERVER_JS",
-          "path": "KURA/studio/apps-script/Code.gs",
-          "before": "ff6e0831f2be9ef9f6ca8d97b12a0fcde33340946f8de532969eefac0b39b412",
-          "after": "e16c4eed2d54b25b7e4ec2b8b0d11a48aead66bcad6d1c929bca69af6138d1df"
-        },
         {
           "name": "Studio",
           "type": "HTML",
           "path": "KURA/studio/apps-script/Studio.html",
-          "before": "6ba2de82368f2a944ce93d8b6fa0e8dd1ccf22a6fe31e6bff685d17ee8c4cdb4",
-          "after": "ef30d06d1a41faca4d4040fa3b147a6585503ffd1f9f4bd7d7e420bb9e014167"
+          "before": "ef30d06d1a41faca4d4040fa3b147a6585503ffd1f9f4bd7d7e420bb9e014167",
+          "after": "0d17396fab507b423e5eb73c6d70bbbd94bfb192c65392612149c0fd03b7d006"
         }
       ]
     }
   ],
   "notes": {
     "summary": [
-      "Skin Medium Green e icone SVG",
-      "Stella e X condivise per ogni video pronto",
-      "Ripristino da Nascosti e protezione render attivi",
-      "Sincronizzazione istruzioni KURA Base preservata"
+      "KURA Balanced: navigazione e testata verde scuro, workspace salvia chiaro, pannelli avorio e campi quasi bianchi"
     ],
     "verified": [
-      "SHA256 base v28/v29 verificati",
-      "Sintassi JS",
-      "Test simulati filtri e preferenze indipendenti",
-      "Modifiche della 005 riconciliate"
+      "SHA256 base v30/v31 verificati",
+      "Modifica esclusivamente CSS; HTML e JavaScript identici"
     ],
     "limitations": [
-      "Nessun test browser live o render",
-      "Nessun aggiornamento Windows o LAB; manifest Windows concorrente preservato"
+      "Nessun test visivo live; nessun aggiornamento Windows incluso",
+      "La frequenza dell'installatore locale richiede modifica della pianificazione Windows separata"
     ]
   }
 }
