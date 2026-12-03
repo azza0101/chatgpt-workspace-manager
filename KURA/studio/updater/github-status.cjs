@@ -80,6 +80,7 @@ function evaluateInstructionSync({rows,candidate,baseline,pendingHash}) {
  let anchor=baseline;
  if(pendingHash&&currentHash===pendingHash) anchor={revisionId:current.revisionId,hash:currentHash};
  if(currentHash===candidateHash) return {state:'idle',baseline:{revisionId:current.revisionId,hash:currentHash},payload:null,candidateHash};
+ if(anchor&&candidateHash===anchor.hash) return {state:'idle',baseline:anchor,payload:null,candidateHash};
  if(!anchor||!/^omni-kura-positivo@[1-9]\d*$/.test(anchor.revisionId||'')||!/^[a-f0-9]{64}$/.test(anchor.hash||'')||anchor.hash!==currentHash)
   return {state:'conflict',baseline:anchor||null,payload:null,candidateHash};
  const payload={schema:1,setId:KURA_GITHUB_SET,baseRevisionId:current.revisionId,baseHash:current.hash,

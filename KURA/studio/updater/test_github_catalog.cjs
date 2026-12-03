@@ -74,4 +74,11 @@ test('un registro mancante non viene scritto',async()=>{
  let written=false;
  await assert.rejects(syncGithubInstructionCatalog({state:{},read:async()=>[],write:async()=>{written=true;},git:()=>commit,save(){},now:()=>1}),/registro/i);
  assert.equal(written,false);
+});test('una modifica fatta solo nell’app non appare come proposta GitHub',()=>{
+ const baseline={revisionId:setId+'@2',hash:instructionFingerprint('Istruzioni attuali','GLOBAL KURA STYLE & RULES\nStile attuale')};
+ const changed=row(3,'Modifica locale','GLOBAL KURA STYLE & RULES\nStile locale');
+ const sameGithub={creativeText:'Istruzioni attuali',styleText:'GLOBAL KURA STYLE & RULES\nStile attuale',commit};
+ const result=evaluateInstructionSync({rows:rows(changed),candidate:sameGithub,baseline});
+ assert.equal(result.state,'idle');
+ assert.equal(result.baseline.hash,baseline.hash);
 });
