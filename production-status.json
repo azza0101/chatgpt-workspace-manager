@@ -108,11 +108,11 @@
         "execution_receipts.py": "3e03864f7b6d40cf80fa4e61431cfe11ca03e4863065c882623eef3559dd068c",
         "google_queue.py": "555b8629d1623a8844a353ccf92b982bc505bcdd4dc95c5a9ce832ba29ddf320",
         "gui_protocol.py": "417fe5226052f340d311cd0b6b82fe685addf3a0c02c0e78816837ac5d157327",
-        "instruction_sets.py": "3cd33e39313ec1c031eec003414c2f45e628a728e1494a1ea3c8b5ba3b36683c",
+        "instruction_sets.py": "04a43c5c76cfadb560ba5765a4a233759cbbbc2db14bdd598262f7f7f5a95cfb",
         "kura_comfy_status.py": "96011f2eaa70a2370e519ca804dfaf49580c6ad06822a7d9d4ffe8e897a3a82a",
         "kura_launcher.py": "bb483594d8d6424dc2ed7b11ae661fcdde8a58475f8a476efdf221f966353e31",
         "kura_names.py": "21a4896888b59c96fba3836c993d2dad25e0d5cda2294c3a47abf72f17e345f8",
-        "kura_prompt.py": "4acc54956c78c54b65cd6b01be025821520960cb6d2c4d1dd80ebd85d4da92c5",
+        "kura_prompt.py": "c8b3c2057fa920e31ab5f9026fa70ffd39e81e76130e28dcd2586842b24e3c83",
         "kura_render_stop.py": "f44b4615aae48b6c76553d516425b4657552f6cca580f4469bc8707ae094d891",
         "kura_stile_fisso.py": "4b85d3a57678e83382a374317a11eb427581369c04fe6320bde0b2f7f23326f0",
         "kura_watcher.py": "fd01d98f187a231ba2cc3d7faaec99d8d75d895cfac00a9b379877d71c3f5928",
@@ -121,7 +121,7 @@
         "render_once.py": "752eb83eb5b186cce33e670f1c947fb4e7b65a17bd4581bb66f0876480f4ba07",
         "revision_parser.py": "a62ce399f65101ce4219c5ecda3657b298a945a5cfa4225de8c157469353306e",
         "revision_store.py": "281f6c54f26ca9baf7a918626a9ead5d6f205bf92e84dd4a2cf78e09240d6c78",
-        "selected_planner.py": "34a865e6c07688c22bc9562d286273ac2ea2b4700eba5f6155ed776b1b0b4059",
+        "selected_planner.py": "205f7094c61bc432e60591ab30b276010737e7d56b321a3a8f1548b5fe101a63",
         "sheets_bridge.py": "0ef080aa67a94ea4b86f3b3e6b3d1b11c5d95939d7bd976e64d49ade532769ff",
         "sheets_queue.py": "43de9cbcb7a7ff0c514c13ed495652d31760bd35494fd0f8d931e6ae46f63ebb",
         "srt_tools.py": "83e7576c241d48a95590ebd22a10ab7876f45091442aa393b486d00110d9983c",
@@ -133,6 +133,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 15
+    "installed": 16
   }
 }
