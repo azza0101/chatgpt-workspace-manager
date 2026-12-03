@@ -1,79 +1,78 @@
 {
   "schema": 1,
   "group": "production",
-  "version": 2,
+  "version": 3,
   "approved": true,
-  "requiresWindows": 2,
+  "requiresWindows": 14,
   "targets": [
     {
       "channel": "owner",
-      "baseVersion": 20,
+      "baseVersion": 22,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
-      "commit": "8a48483943ef837608ac90c2179b01e8e28e8be6",
+      "commit": "8238d026bd57bb7dd97cb010da83e8caf7d72a80",
       "files": [
         {
           "name": "Code",
           "type": "SERVER_JS",
           "path": "KURA/studio/apps-script/Code.gs",
-          "before": "565ea528f0aa3935c085ef2ef41149b3529bb5f1c585e69af87c39fb20d56e69",
-          "after": "4203408eb9371058e228e6f5847e785acd6bbe62306e73a824086ef36d2c5acc"
-        },
-        {
-          "name": "Studio",
-          "type": "HTML",
-          "path": "KURA/studio/apps-script/Studio.html",
-          "before": "acf0417e47067d80ede3db4183dcdccc899a4c35b63da23ef43ed57dd221f11b",
-          "after": "9ea7640665c764bebc96edc792d6e9150d2e93c14cf795a0823963abc75b47a5"
+          "before": "4203408eb9371058e228e6f5847e785acd6bbe62306e73a824086ef36d2c5acc",
+          "after": "ff6e0831f2be9ef9f6ca8d97b12a0fcde33340946f8de532969eefac0b39b412"
         },
         {
           "name": "Istruzioni",
           "type": "SERVER_JS",
           "path": "KURA/studio/apps-script/Istruzioni.gs",
-          "before": "8152a0fa6cc228dbcad517b0ed5b5efa5bd0d0aa0ebae8c188e4120cd17d000f",
-          "after": "b534a53637e7300b1c1664a4ecc0a24920ec1061e10ffbb082bf755956688420"
+          "before": "b534a53637e7300b1c1664a4ecc0a24920ec1061e10ffbb082bf755956688420",
+          "after": "0145588dfc2a6bb7d03df069f344431eebd881741752eb555e3eb408df3b574a"
+        },
+        {
+          "name": "Studio",
+          "type": "HTML",
+          "path": "KURA/studio/apps-script/Studio.html",
+          "before": "9ea7640665c764bebc96edc792d6e9150d2e93c14cf795a0823963abc75b47a5",
+          "after": "58efefc4c70adaddfd19674523cc4e1ebbae4faa55a40829c8ba7a214e1e6db6"
         }
       ]
     },
     {
       "channel": "kiwi",
-      "baseVersion": 21,
+      "baseVersion": 23,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
-      "commit": "8a48483943ef837608ac90c2179b01e8e28e8be6",
+      "commit": "8238d026bd57bb7dd97cb010da83e8caf7d72a80",
       "files": [
         {
           "name": "Code",
           "type": "SERVER_JS",
           "path": "KURA/studio/apps-script/Code.gs",
-          "before": "565ea528f0aa3935c085ef2ef41149b3529bb5f1c585e69af87c39fb20d56e69",
-          "after": "4203408eb9371058e228e6f5847e785acd6bbe62306e73a824086ef36d2c5acc"
-        },
-        {
-          "name": "Studio",
-          "type": "HTML",
-          "path": "KURA/studio/apps-script/Studio.html",
-          "before": "acf0417e47067d80ede3db4183dcdccc899a4c35b63da23ef43ed57dd221f11b",
-          "after": "9ea7640665c764bebc96edc792d6e9150d2e93c14cf795a0823963abc75b47a5"
+          "before": "4203408eb9371058e228e6f5847e785acd6bbe62306e73a824086ef36d2c5acc",
+          "after": "ff6e0831f2be9ef9f6ca8d97b12a0fcde33340946f8de532969eefac0b39b412"
         },
         {
           "name": "Istruzioni",
           "type": "SERVER_JS",
           "path": "KURA/studio/apps-script/Istruzioni.gs",
-          "before": "8152a0fa6cc228dbcad517b0ed5b5efa5bd0d0aa0ebae8c188e4120cd17d000f",
-          "after": "b534a53637e7300b1c1664a4ecc0a24920ec1061e10ffbb082bf755956688420"
+          "before": "b534a53637e7300b1c1664a4ecc0a24920ec1061e10ffbb082bf755956688420",
+          "after": "0145588dfc2a6bb7d03df069f344431eebd881741752eb555e3eb408df3b574a"
+        },
+        {
+          "name": "Studio",
+          "type": "HTML",
+          "path": "KURA/studio/apps-script/Studio.html",
+          "before": "9ea7640665c764bebc96edc792d6e9150d2e93c14cf795a0823963abc75b47a5",
+          "after": "58efefc4c70adaddfd19674523cc4e1ebbae4faa55a40829c8ba7a214e1e6db6"
         }
       ]
     }
   ],
   "notes": {
     "summary": [
-      "Selezione versionata per ogni lavoro",
-      "Revisioni parametriche e Relay senza GPT",
-      "Preferenze condivise",
-      "Dettagli da SQLite e preset 2D conservati"
+      "OMNI KURA predefinito e selezionabile",
+      "Relay e revisioni senza GPT conservati",
+      "Logo KURA VIAGGI esplicito sullo zaino richiesto"
     ],
     "limitations": [
-      "Omni nativo resta non supportato per la generazione",
-      "Nessun render né chiamata GPT di collaudo"
+      "Il modello video puo cambiare le lettere; verifica visiva necessaria",
+      "Il primo lavoro creativo reale verifica il comportamento GPT integrato"
     ]
   }
 }
