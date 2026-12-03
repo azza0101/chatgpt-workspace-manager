@@ -2,7 +2,9 @@
 // @name Chat Workspace - Recenti
 // @match https://chatgpt.com/*
 // @grant none
-// @version 0.2
+// @version 0.2.1
+// @updateURL https://raw.githubusercontent.com/azza0101/chatgpt-workspace-manager/main/safari/chat-workspace.user.js
+// @downloadURL https://raw.githubusercontent.com/azza0101/chatgpt-workspace-manager/main/safari/chat-workspace.user.js
 // @run-at document-idle
 // ==/UserScript==
 (()=>{'use strict';if(window.top!==window||document.getElementById('cw-recent'))return;
