@@ -6,7 +6,7 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
 const {OAuth2Client}=require('google-auth-library');
-const {clean,fingerprint,plan,install}=require('./deploy-core.cjs');
+const {clean,fingerprint,plan,install,acquireLocalLock}=require('./deploy-core.cjs');
 const {waitForConfirmedDeployment}=require('./deployment-confirm.cjs');
 const {publishGithubStatus,collectConfirmedChannels}=require('./github-status.cjs');
 const headers=['installata','disponibile','stato','controllo_ms','nota','richiesta','automatico','url_owner','url_kiwi','url_lab'];
@@ -29,8 +29,7 @@ async function main(){
  check(relative.startsWith('..'+path.sep)||path.isAbsolute(relative),'State must be outside repository');
  fs.mkdirSync(cfg.stateDir,{recursive:true});
  const statePath=path.join(cfg.stateDir,'state-'+cfg.group+'.json'),lock=statePath+'.lock';
- let fd;
- try{fd=fs.openSync(lock,'wx')}catch(_){throw Error('Installer locked; inspect local state before clearing')}
+ const releaseLock=acquireLocalLock(lock);
  try{
  const auth=json(cfg.oauthFile);
  const client=new OAuth2Client(auth.client_id,auth.client_secret);
@@ -185,6 +184,6 @@ async function main(){
   state.blocked=release.version;save();
   await status('blocked',release.version,'Rilascio non confermato; verifica rollback e backup sul PC.');
  }
- } finally {fs.closeSync(fd);fs.unlinkSync(lock);}
+ } finally {releaseLock();}
 }
 main().catch(()=>{console.error('KURA updater: operazione non completata. Verificare configurazione/stato locale; nessun token nei log.');process.exitCode=1;});

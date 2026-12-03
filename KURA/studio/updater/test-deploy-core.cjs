@@ -3,6 +3,8 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const crypto=require('node:crypto');
 const {fingerprint,install}=require('./deploy-core.cjs');
+const {acquireLocalLock}=require('./deploy-core.cjs');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const hash=s=>crypto.createHash('sha256').update(s,'utf8').digest('hex');
 function fixture() {
  const original=[{name:'appsscript',type:'JSON',source:'{}'},{name:'Code',type:'SERVER_JS',source:'old'}];
@@ -36,4 +38,34 @@ test('confirmed new deployment rolls back if publication reports an error',async
  f.io.publish=async(t,d)=>{await publish(t,d);if(d.versionNumber===2) throw Error('timeout after write')};
  await assert.rejects(install(f.release,f.cfg,f.io),/timeout after write/);
  assert.deepEqual(f.publishes,[2,1]); assert.equal(f.getVersion(),1);
+});
+test('updater recovers a dead owner without admitting a second installer',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kura-lock-test-')), file=path.join(dir,'update.lock');
+ try{
+  fs.writeFileSync(file,JSON.stringify({pid:99999,nonce:'old'}));
+  const release=acquireLocalLock(file,{isAlive:()=>false,pid:101});
+  assert.throws(()=>acquireLocalLock(file,{isAlive:()=>true,pid:102}),/locked/i);
+  assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).pid,101);
+  release(); assert.equal(fs.existsSync(file),false);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+test('updater recovers an empty lock only when it predates the last boot',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kura-lock-test-')), file=path.join(dir,'update.lock');
+ try{
+  const boot=Date.now()-3*3600000,old=new Date(Date.now()-6*3600000);
+  fs.writeFileSync(file,'');fs.utimesSync(file,old,old);
+  const release=acquireLocalLock(file,{bootMs:boot,pid:101});release();
+  fs.writeFileSync(file,'');
+  assert.throws(()=>acquireLocalLock(file,{bootMs:boot,pid:101}),/locked/i);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+test('updater never takes an active or concurrently reclaimed lock',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kura-lock-test-')), file=path.join(dir,'update.lock');
+ try{
+  fs.writeFileSync(file,JSON.stringify({pid:222,nonce:'live'}));
+  assert.throws(()=>acquireLocalLock(file,{isAlive:()=>true,pid:101}),/locked/i);
+  fs.writeFileSync(file+'.reclaim','busy');
+  assert.throws(()=>acquireLocalLock(file,{isAlive:()=>false,pid:101}),/locked/i);
+  assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).pid,222);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });

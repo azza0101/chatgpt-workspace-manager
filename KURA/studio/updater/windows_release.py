@@ -11,7 +11,7 @@ from pathlib import Path
 
 WATCHER_FILES=frozenset('''chatgpt_models.py conversation_flow.py delivery.py execution_receipts.py
 google_queue.py gui_protocol.py instruction_sets.py kura_comfy_status.py kura_names.py
-kura_prompt.py kura_render_stop.py kura_stile_fisso.py kura_watcher.py parametrics.py
+kura_prompt.py kura_render_stop.py kura_stile_fisso.py kura_watcher.py kura_launcher.py parametrics.py
 queue_store.py render_once.py revision_parser.py revision_store.py selected_planner.py
 sheets_bridge.py sheets_queue.py srt_tools.py stop_integration.py stop_stack_guard.py
 studio_form.py tab_queue.py usage_ledger.py stile_kura_05.txt'''.split())

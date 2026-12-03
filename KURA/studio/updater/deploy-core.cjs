@@ -1,5 +1,37 @@
 'use strict';
 // A deployment transaction with injected I/O. No model calls, no local code updates.
+const fs=require('node:fs'),os=require('node:os'),crypto=require('node:crypto');
+function acquireLocalLock(file,opts={}) {
+ const pid=opts.pid??process.pid,nonce=crypto.randomUUID();
+ const alive=opts.isAlive??(id=>{try{process.kill(id,0);return true}catch(e){return e.code!=='ESRCH'}});
+ const boot=opts.bootMs??(Date.now()-os.uptime()*1000);
+ function create(){
+  const fd=fs.openSync(file,'wx');
+  try{fs.writeFileSync(fd,JSON.stringify({pid,nonce}));}
+  catch(e){fs.closeSync(fd);try{fs.unlinkSync(file)}catch(_){}throw e}
+  let closed=false;
+  return ()=>{
+   if(closed)return;closed=true;
+   let ours=false;try{ours=JSON.parse(fs.readFileSync(file,'utf8')).nonce===nonce}catch(_){}
+   fs.closeSync(fd);
+   if(ours)fs.unlinkSync(file);
+  };
+ }
+ try{return create()}catch(e){if(e.code!=='EEXIST')throw e}
+ const guard=file+'.reclaim';let fd;
+ try{fd=fs.openSync(guard,'wx')}catch(_){throw Error('Installer locked; another recovery is active')}
+ try{
+  let stat,content;
+  try{stat=fs.statSync(file);content=fs.readFileSync(file,'utf8')}
+  catch(e){if(e.code==='ENOENT')return create();throw e}
+  let previous=null;try{previous=JSON.parse(content)}catch(_){}
+  const dead=previous&&Number.isSafeInteger(previous.pid)&&previous.pid>0&&!alive(previous.pid);
+  const beforeBoot=!content.trim()&&stat.mtimeMs+60000<boot;
+  if(!dead&&!beforeBoot)throw Error('Installer locked; owner still active or unknown');
+  fs.unlinkSync(file);
+  try{return create()}catch(e){if(e.code==='EEXIST')throw Error('Installer locked; another installer started');throw e}
+ } finally {fs.closeSync(fd);fs.unlinkSync(guard)}
+}
 function invariant(ok, msg) { if (!ok) throw new Error(msg); }
 const allowed = new Map([
  ['Code','SERVER_JS'],['Studio','HTML'],['Istruzioni','SERVER_JS'],
@@ -105,4 +137,4 @@ async function install(release,cfg,io) {
   throw e;
  }
 }
-module.exports={clean,fingerprint,validate,plan,install};
+module.exports={clean,fingerprint,validate,plan,install,acquireLocalLock};
