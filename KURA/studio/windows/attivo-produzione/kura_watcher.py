@@ -234,6 +234,9 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
         cues=parse_srt(brief)
         editorial_cues=(parse_srt(editorial_srt) if editorial_srt is not None else
                         (cues or (parse_srt(story_context) if story_context else [])))
+        explicit_scene = editorial_brief if editorial_brief is not None else (scene_brief or brief)
+        scene_brand_note = selected_planner.scene_specific_brand_note(explicit_scene)
+        validation_brief = (editorial_brief or scene_brief or '') + ('\nKURA VIAGGI' if scene_brand_note else '')
         ensure_studio()
         update(db,job_key,state='planning')
         cached=db.execute('SELECT prompt,usage FROM jobs WHERE tab_id=?',(job_key,)).fetchone()
@@ -283,6 +286,7 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
             calls=None
             record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=None,usage=None,latency=None,outcome='planning')
             native_omni = bool(selected and selected.meta.get('format') == 'omni')
+            planning_brief += scene_brand_note
             if requested_duration is not None:
                 seconds=format(float(requested_duration),'.3f').rstrip('0').rstrip('.')
                 planning_brief+=('\nDURATA OBBLIGATORIA DEL VIDEO: '+seconds+' secondi. ' +
@@ -331,7 +335,7 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
                 model=models[0] if models[0] and all(x==models[0] for x in models) else None
                 record_usage(db,job_key,scene=scene_name,version=version,kind=kind,calls=calls,usage=usage,latency=latency,outcome='planning',model=model)
                 try:
-                    selected_planner.validate_editorial_relay(prompt,editorial_cues,editorial_brief or scene_brief or '')
+                    selected_planner.validate_editorial_relay(prompt,editorial_cues,validation_brief)
                     if selected:
                         parsed_duration=sets.validate_scene(selected,prompt,validate_relay,
                             require_global=not (native_omni and bool(selected.style.strip())))
@@ -347,7 +351,7 @@ def process(db, docs, drive, tab_id, title, brief, job_key=None, prior=None, sto
                 from kura_stile_fisso import apply_style, STYLE_FILE
                 style=selected_planner.editorial_style_for_render(STYLE_FILE.read_text(encoding='utf-8'))
                 prompt=apply_style(prompt,style=style)
-        selected_planner.validate_editorial_relay(prompt,editorial_cues,editorial_brief or scene_brief or '')
+        selected_planner.validate_editorial_relay(prompt,editorial_cues,validation_brief)
         selected_duration=None
         if selected:
             if selected.mode == 'creative' and not (cached and cached[0]):

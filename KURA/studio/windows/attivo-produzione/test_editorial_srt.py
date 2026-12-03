@@ -11,6 +11,14 @@ CUES = [{'start_ms': 0, 'end_ms': 1000, 'text': '10 giorni in una'},
 
 
 class EditorialSrtTest(unittest.TestCase):
+    def test_brand_notes_are_only_in_the_explicit_matching_scene(self):
+        self.assertNotIn('backpack', selected_planner.EDITORIAL_SRT_CONTRACT.lower())
+        self.assertEqual(selected_planner.scene_specific_brand_note('Giulia guarda il cielo.'), '')
+        self.assertEqual(selected_planner.scene_specific_brand_note('Giulia usa uno zaino e vede un cartello KURA.'), '')
+        self.assertEqual(selected_planner.scene_specific_brand_note('Uno zaino non è di KURA.'), '')
+        self.assertEqual(selected_planner.scene_specific_brand_note('Giulia non porta uno zaino KURA.'), '')
+        self.assertIn('KURA VIAGGI', selected_planner.scene_specific_brand_note('Giulia apre lo zaino KURA.'))
+
     def test_editorial_note_variants_are_removed_without_losing_action(self):
         notes = ('Leave the narration and the subtitles to the video editor.',
                  'Narration and subtitles will be added later by the editor.',

@@ -81,11 +81,22 @@ class OmniIntegration(existing.OfflineInstructions):
         self.assertEqual(len(outgoing), 1)
         self.assertIn('subject_definitions', outgoing[0]['instructions'])
         self.assertNotIn('timed EVENT start-end', outgoing[0]['instructions'])
-        self.assertIn('KURA VIAGGI', outgoing[0]['instructions'])
+        self.assertNotIn('KURA VIAGGI', outgoing[0]['instructions'])
         self.assertEqual(self.packets[-1]['prompt'], OMNI_FULL)
         self.assertEqual(self.packets[-1]['duration_seconds'], 5.0)
         snap = sets.read_snapshot(self.db, rid)
         self.assertEqual(snap.meta['format'], 'omni')
+
+    def test_requested_kura_brand_is_scoped_to_the_scene_input(self):
+        selected = existing.revision(10, fmt='omni', style_text='GLOBAL KURA STYLE & RULES\nFlat paper illustration.')
+        script = existing.STUB_PREPARER.replace(repr(existing.SCENE), repr(OMNI_SCENE))
+        (self.folder / 'kura_prompt.py').write_text(script, encoding='utf-8')
+        rid, _ = self.request('creative', selected, Brief='Giulia sistema lo zaino KURA.', **{'Durata (s)': '5'})
+        with self.assertRaises(existing.AtRenderBoundary):
+            self.run_request(rid)
+        outgoing = self.sent()[0]
+        self.assertNotIn('KURA VIAGGI', outgoing['instructions'])
+        self.assertIn('KURA VIAGGI', outgoing['input'])
 
     def test_native_ready_prompt_passes_verbatim_without_gpt(self):
         selected = existing.revision(11, fmt='omni', style_text='GLOBAL KURA STYLE & RULES\nFlat paper illustration.')

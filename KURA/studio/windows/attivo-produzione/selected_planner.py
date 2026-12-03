@@ -40,9 +40,7 @@ EDITORIAL_SRT_CONTRACT = (
     'The editor adds the existing narration and subtitles during editing. Never reproduce SRT '
     'wording as spoken dialogue, narration, subtitles, captions, signs, or on-screen text in the '
     'video prompt. Only exact words explicitly requested on a specific object in the separate '
-    'brief or feedback may be shown. A requested KURA backpack is authorized to carry its reference logo: '
-    'specify the exact cream uppercase wording "KURA VIAGGI" on that backpack, "KURA" above "VIAGGI", '
-    'with the lower word spelled V-I-A-G-G-I and two clearly formed G letters. '
+    'brief or feedback may be shown. '
     'Write the final video prompt in positive descriptive terms: '
     'visible actions, expressive gestures, ambient sound and foley. Express all visual directions '
     'as positive descriptions of the intended result, taking precedence over earlier template examples. '
@@ -51,6 +49,18 @@ EDITORIAL_SRT_CONTRACT = (
     'to the editor. Describe only elements that are present; avoid mentioning the absence of text, '
     'dialogue or music in the video prompt. Do not copy these editorial instructions into the prompt.'
 )
+
+
+def scene_specific_brand_note(explicit_brief):
+    """Clarify a named KURA backpack only in the scene that requests it."""
+    text = explicit_brief or ''
+    pattern = r'\b(?:zaino|backpack)\s+(?:(?:di|del|della|marca|brand|by|of)\s+)?kura\b|\bkura\s+(?:backpack|zaino)\b'
+    for match in re.finditer(pattern, text, re.I):
+        clause = re.split(r'[.!?;\n]', text[:match.start()])[-1][-80:]
+        if not re.search(r'\b(?:no|non|senza|nessun[oa]?|not|without|pas|sans)\b', clause, re.I):
+            return ('\nPER QUESTA SCENA: sullo zaino KURA richiesto, il logo mostra esattamente '
+                    '"KURA VIAGGI", con "KURA" sopra "VIAGGI", lettere V-I-A-G-G-I.\n')
+    return ''
 
 ERR_SRT = ('ISTRUZIONI_SRT: il prompt contiene parlato, sottotitoli o testo copiato dall’SRT. '
            'Nessun render avviato: riprova o correggi il prompt.')
