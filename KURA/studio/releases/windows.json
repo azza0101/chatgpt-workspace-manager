@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "version": 20,
+  "version": 21,
   "approved": true,
-  "commit": "7c078867a94aa7e9e1d0079bc3c2e15a6c0abac7",
+  "commit": "6f0599c613c5066ef4c7c0f8a1d80bc2f5af820c",
   "files": [
     {
       "area": "watcher",
-      "name": "kura_watcher.py",
-      "before": "37c988860ccb4df20c5e03a2e05965ff07737907cec91ba4790b01def4765a86",
-      "after": "fd01d98f187a231ba2cc3d7faaec99d8d75d895cfac00a9b379877d71c3f5928"
+      "name": "instruction_sets.py",
+      "before": "50a1f44a8021f1e6d4a25b67987abaee93d223a61fa7a9214dadd5e98c609544",
+      "after": "361bade195021d0d6f42fe7eba3ec849c42477285ceb7981c66373e95a021289"
     },
     {
       "area": "watcher",
       "name": "selected_planner.py",
-      "before": "85dd45416ff5039c91ae1ff99a021ec1ceadbd7737a1281b727c792f6a336f5b",
-      "after": "205f7094c61bc432e60591ab30b276010737e7d56b321a3a8f1548b5fe101a63"
+      "before": "205f7094c61bc432e60591ab30b276010737e7d56b321a3a8f1548b5fe101a63",
+      "after": "94910deae4678bb7741ed6f685d096a999a702075a12166c541c71007b7a6419"
     }
   ]
 }
