@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "version": 22,
+  "version": 23,
   "approved": true,
-  "commit": "84b8a8c587f1c3ea8a4a44631c0efb3a7e83ebad",
+  "commit": "15bfc434483498ee6039bda9a66c8bc29c14e421",
   "files": [
     {
-      "area": "watcher",
-      "name": "kura_watcher.py",
-      "before": "fd01d98f187a231ba2cc3d7faaec99d8d75d895cfac00a9b379877d71c3f5928",
-      "after": "3850504ceb6d72ee433e8b9b4b60ed0e0c648f56373b1c930fd9be6d53b79b80"
+      "area": "updater",
+      "name": "updater.cjs",
+      "before": "4304bea0ee2559dd021f0fcfaabd846c0e271ee4326440c00711a3cffd73de32",
+      "after": "e279312d5913ea25f1990ad1ef5946ee1dcefbc987f46429bf957e411b55475a"
     },
     {
-      "area": "watcher",
-      "name": "selected_planner.py",
-      "before": "94910deae4678bb7741ed6f685d096a999a702075a12166c541c71007b7a6419",
-      "after": "c2d118048eddd5bd9b078d80bdccccaff6304341509005ca26e686b42427f534"
+      "area": "updater",
+      "name": "github-status.cjs",
+      "before": "9d4e24e70ecba97ab5b2f96baef25ad23d28d5ab88ace6e795f1268844c47efc",
+      "after": "097d8b7aaee8261bcf638c7824415c05940b77486327539ae54b5be70a885a7c"
     }
   ]
 }
