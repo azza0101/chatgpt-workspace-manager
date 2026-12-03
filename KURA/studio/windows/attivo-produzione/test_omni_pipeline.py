@@ -1,5 +1,6 @@
 """Offline regression coverage for native Omni and the existing Relay pipeline."""
 import json
+import hashlib
 import unittest
 from unittest import mock
 
@@ -68,6 +69,51 @@ class OmniIntegration(existing.OfflineInstructions):
             self.run_request(rid)
         self.assertEqual(self.packets[-1]['prompt'], OMNI_FULL)
         self.worker.run_prompt.assert_not_called()
+
+    def test_new_scene_uses_clean_reference(self):
+        selected = existing.revision(16, fmt='omni', style_text='GLOBAL KURA STYLE & RULES\nFlat paper illustration.')
+        (self.folder / 'kura_prompt.py').write_text(existing.STUB_PREPARER.replace(repr(existing.SCENE), repr(OMNI_SCENE)), encoding='utf-8')
+        self.worker.default_visual_reference = mock.Mock(return_value='reference_pulita.png')
+        rid, _ = self.request('creative', selected, Brief='Giulia cammina.', **{'Durata (s)': '5'})
+        with self.assertRaises(existing.AtRenderBoundary):
+            self.run_request(rid)
+        self.assertEqual(self.packets[-1]['advanced']['reference_image'], 'reference_pulita.png')
+        self.assertIn('dark olive-green', self.sent()[0]['instructions'])
+
+    def test_custom_reference_is_not_replaced_by_clean_default(self):
+        selected = existing.revision(17, fmt='omni', style_text='GLOBAL KURA STYLE & RULES\nFlat paper illustration.')
+        (self.folder / 'kura_prompt.py').write_text(existing.STUB_PREPARER.replace(repr(existing.SCENE), repr(OMNI_SCENE)), encoding='utf-8')
+        self.worker.default_visual_reference = mock.Mock(side_effect=AssertionError('default should be skipped'))
+        self.bridge.image_reference = mock.Mock(return_value='custom.png')
+        rid, _ = self.request('creative', selected, Brief='Giulia cammina.', **{'Durata (s)': '5', 'Reference Drive': 'custom'})
+        with self.assertRaises(existing.AtRenderBoundary):
+            self.run_request(rid)
+        self.assertEqual(self.packets[-1]['advanced']['reference_image'], 'custom.png')
+
+    def test_reference_asset_uploads_when_missing_and_reuses_matching_content(self):
+        method = getattr(self.worker, 'default_visual_reference', None)
+        self.assertTrue(callable(method))
+        data = b'fixture image content'
+        (self.folder / 'kura_giulia_reference_pulita.png').write_bytes(data)
+        name = 'kura_giulia_pulita_' + hashlib.sha256(data).hexdigest()[:16] + '.png'
+        self.worker.requests.get = mock.Mock(side_effect=[mock.Mock(status_code=404), mock.Mock(status_code=200,content=data)])
+        self.worker.requests.post = mock.Mock(return_value=mock.Mock(json=lambda: {'name': name}))
+        self.assertEqual(method(), name)
+        self.worker.requests.post.assert_called_once()
+        self.worker.requests.get.side_effect=None
+        self.worker.requests.get.return_value=mock.Mock(status_code=200,content=data)
+        self.worker.requests.post.reset_mock()
+        self.assertEqual(method(), name)
+        self.worker.requests.post.assert_not_called()
+
+    def test_reference_collision_is_never_overwritten(self):
+        method = getattr(self.worker, 'default_visual_reference', None)
+        self.assertTrue(callable(method))
+        (self.folder / 'kura_giulia_reference_pulita.png').write_bytes(b'original')
+        self.worker.requests.get=mock.Mock(return_value=mock.Mock(status_code=200,content=b'different'))
+        self.worker.requests.post=mock.Mock()
+        with self.assertRaises(RuntimeError): method()
+        self.worker.requests.post.assert_not_called()
 
     def test_native_parametric_revision_preserves_prompt_without_gpt(self):
         selected = existing.revision(12, fmt='omni', style_text='GLOBAL KURA STYLE & RULES\nFlat paper illustration.')

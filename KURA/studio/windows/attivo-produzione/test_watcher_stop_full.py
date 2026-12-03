@@ -149,6 +149,7 @@ class FullWatcherTests(unittest.TestCase):
         self.journal=self.open_journal();self.control=self.open_control()
     def patches(self):
         return (patch.object(worker,'ensure_studio'),patch.object(worker,'run_prompt',side_effect=AssertionError('GPT forbidden')),
+          patch.object(worker,'default_visual_reference',return_value='reference-fixture.png'),
           patch.object(worker,'call_api',side_effect=self.engine.call_api),patch.object(worker.time,'sleep'),
           patch.object(worker.time,'monotonic',side_effect=self.tick),patch.object(bridge.requests,'get',side_effect=self.engine.response),
           patch.object(bridge.urllib.request,'urlopen',side_effect=lambda *a,**k:io.BytesIO(BODY)))

@@ -5,7 +5,7 @@ import unittest
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
-from windows_release import WindowsUpdater, StartUncertain
+from windows_release import WindowsUpdater, StartUncertain, WATCHER_FILES
 
 def sha(b): return hashlib.sha256(b).hexdigest()
 
@@ -70,6 +70,14 @@ class ReleaseTest(unittest.TestCase):
     def test_rejects_paths_outside_the_fixed_file_allowlist(self):
         self.release['files'][0]['name']='../token.json'
         with self.assertRaisesRegex(ValueError,'consentito'): self.runner.tick(self.release)
+    def test_signed_clean_reference_asset_installs_without_overwriting_other_files(self):
+        name='kura_giulia_reference_pulita.png'
+        self.assertIn(name,WATCHER_FILES)
+        self.release['files']=[{'area':'watcher','name':name,'before':None,'after':sha(b'new')}]
+        self.process.running=False
+        self.assertEqual(self.runner.tick(self.release),'installed')
+        self.assertEqual((self.worker/name).read_bytes(),b'new')
+        self.assertEqual((self.worker/'kura_names.py').read_bytes(),b'old')
     def test_unapproved_draft_never_pauses_or_installs(self):
         self.release['approved']=False
         self.assertEqual(self.runner.tick(self.release),'idle')

@@ -14,7 +14,7 @@ google_queue.py gui_protocol.py instruction_sets.py kura_comfy_status.py kura_na
 kura_prompt.py kura_render_stop.py kura_stile_fisso.py kura_watcher.py kura_launcher.py parametrics.py
 queue_store.py render_once.py revision_parser.py revision_store.py selected_planner.py
 sheets_bridge.py sheets_queue.py srt_tools.py stop_integration.py stop_stack_guard.py
-studio_form.py tab_queue.py usage_ledger.py stile_kura_05.txt'''.split())
+studio_form.py tab_queue.py usage_ledger.py stile_kura_05.txt kura_giulia_reference_pulita.png'''.split())
 UPDATER_FILES=frozenset('''updater.cjs deploy-core.cjs deployment-confirm.cjs github-status.cjs
 windows_release.py windows_update.py'''.split())
 ENGINE_FILES=frozenset('server.py workflow_api.json updater.py web/index.html'.split())
