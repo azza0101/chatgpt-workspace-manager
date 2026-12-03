@@ -240,7 +240,7 @@ details.version-row {margin-bottom:0}
         </div>
         <label class="field" id="feedbackGroup" hidden><span>Feedback creativo · facoltativo</span><textarea class="small" id="feedback" placeholder="Lascia vuoto per cambiare soltanto i parametri."></textarea></label>
         <fieldset class="instruction-choices" id="instructionChoices">
-          <legend>Istruzioni per questa versione</legend>
+          <legend>Stile video</legend>
           <div id="creativeRevisionOption" hidden>
             <label><input type="checkbox" id="regenerateWithSet"><span>Rigenera il prompt con il set scelto</span></label>
           </div>
@@ -278,7 +278,7 @@ details.version-row {margin-bottom:0}
     <div class="instruction-menu">
       <label for="editSetChoice">Apri set</label><select id="editSetChoice"></select>
       <button class="textbutton" type="button" id="refreshSets">Aggiorna elenco</button>
-      <button class="refresh" type="button" id="installPaperPresets">Inizializza / aggiungi preset 2D</button>
+      <button class="refresh" type="button" id="installPaperPresets" hidden>Inizializza / aggiungi preset 2D</button>
     </div>
     <p class="meta">Il catalogo è condiviso e versionato. Il set scelto viene salvato con ciascuna richiesta. I Relay già pronti non cambiano senza una tua azione.</p>
     <p class="notice" id="setNotice" role="status"></p>
@@ -558,6 +558,18 @@ function instructionLabel(set) {
   return set.name + ' · v' + set.version;
 }
 
+// Archive unused built-ins without deleting their immutable historical revisions.
+const hiddenInstructionSets = new Set(['omni-originale','omni-short','2d-paper-flat','2d-paper-cutout','2d-paper-handmade']);
+function instructionSetId(set) {
+  return set?.setId || String(set?.revisionId || '').split('@')[0];
+}
+function availableInstructionSet(set) {
+  return set && !hiddenInstructionSets.has(instructionSetId(set)) && ['omni','relay'].includes(set.format);
+}
+function selectionLabel(set) {
+  return instructionSetId(set) === 'omni-kura-positivo' ? 'KURA Base' : set.name;
+}
+
 function instructionSelection() {
   if (!selectionAvailable) return {ok:true,mode:'legacy',id:''};
   const modeForJob = revision
@@ -565,7 +577,7 @@ function instructionSelection() {
     : (mode === 'relay' ? 'provided' : 'creative');
   const parent = revision?.instruction;
   if (modeForJob === 'inherited') return {ok:true, mode:modeForJob, id:parent?.revisionId || ''};
-  const item = parent && selectedSetId === parent.revisionId
+  const item = parent && availableInstructionSet(parent) && selectedSetId === parent.revisionId
     ? parent : instructionSets.find(set => set.revisionId === selectedSetId);
   if (!item && modeForJob === 'provided') return {ok:true,mode:'legacy',id:'',providedWithoutSet:true};
   if (!item) {
@@ -584,31 +596,26 @@ function updateInstructionForm(rebuild=false) {
     return true;
   }
   const parent = revision?.instruction;
-  const selection = instructionSelection();
+  let selection = instructionSelection();
   byId('creativeRevisionOption').hidden = !revision || Boolean(byId('feedback').value.trim());
   const group = byId('instructionRadios');
   group.hidden = selection.mode === 'inherited';
   if (rebuild || renderedSelectionMode !== selection.mode) {
     renderedSelectionMode = selection.mode;
-    const rows = [];
-    const add = (set, keep) => {
-      const label = element('label');
-      const radio = document.createElement('input');
-      radio.type='radio';radio.name='instructionChoice';radio.value=set.revisionId;
-      radio.checked = selectedSetId === set.revisionId;
-      radio.disabled = false;
-      radio.onchange = () => {selectedSetId=radio.value;syncMode();};
-      const status = radio.disabled ? ' · formato non supportato per il render' : '';
-      const text = (keep ? 'Mantieni ' : '') + instructionLabel(set) + ' · ' +
-        (set.format === 'omni' ? 'Omni nativo' : 'Relay') + status;
-      const details=element('span','',text);
-      if (set.description) details.append(element('small','',set.description));
-      label.append(radio,details);
-      rows.push(label);
-    };
-    if (parent?.revisionId) add(parent,true);
-    for (const set of instructionSets) if (set.revisionId !== parent?.revisionId) add(set,false);
-    group.replaceChildren(...rows);
+    const sets = [];
+    if (parent?.revisionId && availableInstructionSet(parent)) sets.push(parent);
+    for (const set of instructionSets) if (set.revisionId !== parent?.revisionId) sets.push(set);
+    const defaultSet = sets.find(set=>instructionSetId(set)==='omni-kura-positivo') || sets[0];
+    if (!sets.some(set=>set.revisionId===selectedSetId) && selection.mode !== 'inherited')
+      selectedSetId=defaultSet?.revisionId || '';
+    selection=instructionSelection();
+    const menu=document.createElement('select');
+    menu.id='instructionChoice';
+    menu.setAttribute?.('aria-label','Stile video per questa versione');
+    menu.replaceChildren(...sets.map(set=>new Option(selectionLabel(set),set.revisionId)));
+    menu.value=selectedSetId;
+    menu.onchange=()=>{selectedSetId=menu.value;syncMode();};
+    group.replaceChildren(menu);
   }
   let note;
   if (selection.mode === 'inherited') {
@@ -621,7 +628,7 @@ function updateInstructionForm(rebuild=false) {
   else if (!instructionSets.length && !parent) note = 'Il catalogo è vuoto. Crea un set nella sezione Istruzioni.';
   else if (selection.mode === 'provided') note = 'Incolla un prompt completo in formato OMNI o Relay. Il prompt conserva il proprio stile, senza usare GPT.';
   else if (revision) note = 'Il prompt viene rigenerato con GPT usando il set selezionato.';
-  else note = 'La versione scelta fissa sia le istruzioni per GPT sia lo stile applicato al prompt finale.';
+  else note = 'KURA Base è lo stile consigliato. Puoi scegliere un’alternativa dal menu.';
   if (byId('instructionHint').textContent !== note) byId('instructionHint').textContent = note;
   return selection.ok;
 }
@@ -679,13 +686,13 @@ async function refreshInstructionSets() {
     if(ticket!==catalogueRequest) return;
     if (!Array.isArray(rows)) throw new Error('Il catalogo delle istruzioni non è disponibile.');
     const firstLoad = !instructionSets.length;
-    instructionSets=rows;catalogueState='ready';catalogueError='';
+    instructionSets=rows.filter(availableInstructionSet);catalogueState='ready';catalogueError='';
     const menu=byId('editSetChoice');
-    const options=rows.map(set=>new Option(instructionLabel(set),set.revisionId));
+    const options=instructionSets.map(set=>new Option(instructionLabel(set),set.revisionId));
     menu.replaceChildren(new Option('Scegli un set…',''),...options);
     menu.value = duplicateSource ? '' : editBase?.revisionId || '';
-    if (selectedSetId && !rows.some(set=>set.revisionId===selectedSetId) && selectedSetId!==revision?.instruction?.revisionId) selectedSetId='';
-    if (firstLoad && !selectedSetId && !revision) selectedSetId=rows.find(set=>set.setId==='omni-kura-positivo' && set.format==='omni')?.revisionId || rows.find(set=>set.setId==='stile-fisso-kura' && set.format==='relay')?.revisionId || '';
+    if (selectedSetId && !instructionSets.some(set=>set.revisionId===selectedSetId) && selectedSetId!==revision?.instruction?.revisionId) selectedSetId='';
+    if (firstLoad && !selectedSetId && !revision) selectedSetId=instructionSets.find(set=>set.setId==='omni-kura-positivo' && set.format==='omni')?.revisionId || instructionSets.find(set=>set.setId==='stile-fisso-kura' && set.format==='relay')?.revisionId || '';
     if (activeView==='instructions' && !editBase && byId('setForm').hidden)
       setEditorNotice(rows.length ? 'Scegli un set da aprire oppure creane uno.' : 'Nessun set disponibile.');
   } catch (err) {

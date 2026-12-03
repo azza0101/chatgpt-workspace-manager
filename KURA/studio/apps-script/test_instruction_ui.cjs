@@ -50,8 +50,10 @@ test('catalogo, selezione congelata, bozze, bypass e copia originale', async () 
   run('selectionAvailable=true');
   await run('refreshInstructionSets()');
   assert.equal(run('selectedSetId'),'positive-r1');
-  assert.equal(byId('instructionRadios').children[1].children[0].disabled,false);
-  assert.equal(byId('instructionRadios').children[0].children[1].children[0].textContent,'Stile carta');
+  const chooser=byId('instructionRadios').children[0];
+  assert.equal(chooser.tag,'select');
+  assert.equal(chooser.value,'positive-r1');
+  assert.deepEqual(chooser.options.map(option=>option.value),['fixed-r1','positive-r1']);
   await run('serverSend({id:"a"})');
   assert.equal(calls.at(-1)[1].instructionRevisionId,'positive-r1');
   assert.equal(calls.at(-1)[1].instructionMode,'creative');
@@ -59,12 +61,12 @@ test('catalogo, selezione congelata, bozze, bypass e copia originale', async () 
   run('mode="relay"');await run('serverSend({id:"b",prompt:"GLOBAL\\nEVENT intero"})');
   assert.equal(calls.at(-1)[1].instructionMode,'provided');
   assert.equal(calls.at(-1)[1].prompt,'GLOBAL\nEVENT intero');
-  run('selectedSetId="omni-r1"');
+  run('selectedSetId="positive-r1"');
   await run('serverSend({id:"traced-native",prompt:"GLOBAL\\nEVENT intero"})');
-  assert.equal(calls.at(-1)[1].instructionRevisionId,'omni-r1');
+  assert.equal(calls.at(-1)[1].instructionRevisionId,'positive-r1');
   run('mode="brief"');
   await run('serverSend({id:"native-creative"})');
-  assert.equal(calls.at(-1)[1].instructionRevisionId,'omni-r1');
+  assert.equal(calls.at(-1)[1].instructionRevisionId,'positive-r1');
 
   ui.revision={instruction:{...base,revisionId:'fixed-old',version:0}};
   byId('feedback').value='';run('selectedSetId="omni-r1"');
