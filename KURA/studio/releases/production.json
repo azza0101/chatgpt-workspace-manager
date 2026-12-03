@@ -2,7 +2,7 @@
   "schema": 1,
   "group": "production",
   "version": 6,
-  "approved": false,
+  "approved": true,
   "requiresWindows": 23,
   "targets": [
     {
