@@ -3,7 +3,7 @@
   "group": "production",
   "channels": {
     "owner": {
-      "version": 28,
+      "version": 30,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
       "files": [
         {
@@ -14,7 +14,7 @@
         {
           "name": "Code",
           "type": "SERVER_JS",
-          "sha256": "ff6e0831f2be9ef9f6ca8d97b12a0fcde33340946f8de532969eefac0b39b412"
+          "sha256": "e16c4eed2d54b25b7e4ec2b8b0d11a48aead66bcad6d1c929bca69af6138d1df"
         },
         {
           "name": "Istruzioni",
@@ -34,7 +34,7 @@
         {
           "name": "Studio",
           "type": "HTML",
-          "sha256": "6ba2de82368f2a944ce93d8b6fa0e8dd1ccf22a6fe31e6bff685d17ee8c4cdb4"
+          "sha256": "ef30d06d1a41faca4d4040fa3b147a6585503ffd1f9f4bd7d7e420bb9e014167"
         },
         {
           "name": "appsscript",
@@ -44,7 +44,7 @@
       ]
     },
     "kiwi": {
-      "version": 29,
+      "version": 31,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
       "files": [
         {
@@ -55,7 +55,7 @@
         {
           "name": "Code",
           "type": "SERVER_JS",
-          "sha256": "ff6e0831f2be9ef9f6ca8d97b12a0fcde33340946f8de532969eefac0b39b412"
+          "sha256": "e16c4eed2d54b25b7e4ec2b8b0d11a48aead66bcad6d1c929bca69af6138d1df"
         },
         {
           "name": "Istruzioni",
@@ -75,7 +75,7 @@
         {
           "name": "Studio",
           "type": "HTML",
-          "sha256": "6ba2de82368f2a944ce93d8b6fa0e8dd1ccf22a6fe31e6bff685d17ee8c4cdb4"
+          "sha256": "ef30d06d1a41faca4d4040fa3b147a6585503ffd1f9f4bd7d7e420bb9e014167"
         },
         {
           "name": "appsscript",
