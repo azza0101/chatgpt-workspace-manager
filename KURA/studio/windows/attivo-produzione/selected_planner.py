@@ -24,11 +24,12 @@ RELAY_OUTPUT_CONTRACT = (
 )
 OMNI_OUTPUT_CONTRACT = (
     '\n\nTechnical output contract: return exactly one JSON object with one string field "prompt". '
-    'Write one English native OmniRef scene with the six headings in this exact order: '
-    'subject_definitions, summary, retention_analysis, detailed_description, overall_soundscape, non_diegetic_music. '
+    'Write one English native OmniRef scene with the six exact headings in this order, each on its own line: '
+    'subject_definitions:, summary:, retention_analysis:, detailed_description:, overall_soundscape:, non_diegetic_music:. '
     'Use [reference generation] and the requested total duration in seconds in summary. '
     'Describe the visible action in [Shot 1] and any subsequent timed shots; preserve the requested scene and reference roles. '
-    'Use positive descriptions of visible elements and environmental sounds.'
+    'Use positive descriptions of visible elements and environmental sounds. '
+    'For the last section write exactly non_diegetic_music: Silent. The overall soundscape is ambient foley.'
 )
 EDITORIAL_SRT_CONTRACT = (
     '\n\nFor this production, an SRT is editorial reference only: use its timecodes and meaning '

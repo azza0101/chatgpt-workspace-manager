@@ -36,6 +36,13 @@ class OmniIntegration(existing.OfflineInstructions):
         with self.assertRaises(sets.InstructionError):
             sets.validate_omni_scene(OMNI_FULL.replace('5-second', '30-second'), require_global=True)
 
+    def test_normalization_does_not_invent_missing_or_duplicate_sections(self):
+        for bad in (OMNI_SCENE.replace('retention_analysis:', 'other:'),
+                    OMNI_SCENE.replace('summary:', 'summary:\nsummary:')):
+            self.assertEqual(sets.normalize_generated_omni(bad), bad)
+            with self.assertRaises(sets.InstructionError):
+                sets.validate_omni_scene(sets.normalize_generated_omni(bad), require_global=False)
+
     def test_creative_srt_reaches_planner_and_native_prompt_reaches_renderer(self):
         selected = existing.revision(10, fmt='omni', style_text='GLOBAL KURA STYLE & RULES\nFlat paper illustration.')
         script = existing.STUB_PREPARER.replace(repr(existing.SCENE), repr(OMNI_SCENE))

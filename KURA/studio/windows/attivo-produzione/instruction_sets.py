@@ -152,6 +152,22 @@ def validate_relay_scene(scene, validator):
         raise InstructionError(ERR_RELAY) from exc
 
 
+def normalize_generated_omni(scene):
+    """Repair unambiguous heading/shot spelling from generated scenes only."""
+    headings = ('subject_definitions', 'summary', 'retention_analysis', 'detailed_description',
+                'overall_soundscape', 'non_diegetic_music')
+    pattern = r'(?mi)^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*)?(' + '|'.join(headings) + r')(?:\*\*)?[ \t]*:?[ \t]*$'
+    matches = list(re.finditer(pattern, scene))
+    if tuple(match.group(1).lower() for match in matches) != headings:
+        return scene
+    scene = re.sub(pattern, lambda match: match.group(1).lower() + ':', scene)
+    scene = re.sub(r'(?i)\[Shot\s+(\d+)\s*[—–-]\s*([^\]\n]+)\]',
+                   lambda match: '[Shot '+match.group(1)+'] '+match.group(2).strip(), scene)
+    # KURA's approved Omni format uses environmental foley and a silent music track.
+    scene = re.sub(r'(?mis)(^[ \t]*non_diegetic_music:[ \t]*\n).*\Z', r'\1Silent.', scene)
+    return scene
+
+
 def validate_omni_scene(scene, require_global=True):
     """Validate the native text structure without changing the model prompt."""
     if not isinstance(scene, str) or not scene.strip():

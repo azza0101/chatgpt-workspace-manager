@@ -103,4 +103,17 @@ class RealPreparerOffline(unittest.TestCase):
         self.assertNotIn('timed EVENT start-end', calls[0]['instructions'])
         self.assertEqual(result['response']['prompt'], OMNI_SCENE)
 
+    def test_native_omni_real_model_layout_is_normalized_before_validation(self):
+        from test_omni_pipeline import OMNI_SCENE
+        variant = OMNI_SCENE.replace(':\n', '\n').replace('[Shot 1] A medium', '[Shot 1 — 0:00–0:05] A medium')
+        variant = variant.replace('Silent.', 'A cinematic soundtrack rises.')
+        calls, _, result = self.run_preparer('Regole OMNI.', fmt='omni', prompt=variant, style_separate=True)
+        prompt = result['response']['prompt']
+        self.assertIn('subject_definitions:\n', prompt)
+        self.assertIn('[Shot 1] 0:00–0:05 A medium', prompt)
+        self.assertIn('non_diegetic_music:\nSilent.', prompt)
+        self.assertNotIn('cinematic soundtrack', prompt)
+        self.assertIn('subject_definitions:', calls[0]['instructions'])
+        self.assertIn('non_diegetic_music: Silent.', calls[0]['instructions'])
+
 if __name__=='__main__': unittest.main()

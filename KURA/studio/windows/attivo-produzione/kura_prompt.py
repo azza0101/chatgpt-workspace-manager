@@ -7,7 +7,7 @@ from pathlib import Path
 import requests
 from chatgpt_models import get_access_token
 from selected_planner import send_planning_payload, planning_format
-from instruction_sets import validate_omni_scene, InstructionError
+from instruction_sets import normalize_generated_omni, validate_omni_scene, InstructionError
 
 KURA_PLANNER_CONTRACT = 1
 
@@ -68,6 +68,9 @@ def main():
     fmt = planning_format()
     if isinstance(prompt, str) and fmt == 'relay':
         prompt = normalize_relay(prompt)
+        parsed['prompt'] = prompt
+    elif isinstance(prompt, str) and fmt == 'omni':
+        prompt = normalize_generated_omni(prompt)
         parsed['prompt'] = prompt
     output = {'brief':brief,'response':parsed,'usage':result.get('usage'),'model':result.get('model'),'seconds':round(time.monotonic()-start,2)}
     Path(__file__).with_name('prova_vulcano_prompt.json').write_text(json.dumps(output,ensure_ascii=False,indent=2),encoding='utf-8')
