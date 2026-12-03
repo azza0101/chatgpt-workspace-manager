@@ -96,7 +96,7 @@
       "updater": {
         "deploy-core.cjs": "4e8f4d3c48f97d675e4337d86dc289fde56f65ab5a6381f6b5cd7250f04ffa7e",
         "deployment-confirm.cjs": "6ea481886499344554f2d1378e2d05625ac9583e833f79fccb175e9b1efd93da",
-        "github-status.cjs": "097d8b7aaee8261bcf638c7824415c05940b77486327539ae54b5be70a885a7c",
+        "github-status.cjs": "97ec72a7cde34581bd39d4defb840e4a008c384eb23468505635188fa026ff24",
         "updater.cjs": "e279312d5913ea25f1990ad1ef5946ee1dcefbc987f46429bf957e411b55475a",
         "windows_release.py": "953e319e901818594badf515e71edaf6f0ac59ad0bf327fb595bb25a83192ee7",
         "windows_update.py": "ea5049a07dd4840f0257f52e64d7f30467a45b68cc5f69e1c0398915ffc66405"
@@ -134,6 +134,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 23
+    "installed": 24
   }
 }
