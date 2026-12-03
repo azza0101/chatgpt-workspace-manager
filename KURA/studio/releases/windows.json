@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "version": 17,
+  "version": 18,
   "approved": true,
-  "commit": "7ca9e9712954a4dcbc26142aaca3b8841c7037ab",
+  "commit": "8915d099dd41e24fafca151b234fb38388f6ff00",
   "files": [
     {
-      "area": "watcher",
-      "name": "instruction_sets.py",
-      "before": "04a43c5c76cfadb560ba5765a4a233759cbbbc2db14bdd598262f7f7f5a95cfb",
-      "after": "50a1f44a8021f1e6d4a25b67987abaee93d223a61fa7a9214dadd5e98c609544"
+      "area": "updater",
+      "name": "windows_release.py",
+      "before": "5ae384cc673dac9879a440a33b288c210fc2ed302ce9193e37546418a8e55e3a",
+      "after": "953e319e901818594badf515e71edaf6f0ac59ad0bf327fb595bb25a83192ee7"
     }
   ]
 }
