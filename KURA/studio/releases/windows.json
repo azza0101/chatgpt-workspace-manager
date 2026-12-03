@@ -1,20 +1,14 @@
 {
   "schema": 1,
-  "version": 23,
+  "version": 24,
   "approved": true,
-  "commit": "15bfc434483498ee6039bda9a66c8bc29c14e421",
+  "commit": "28ac28ad4f2a85b6fe1b9ac2925639de8ba5cdc1",
   "files": [
     {
       "area": "updater",
-      "name": "updater.cjs",
-      "before": "4304bea0ee2559dd021f0fcfaabd846c0e271ee4326440c00711a3cffd73de32",
-      "after": "e279312d5913ea25f1990ad1ef5946ee1dcefbc987f46429bf957e411b55475a"
-    },
-    {
-      "area": "updater",
       "name": "github-status.cjs",
-      "before": "9d4e24e70ecba97ab5b2f96baef25ad23d28d5ab88ace6e795f1268844c47efc",
-      "after": "097d8b7aaee8261bcf638c7824415c05940b77486327539ae54b5be70a885a7c"
+      "before": "097d8b7aaee8261bcf638c7824415c05940b77486327539ae54b5be70a885a7c",
+      "after": "97ec72a7cde34581bd39d4defb840e4a008c384eb23468505635188fa026ff24"
     }
   ]
 }
