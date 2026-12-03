@@ -189,6 +189,7 @@ details.version-row {margin-bottom:0}
 .update-control button,.update-control a {background:var(--sheet);color:var(--green);border:1px solid var(--line);border-radius:5px;padding:5px 9px;font:inherit;font-weight:650;text-decoration:none;white-space:nowrap}
 .update-control[data-state=available] button {background:var(--green);color:var(--cream)}
 .update-control span {max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.update-control[hidden] {display:none}
 .instruction-pane {margin-top:22px}
 .instruction-menu,.instruction-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .instruction-menu {margin-bottom:16px}
@@ -210,6 +211,7 @@ details.version-row {margin-bottom:0}
   <nav aria-label="Area di lavoro"><button type="button" id="navCompose" aria-current="page">Componi</button><button type="button" id="navJobs">Lavori</button><button type="button" id="navInstructions">Stile e istruzioni</button></nav>
   <div class="connections">
     <div id="updateControl" class="update-control" data-state="offline"><span id="updateStatus" role="status" aria-live="polite">Aggiornamenti…</span><button type="button" id="updateButton" hidden>Aggiorna</button><button type="button" id="updateCheck">Controlla</button><a id="updateReload" target="_top" rel="noopener" hidden>Ricarica</a></div>
+    <div id="styleUpdateControl" class="update-control" data-state="available" hidden><span id="styleUpdateStatus" role="status" aria-live="polite"></span><button type="button" id="styleUpdateButton" hidden>Aggiorna istruzioni</button></div>
     <span class="indicator" id="connection">Connessione al foglio…</span>
     <span class="comfy-health" id="comfyHealth" data-state="unknown" role="status" aria-live="polite" aria-atomic="true" title="In attesa di un controllo dal PC">ComfyUI · stato sconosciuto</span>
     <span class="peer-presence" id="peerPresence" role="status" aria-atomic="true" hidden></span>
@@ -1539,7 +1541,41 @@ byId('updateButton').onclick=async()=>{
   }catch(_){byId('updateStatus').textContent='Richiesta non confermata';}
   finally{updateBusy=false;await refreshKuraUpdates();}
 };
-if(live){refreshKuraUpdates();setInterval(()=>{if(!document.hidden)refreshKuraUpdates();},60000);}
+let kuraStyleSyncBusy=false,kuraStyleSyncSeen=null;
+async function refreshKuraStyleSync() {
+  if(!live||kuraStyleSyncBusy)return;
+  kuraStyleSyncBusy=true;
+  const control=byId('styleUpdateControl'),status=byId('styleUpdateStatus'),button=byId('styleUpdateButton');
+  try {
+    const data=await kuraUpdateCall('getKuraStyleSyncStatus');
+    kuraStyleSyncSeen=data;
+    control.hidden=!['available','conflict','error'].includes(data.state);
+    control.dataset.state=data.state;
+    const labels={available:'Nuove istruzioni',conflict:'Istruzioni da confrontare',error:'Controllo istruzioni sospeso'};
+    status.textContent=labels[data.state]||'Istruzioni aggiornate';
+    status.title=data.note||status.textContent;
+    button.hidden=!(data.state==='available'&&data.canRequest);
+    button.disabled=false;
+  } catch(_) {control.hidden=true;button.hidden=true;}
+  finally {kuraStyleSyncBusy=false;}
+}
+byId('styleUpdateButton').onclick=async()=>{
+  if(kuraStyleSyncBusy||!kuraStyleSyncSeen?.canRequest)return;
+  kuraStyleSyncBusy=true;
+  const button=byId('styleUpdateButton'),status=byId('styleUpdateStatus');
+  button.disabled=true;
+  try {
+    await kuraUpdateCall('applyKuraStyleSync',kuraStyleSyncSeen.fingerprint);
+    await refreshInstructionSets();
+    byId('styleUpdateControl').hidden=true;
+  } catch(error) {status.textContent='Aggiornamento non applicato';status.title=error.message||'Riprova dopo aver aggiornato lo stato.';}
+  finally {kuraStyleSyncBusy=false;button.disabled=false;}
+};
+// End KURA style update
+if(live){
+  refreshKuraUpdates();refreshKuraStyleSync();
+  setInterval(()=>{if(!document.hidden){refreshKuraUpdates();refreshKuraStyleSync();}},60000);
+}
 </script>
 </body>
 </html>

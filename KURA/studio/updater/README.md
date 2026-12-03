@@ -21,3 +21,13 @@ Se la release modifica il motore KURA locale o il suo workflow, anche il motore 
 Per il portale l'installatore verifica versione pubblicata, bozza e singoli file, salva un backup e mantiene i deployment. Dopo una pubblicazione aspetta che sia la vista singola sia la lista Google confermino la stessa versione. Se la risposta resta incerta, conserva il marker e non riprova alla cieca. Un errore nello stato GitHub viene riprovato al controllo successivo.
 
 Per verificare senza modificare nulla: `node updater.cjs <config-locale> inspect` e `python windows_update.py <config-locale> inspect`. Non committare file di configurazione locali, token, log, backup o database. Le immagini modello e ComfyUI non vengono installati da questo canale.
+
+## Aggiornamenti delle istruzioni KURA Base
+
+Il controllo ogni cinque minuti verifica anche istruzioni/kura-base-v2/istruzioni-creative.txt
+e GLOBAL-stile.txt sul ramo codex/kura-release-channel. Un cambiamento viene mostrato
+nel portale e richiede il pulsante “Aggiorna istruzioni” nel portale proprietario.
+L'app crea una nuova revisione e conserva le precedenti; se il catalogo è stato
+cambiato anche nell'app, la proposta resta bloccata per evitare sovrascritture.
+Questo controllo riguarda soltanto i contenuti del set e non avvia GPT o render.
+Le modifiche al codice richiedono comunque commit e manifest approvati.

@@ -241,3 +241,62 @@ function kuraSelectionForJob_(sheet, input, parentText, hasParent) {
   const {record,hash} = kuraSetRevision_(tab,kuraSetIndex_(tab),input.revisionId);
   return {schema:1,mode:input.mode,revisionId:record.revisionId,name:record.name,version:record.version,format:record.format,sha256:hash};
 }
+
+const KURA_GITHUB_SYNC_HEADERS_=['sync_stato','sync_impronta','sync_base','sync_base_sha','sync_dati','sync_commit','sync_controllo_ms','sync_nota'];
+function kuraStyleSyncRead_(sheet) {
+  const update=sheet.getParent().getSheetByName('Aggiornamenti');
+  if(!update||update.getMaxColumns()<18) return null;
+  const rows=update.getRange(1,11,2,8).getDisplayValues();
+  if(rows[0].join('|')!==KURA_GITHUB_SYNC_HEADERS_.join('|')) return null;
+  const [state,fingerprint,baseRevision,baseHash,payload,commit,checked,note]=rows[1];
+  const ts=Number(checked), recent=Number.isSafeInteger(ts)&&ts>0&&Date.now()-ts>=-60000&&Date.now()-ts<12*60*1000;
+  return {update,state,fingerprint,baseRevision,baseHash,payload,commit,recent,note};
+}
+function kuraStyleSyncFingerprint_(creative,style) {
+  const norm=s=>s.replace(/\r\n/g,'\n').replace(/\n+$/,'');
+  return kuraSetDigest_(Utilities.newBlob(JSON.stringify([norm(creative),norm(style)])).getBytes());
+}
+function kuraStyleSyncCurrent_(tab) {
+  const index=kuraSetIndex_(tab);
+  let latest=null;
+  for(const [id,entry] of index)
+    if(entry.setId==='omni-kura-positivo'&&(!latest||entry.version>latest.version)) latest={id,version:entry.version};
+  if(!latest) throw new Error('KURA Base non è presente nel catalogo.');
+  return kuraSetRevision_(tab,index,latest.id);
+}
+function getKuraStyleSyncStatus() {
+  const sheet=kuraSheetForUser_(), data=kuraStyleSyncRead_(sheet);
+  if(!data) return {state:'offline',canRequest:false};
+  const tab=kuraSetTab_(sheet), current=kuraStyleSyncCurrent_(tab);
+  let state=data.recent?data.state:'offline';
+  if(state==='available'&&kuraStyleSyncFingerprint_(current.record.creativeText,current.record.styleText)===data.fingerprint) state='installed';
+  else if(state==='available'&&(current.record.revisionId!==data.baseRevision||current.hash!==data.baseHash)) state='conflict';
+  const owner=typeof KURA_UPDATE_CHANNEL_!=='undefined'&&KURA_UPDATE_CHANNEL_==='owner'&&data.update.getRange(2,11).canEdit();
+  return {state,canRequest:state==='available'&&owner,fingerprint:data.fingerprint,note:String(data.note||'').slice(0,200)};
+}
+function applyKuraStyleSync(fingerprint) {
+  if(typeof fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(fingerprint)) throw new Error('Impronta aggiornamento non valida.');
+  return withKuraQueue_(({sheet})=>{
+    const data=kuraStyleSyncRead_(sheet);
+    if(!data||!data.recent||data.state!=='available'||fingerprint!==data.fingerprint||
+       typeof KURA_UPDATE_CHANNEL_==='undefined'||KURA_UPDATE_CHANNEL_!=='owner'||!data.update.getRange(2,11).canEdit())
+      throw new Error('Aggiorna lo stato: questa proposta non è disponibile.');
+    if(!/^~[A-Za-z0-9+/]+={0,2}$/.test(data.payload||'')||!/^[a-f0-9]{40}$/.test(data.commit||''))
+      throw new Error('Copia dell’aggiornamento incompleta.');
+    const payload=JSON.parse(Utilities.newBlob(Utilities.base64Decode(data.payload.slice(1))).getDataAsString('UTF-8'));
+    if(payload.schema!==1||payload.setId!=='omni-kura-positivo'||payload.baseRevisionId!==data.baseRevision||
+       payload.baseHash!==data.baseHash||payload.commit!==data.commit||payload.fingerprint!==fingerprint||
+       typeof payload.creativeText!=='string'||typeof payload.styleText!=='string'||!payload.creativeText.trim()||
+       !/^GLOBAL KURA STYLE\s*&\s*RULES\b/i.test(payload.styleText)||
+       kuraStyleSyncFingerprint_(payload.creativeText,payload.styleText)!==fingerprint)
+      throw new Error('Impronta o contenuto dell’aggiornamento non valido.');
+    const tab=kuraSetTab_(sheet),current=kuraStyleSyncCurrent_(tab);
+    if(kuraStyleSyncFingerprint_(current.record.creativeText,current.record.styleText)===fingerprint) return kuraSetMeta_(current.record);
+    if(current.record.revisionId!==data.baseRevision||current.hash!==data.baseHash)
+      throw new Error('Il set è stato modificato nell’app: aggiorna il catalogo prima di continuare.');
+    const prev=current.record,version=prev.version+1;
+    const record={...prev,revisionId:prev.setId+'@'+version,version,operationId:Utilities.getUuid(),
+      creativeText:payload.creativeText,styleText:payload.styleText};
+    return kuraAppendSet_(tab,record);
+  });
+}

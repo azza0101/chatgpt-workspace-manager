@@ -8,7 +8,7 @@ const {execFileSync}=require('node:child_process');
 const {OAuth2Client}=require('google-auth-library');
 const {clean,fingerprint,plan,install,acquireLocalLock}=require('./deploy-core.cjs');
 const {waitForConfirmedDeployment}=require('./deployment-confirm.cjs');
-const {publishGithubStatus,collectConfirmedChannels}=require('./github-status.cjs');
+const {publishGithubStatus,collectConfirmedChannels,syncGithubInstructionCatalog}=require('./github-status.cjs');
 const headers=['installata','disponibile','stato','controllo_ms','nota','richiesta','automatico','url_owner','url_kiwi','url_lab'];
 const hash=s=>crypto.createHash('sha256').update(s,'utf8').digest('hex');
 const check=(v,m)=>{if(!v)throw Error(m)};
@@ -127,6 +127,16 @@ async function main(){
   git('fetch','--no-tags','origin','+refs/heads/codex/kura-release-channel:refs/remotes/origin/codex/kura-release-channel');
   release=JSON.parse(git('show','refs/remotes/origin/codex/kura-release-channel:KURA/studio/releases/'+cfg.group+'.json'));
  }catch(_){await status('offline',0,'Controllo GitHub non riuscito.');return}
+ if(cfg.group==='production') {
+  try {await syncGithubInstructionCatalog({git,read,write,state,save,now:Date.now});}
+  catch(_) {
+   try {
+    const registry=await read("'Aggiornamenti'!K1:R1");
+    if(registry[0]?.join('|')==='sync_stato|sync_impronta|sync_base|sync_base_sha|sync_dati|sync_commit|sync_controllo_ms|sync_nota')
+     await write("'Aggiornamenti'!K2:R2",[['error','','','','','',String(Date.now()),'Controllo istruzioni GitHub non riuscito.']]);
+   } catch(_) {}
+  }
+ }
  let windows={status:'disabled'};
  if(cfg.group==='production'&&cfg.auto===true) {
   try {
