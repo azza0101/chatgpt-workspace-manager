@@ -94,11 +94,11 @@
         "workflow_api.json": "111d600c0544fa2f3e1fa5f6e66a96a013ec313c18d7f349349bfddc1513a0cb"
       },
       "updater": {
-        "deploy-core.cjs": "70613c4e5b66ecd3060c537b1d2a7dc908a54cc512d1f43a9aa90e2e9b976c6d",
+        "deploy-core.cjs": "4e8f4d3c48f97d675e4337d86dc289fde56f65ab5a6381f6b5cd7250f04ffa7e",
         "deployment-confirm.cjs": "3fa61b97cfbe9e0839d236fccd389e8fef170e84b1667e6cf1328641508bcbf5",
         "github-status.cjs": "9d4e24e70ecba97ab5b2f96baef25ad23d28d5ab88ace6e795f1268844c47efc",
-        "updater.cjs": "f08be57ef19799e16f0185ba57b3abab1d7bdb716e05785c88a57bd04b4447b6",
-        "windows_release.py": "033e27917992726c9b4cc6ee8970311da0c5272d3b565e0139f992da4f110379",
+        "updater.cjs": "4304bea0ee2559dd021f0fcfaabd846c0e271ee4326440c00711a3cffd73de32",
+        "windows_release.py": "5ae384cc673dac9879a440a33b288c210fc2ed302ce9193e37546418a8e55e3a",
         "windows_update.py": "ea5049a07dd4840f0257f52e64d7f30467a45b68cc5f69e1c0398915ffc66405"
       },
       "watcher": {
@@ -132,6 +132,6 @@
         "usage_ledger.py": "e1cf8d12d55b4f94b651e1ee235fee42f76e3368c457e98dea3ae14eb4df22d0"
       }
     },
-    "installed": 11
+    "installed": 12
   }
 }
