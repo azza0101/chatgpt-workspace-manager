@@ -3,7 +3,7 @@
   "group": "production",
   "channels": {
     "owner": {
-      "version": 24,
+      "version": 26,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
       "files": [
         {
@@ -34,7 +34,7 @@
         {
           "name": "Studio",
           "type": "HTML",
-          "sha256": "58efefc4c70adaddfd19674523cc4e1ebbae4faa55a40829c8ba7a214e1e6db6"
+          "sha256": "68a2005bf857533cb9731303d491d34f292f2a8a6c23141918470e6f7365f2e5"
         },
         {
           "name": "appsscript",
@@ -44,7 +44,7 @@
       ]
     },
     "kiwi": {
-      "version": 25,
+      "version": 27,
       "headHash": "a2dd147334e8627475c377d6da91bc8ef12c3a107bd78d929502c2ca74818cb5",
       "files": [
         {
@@ -75,7 +75,7 @@
         {
           "name": "Studio",
           "type": "HTML",
-          "sha256": "58efefc4c70adaddfd19674523cc4e1ebbae4faa55a40829c8ba7a214e1e6db6"
+          "sha256": "68a2005bf857533cb9731303d491d34f292f2a8a6c23141918470e6f7365f2e5"
         },
         {
           "name": "appsscript",
