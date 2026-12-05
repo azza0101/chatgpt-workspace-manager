@@ -16,7 +16,8 @@ Start-Process $chrome 'chrome://extensions/?id=dhdgffkkebhmkfjojejmpbldmpobfkfo'
 Read-Host 'Attiva Consenti script utente / Allow user scripts, poi premi Invio' | Out-Null
 Start-Process $chrome ($base + '?setup=' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
 Read-Host 'Conferma Installa o Aggiorna in Tampermonkey, poi premi Invio' | Out-Null
-Start-Process $chrome 'https://chatgpt.com/'
-Write-Host 'Accedi allo stesso account ChatGPT. Nel Workspace premi Sync e inserisci il token GitHub e la stessa chiave segreta del primo PC.'
-Write-Host 'Non inserire segreti in PowerShell, nel repository o in chat. Conservali nel tuo gestore password.'
+Start-Process $chrome 'https://chatgpt.com/?cw-setup=1'
+Write-Host 'Accedi allo stesso account ChatGPT. Quando si apre il collegamento Workspace, incolla il codice generato dal primo PC.'
+Write-Host 'Se il popup non si apre, usa Sync > Collega con codice.'
+Write-Host 'Non incollare il codice di collegamento in PowerShell o in chat. Inseriscilo soltanto nel popup Workspace.'
 Write-Host 'Verifica che Sync mostri una spunta. Le preferenze si associano alle chat riconosciute localmente.'
